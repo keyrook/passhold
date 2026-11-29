@@ -18,6 +18,12 @@
   GPL-3.0-or-later
 </p>
 
+<p align="center">
+  <a href="https://glama.ai/mcp/servers/keyrook/passhold">
+    <img src="https://glama.ai/mcp/servers/keyrook/passhold/badges/score.svg" alt="Passhold Agents MCP server on Glama">
+  </a>
+</p>
+
 ---
 
 ## Why Passhold
