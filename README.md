@@ -1,162 +1,153 @@
 <p align="center">
-  <img src="vendor/keyrook-brand/assets/passhold-icon-128.png" width="88" height="88" alt="">
+  <img src="vendor/keyrook-brand/assets/passhold-icon-128.png" width="88" height="88" alt="Passhold">
 </p>
 
 <h1 align="center">Passhold</h1>
 
 <p align="center">
-  A password manager by <a href="https://keyrook.com">Keyrook</a>, as a Chrome extension.<br>
-  Your logins, encrypted on your own machine, filled with one click.
+  Open-source, zero-knowledge password manager &amp; AI-agent secrets vault by <a href="https://keyrook.com">Keyrook</a>.<br>
+  Chrome, Edge, Firefox, Brave, Android, Web Vault (<a href="https://vault.keyrook.com">vault.keyrook.com</a>) &amp; CLI (<code>passhold mcp</code> · <code>passhold proxy</code> · <code>passhold scan</code>).
 </p>
 
-<p align="center">GPL-3.0-or-later</p>
+<p align="center">
+  <a href="https://keyrook.com/passhold/">Website</a> ·
+  <a href="https://keyrook.com/agents/">Passhold Agents (MCP)</a> ·
+  <a href="https://keyrook.com/cli/">CLI</a> ·
+  <a href="https://keyrook.com/security/passhold/">Security Design</a> ·
+  <a href="https://github.com/keyrook/passhold/releases/latest">Releases &amp; SHA-256</a> ·
+  GPL-3.0-or-later
+</p>
 
-## Why the source is open
+---
 
-A password manager holds the keys to someone's whole online life. You should
-not have to take anyone's word for how it is protected — so the code that runs
-on your machine is here to read, build and check against what the store ships.
+## Why Passhold
 
-This repository is a published copy of the development tree, updated at each
-release. Each release is tagged here (`vX.Y.Z`).
+A password manager holds the keys to your online life and your production infrastructure. You should never have to trust a black box — every line of encryption, autofill, web vault, and CLI code that runs on your machine is open to inspect, build, and compare byte-for-byte against store releases.
 
-## What it does
+Passhold combines two things in one zero-knowledge architecture:
 
-- **Saves your logins** and fills them from a button in the sign-in field;
-  offers to save new ones as you sign in.
-- **Generates strong passwords**, and suggests one on sign-up forms.
-- **Keeps payment cards, addresses and notes** beside the logins, and fills a
-  card or an address into a checkout from the same button — a card only on
-  https pages, and into the payment provider's own frames where a checkout
-  splits the card across them. Offers to save a card or an address you pay
-  with, named by its last four digits. A note is shown only in Passhold.
-- **Fields of your own and folders** on any login, card, address or note: a
-  PIN or a security question's answer, hidden like a password when you
-  choose and never filled into a page; a folder to show one group at a time.
-  Both are sealed inside the item, so a synced folder's name never reaches
-  the server.
-- **Keeps websites' passkeys**: when a site offers one, Passhold saves it with
-  your login and signs you in with it — from its own frame on the page, or
-  from the list under the username field. The private key never leaves
-  Passhold's service worker, and signs only for the site it was made for.
-- **Imports** the CSV exports of Chrome, Edge, Firefox, Safari, Apple
-  Passwords and other password managers — their cards, addresses, notes,
-  folders and custom fields too, where the export holds them — and
-  **exports** to the CSV every one of them reads, after asking for the master
-  password.
-- **Encrypted backups**: the whole vault in one file, under the same master
-  password, to keep somewhere else and restore from. Restoring into a vault
-  adds what it lacks and removes nothing.
-- **A checkup** for weak and reused passwords and a backup that is due, worked
-  out on your device, with the way to each site's own change-password page.
-- **Suggestions in the field** as soon as you click it, **site logos**
-  compiled in (never fetched), **a PIN** for unlocking while the browser
-  stays open — never kept on disk, five tries — and **Touch ID or Windows
-  Hello**, through the device's own authenticator.
-- **Sync with your Keyrook account**, the one Keyrook Authenticator uses. Each
-  login is sealed on your device first: the server reads no password, name
-  or site. Sign in with Google or GitHub, or with a password. A new computer
-  opens with Google and the passkey Google Password Manager keeps, or is let
-  in by one already signed in after both show the same code. The account
-  comes with a recovery key, for the day nothing else is left. Signed out,
-  nothing leaves the machine. Only Keyrook's server is
-  reachable at all — it is the extension's one `connect-src` — so no favicon
-  service and no breach check: each would tell a server every site you have
-  an account on.
-- English and Vietnamese.
+1. **Free forever password manager** (personal + family of up to 6, synced end-to-end across Chrome, Edge, Firefox, Brave, Android, and `vault.keyrook.com`).
+2. **Passhold Agents** (free on every account: 3 machines, 1 encrypted agent vault, zero per-call limits) — give coding tools, MCP clients, and CI scripts the ability to *use* API keys without reading your personal vault or seeing plaintext credentials.
 
-## What is here
+---
 
+## Passhold Agents & CLI (`0.5.0`)
+
+Install standalone binaries (no runtime dependencies) or via package manager:
+
+```bash
+brew install keyrook/tap/passhold-cli          # macOS & Linux
+npm install --global @keyrook/passhold-cli     # Node.js 22+
+# Or download macOS / Linux / Windows binaries + SHA256SUMS from Releases
 ```
-packages/core/          @passhold/core — encryption, the vault, site matching, the
-                        generator, CSV import and export, backups, the checkup and
-                        the PIN. No chrome.*, no DOM: written to be reused by
-                        desktop and mobile apps.
-apps/extension/         The MV3 extension: service worker, popup, settings page,
-                        the content script, and the inline list and save prompt.
-vendor/keyrook-brand/   Keyrook's colours, marks and motion, which the extension
-                        is drawn with.
-vendor/keyrook-account/ The Keyrook account's code: how a password becomes keys,
-                        the account's root and each app's key, the recovery key.
-docs/security.md        What Passhold defends against, and how.
-NOTICE.md               Where the site logos come from, and their licences.
+
+### Give your agent the job, never the key
+
+- **Separate encrypted agent vaults:** Agent items live under dedicated vault keys completely isolated from your personal logins, cards, and passkeys.
+- **Local stdio MCP server (`passhold mcp`):** Runs locally on your machine (no hosted MCP proxy). Exposes 8 focused tools: `list_items`, `http_request`, `run_command`, `fill_login`, `save_api_key`, `request_access`, `reveal`, and `status`. Secrets are injected directly and scrubbed (raw, base64, hex, URL-encoded, Basic auth) from responses and command output before returning.
+- **Zero-secret loopback HTTP proxy (`passhold proxy`):** Binds strictly to `127.0.0.1` so standard SDKs and scripts can call upstream APIs without holding the real key. Strips client `Authorization`, credential headers, and `Accept-Encoding`; injects credentials only on verified allowed hosts; never follows redirects; redacts secrets from headers & bodies.
+- **Scoped & time-boxed grants + human approval:** Narrow grants with `--read-only`, `--paths /v1/*`, `--hosts`, `--commands`, `--cwd`, `--session 15m`, and `--expires 1h|24h|7d`. Approve per-use or session requests from Chrome, Edge, Firefox, Android, `vault.keyrook.com`, or `passhold approve`. Pause every machine immediately with `passhold machine stop-all`.
+- **Offline secret leak scanner & Git pre-commit hook (`passhold scan`):** 100% local and free (no account required). Scans directories or staged Git blobs (`--staged`) for exposed API keys, private keys, database URLs, JWTs, and high-entropy assignments, and installs a pre-commit hook with `passhold scan --install-hook`.
+- **Secrets by reference & SSH agent:** `passhold run`, `passhold inject`, `passhold import --env`, `passhold send`, and `passhold ssh-agent` (asks before each signature).
+
+```bash
+# 1. Block hardcoded secrets before they hit Git (free, offline, no sign-in)
+passhold scan --install-hook
+
+# 2. Import an existing .env into an isolated agent vault
+passhold import --env .env --agent-vault Dev
+
+# 3. Grant scoped, time-boxed access and print MCP client config
+passhold machine grant "Workstation" Dev/"Stripe test" \
+  --approval session --session 15m --read-only --paths /v1/* --expires 24h
+passhold machine config --client standard
+
+# 4. Or run a zero-secret loopback HTTP proxy for any SDK
+passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only --expires 1h
 ```
+
+---
+
+## Password Manager (`0.6.1`)
+
+- **Autofill & passkeys:** Fills logins, payment cards (HTTPS only, including split payment frames), and addresses on click — never on page load. Stores and signs websites' passkeys in the isolated service worker (and on Android 14+ Credential Manager).
+- **Rich vault items:** Logins (with password history), payment cards, addresses, secure notes, SSH keys, API keys (with service/host/env detection and expiry reminders), custom hidden fields, folders, and trash.
+- **Native migration & backups:**
+  - Direct local **KeePass `.kdbx` (3.1 & 4.x)** decryption (Argon2d, Argon2id, AES-KDF, ChaCha20, Salsa20, AES-256-CBC) — no plaintext CSV export required.
+  - Imports **1Password `.1pux`**, **Bitwarden `.json`**, and browser/manager CSVs (Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass, Dashlane, Proton Pass, NordPass).
+  - Encrypted backups, CSV export, and a **Printable Recovery Sheet**.
+- **Web Vault (`vault.keyrook.com`):** Full vault management, Agents management & approvals, local Security Checkup inside an isolated Web Worker, and offline Emergency Kit — works on desktop and iPhone Safari with nothing to install.
+- **Unified sign-up & recovery:** Sign up with Google, GitHub, or email and set your vault password in one flow; unlock with Touch ID, Windows Hello, PIN, passkey, or security key; single unified recovery key with instant in-app rotation.
+- **End-to-end encrypted Send:** Share self-destructing encrypted text links (free on every plan) or files & login copies via `send.keyrook.com`.
+- **52 languages**, light & dark mode, zero ads, zero trackers, zero external icon requests.
+
+---
+
+## Repository layout
+
+```text
+packages/core/          @passhold/core — AES-256-GCM encryption, vault model, site
+                        matching, generator, KDBX / 1PUX / Bitwarden / CSV importers,
+                        offline secret scanner, agent guards & redaction. Zero DOM.
+apps/extension/         MV3 browser extension (Chrome, Edge, Firefox, Brave): service
+                        worker, popup, settings, Agents panel, isolated fill frames.
+apps/web/               Zero-trust Web Vault (vault.keyrook.com) with Worker isolation,
+                        Trusted Types CSP, Agents, Checkup, and offline Emergency Kit.
+apps/cli/               Passhold CLI (passhold mcp, proxy, scan, run, inject, ssh-agent,
+                        machine, approve) & reproducible Node SEA packaging.
+vendor/keyrook-brand/   Keyrook design tokens, marks, icons, and bundled service logos.
+vendor/keyrook-account/ Client-side Keyrook account crypto, sync, family & agent protocol.
+docs/security.md        Full threat model and security guarantees (test-backed).
+NOTICE.md               Bundled service marks and third-party licences.
+```
+
+---
 
 ## Security in brief
 
-Logins are encrypted with AES-256-GCM under a random data key, bound to the
-vault's id. The data key is wrapped by a non-extractable key derived from your
-master password with PBKDF2-SHA256 at 600,000 rounds; while the vault is
-unlocked it lives only in session memory, closed to content scripts.
+- Every vault item is encrypted locally with **AES-256-GCM** under a random data key bound to the vault and record revision; password-derived keys use **PBKDF2-SHA256 (600,000 iterations)** verified client-side against downgrade.
+- Content scripts never hold the vault: inline autofill lists render inside isolated extension frames, enforce registrable-domain matching (including private suffixes such as `github.io`), and refuse hidden or covered fields.
+- Agent vaults use separate encryption keys from personal and family vaults; `passhold mcp` refuses to start if `PASSHOLD_SESSION` is set in the environment.
+- Every claim in [docs/security.md](docs/security.md) is backed by automated tests that try to break it.
 
-The content script, which runs in every page, never holds the vault: the list
-of logins is drawn by an extension page framed into the page, and a login
-reaches a frame only as a fill for that frame's own site, checked again before
-a character is typed. A site is its registrable domain, private suffixes
-included; plain http gets only its exact origin. Hidden and covered fields are
-never filled.
+---
 
-Every claim has a test that tries to break it. Details, and what Passhold does
-not defend against: [docs/security.md](docs/security.md).
+## Building & verifying from source
 
-## Building from source
-
-You need Node 22 and npm.
+Requires **Node.js 22+** and `npm`:
 
 ```bash
 npm ci
 npm run typecheck
-npx vitest run
+npm test
 npm run build -w @passhold/extension
+npm run build -w @passhold/cli
+npm run build -w @passhold/web
 ```
 
-Load `apps/extension/dist` at **chrome://extensions → Developer mode → Load
-unpacked**.
+Load `apps/extension/dist` unpacked at **chrome://extensions → Developer mode → Load unpacked**.
 
-The end-to-end suite loads the built extension into a real Chromium:
+### Reproducible store verification
 
-```bash
-npx playwright install chromium
-npm run test:e2e -w @passhold/extension
-```
+Extension and Web Vault builds are deterministic from a release tag (`vX.Y.Z` / `web-vX.Y.Z`):
 
-## Checking a release against this source
+1. Check out the tag matching your installed version and run `npm ci && npm run build -w @passhold/extension` on Node 22.
+2. Compare `apps/extension/dist` against your browser's installed extension directory (`Extensions/<id>/<version>/`).
+3. Expect differences only in store-added `_metadata/` and store manifest fields such as `update_url`.
 
-Builds are deterministic: two builds of the same commit, from the same
-lockfile, produce byte-identical files. To check what the store gave you:
-
-1. Check out the tag for the version you have installed, then
-   `npm ci && npm run build -w @passhold/extension` with Node 22.
-2. Find the installed copy: open `chrome://version`, take the **Profile Path**,
-   and look in `Extensions/<extension id>/<version>/`.
-3. Compare the two folders, for example with `diff -r`.
-
-Expect differences only in the `_metadata/` folder and in `manifest.json` fields
-the store adds itself, such as `update_url`.
+---
 
 ## Reporting a vulnerability
 
-Please do not open a public issue. See [SECURITY.md](SECURITY.md).
+Please do not open a public issue for security reports. See [SECURITY.md](SECURITY.md).
 
 ## Contributing
 
-Issues and pull requests are welcome; accepted changes appear here with the
-next release, credited to you. Before you send one, read
-[CONTRIBUTING.md](CONTRIBUTING.md): it lists the rules the code follows and
-the terms a contribution comes with.
+Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first for coding rules and contribution terms.
 
-## Licence and names
+## Licence and trademarks
 
 Copyright (C) 2026 BRICK IT ALL LLC.
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later
-version. It is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
-
-"Passhold" and "Keyrook", and their logos, are trademarks of BRICK IT ALL LLC.
-The licence covers the code; it grants no right to use the names or the logos.
-A modified version you distribute must carry a name and icons of its own, so
-that nobody mistakes it for Passhold.
+Licensed under the **GNU General Public License v3.0 or later** ([LICENSE](LICENSE)).
+"Passhold" and "Keyrook", and their logos, are trademarks of BRICK IT ALL LLC. Modified distributions must use their own name and icons.
