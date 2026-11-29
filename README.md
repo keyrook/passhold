@@ -6,7 +6,7 @@
 
 <p align="center">
   Open-source, zero-knowledge password manager &amp; AI-agent secrets vault by <a href="https://keyrook.com">Keyrook</a>.<br>
-  Chrome, Edge, Firefox, Brave, Android, Web Vault (<a href="https://vault.keyrook.com">vault.keyrook.com</a>) &amp; CLI (<code>passhold mcp</code> · <code>passhold proxy</code> · <code>passhold scan</code>).
+  Chrome, Edge, Firefox, Brave, Android, Web Vault (<a href="https://vault.keyrook.com">vault.keyrook.com</a>), Isolated <b>Agent Browser Mode</b> &amp; CLI (<code>passhold mcp</code> · <code>--http</code> · <code>passhold proxy</code> · <code>passhold scan</code>).
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@
 </p>
 
 <p align="center">
-  <img src="demo.svg" width="880" alt="Passhold Agents demo: offline secret scanning, zero-secret HTTP proxy, and local MCP with human approval">
+  <img src="demo.svg" width="880" alt="Passhold 0.7.0 and CLI 0.6.0 demo: isolated Agent Browser Mode, ephemeral 2FA get_totp with owner approval, and hardened Streamable HTTP MCP, HTTP proxy, and Agent Skill">
 </p>
 
 ---
@@ -37,19 +37,27 @@ A password manager holds the keys to your online life and your production infras
 Passhold combines two things in one zero-knowledge architecture:
 
 1. **Free forever password manager** (personal + family of up to 6, synced end-to-end across Chrome, Edge, Firefox, Brave, Android, and `vault.keyrook.com`).
-2. **Passhold Agents** (free on every account: 3 machines, 1 encrypted agent vault, zero per-call limits) — give coding tools, MCP clients, and CI scripts the ability to *use* API keys without reading your personal vault or seeing plaintext credentials.
+2. **Passhold Agents** (free on every account: 3 enrolled machines or Agent Mode browsers, 1 encrypted agent vault, zero per-call limits) — give browser-operating agents, cloud-VM agents, autonomous local/VPS bots (OpenClaw, Hermes), coding IDEs (Cursor, VS Code), and CI scripts the ability to *use* logins, 2FA codes, and API keys without holding your personal vault or seeing plaintext credentials.
 
 ---
 
-## Passhold Agents & CLI (`0.6.0`)
+## Passhold Agents & CLI (`0.6.0` · Extension `0.7.0`)
 
-Install standalone binaries (no runtime dependencies) or via package manager:
+Install standalone binaries (no runtime dependencies), package manager, or the portable Agent Skill:
 
 ```bash
 brew install keyrook/tap/passhold-cli          # macOS & Linux
 npm install --global @keyrook/passhold-cli     # Node.js 22+
+npx skills add keyrook/passhold                # Portable Agent Skill (skills/passhold-agents/SKILL.md)
 # Or download macOS / Linux / Windows binaries + SHA256SUMS from Releases
 ```
+
+| Agent runtime | Recommended Passhold mode | Isolation guarantee |
+| --- | --- | --- |
+| **Browser-operating agents** (dedicated Chrome, Edge, Firefox profiles) | **Isolated Agent Browser Mode** (`Passhold 0.7.0`) | Mutually exclusive with personal/family vaults; fills granted logins &amp; 2FA on verified HTTPS origins with zero personal vault keys in the profile |
+| **Cloud-VM &amp; remote sandboxed agents** | **`passhold mcp --http`** (Streamable HTTP `2025-03-26`) | Binds strictly to `127.0.0.1` with Bearer auth, `Host`/`Origin` guards &amp; `--expires` TTL behind your own HTTPS tunnel — zero hosted plaintext proxies |
+| **Autonomous local / VPS bots** (OpenClaw, Hermes) | **`passhold mcp` + `passhold proxy` + `SKILL.md`** | Native presets (`--client openclaw\|hermes`), `get_totp` without exposing base32 seeds, host-locked HTTPS &amp; scrubbed output |
+| **Coding IDEs &amp; CI pipelines** (Cursor, VS Code, Windsurf, CI) | **`passhold mcp` (stdio) + `passhold scan`** | Local stdio MCP (`--client cursor\|vscode`), offline Git leak hook, and scoped `PASSHOLD_MACHINE_TOKEN` |
 
 ### Give your agent the job, never the key
 
