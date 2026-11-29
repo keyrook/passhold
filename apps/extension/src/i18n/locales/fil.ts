@@ -83,6 +83,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Kung mawala ang device na ito, o tumigil sa paggana ang unlock nito, ang key na ito ang daan pabalik sa iyong vault at sa mga backup nito. Makikita mo ulit ito sa Settings habang bumubukas pa ang Passhold — kaya itago rin ito sa ibang lugar: naka-print, sa iyong telepono, o sa isang file na wala sa computer na ito.',
   'recovery.download': 'I-download',
+  'recovery.downloaded': 'Na-download na',
   'recovery.copy': 'Kopyahin',
   'recovery.copied': 'Nakopya',
   'recovery.print': 'I-print',
@@ -112,14 +113,8 @@ export const dictionary: Dictionary = {
     'Binubuksan ang iyong vault at mga backup nito kapag hindi kaya ng {method}. Hihinto ng bago ang pagbukas ng vault na ito gamit ang luma; ang mga backup na ginawa na dati ay bubukas pa rin gamit ang luma.',
   'recovery.makeNew': 'Gumawa ng bago',
   'recovery.savedIt': 'Na-save ko na',
-  'recovery.checkTitle': 'Suriin kung na-save mo na ito',
-  'recovery.checkBody':
-    'I-type ang dalawang grupo ng key mula sa na-save mo — ang file, ang papel o ang larawan. Ang mga grupo ay mga bloke ng apat na karakter sa pagitan ng mga gitling, binilang mula sa kaliwa.',
-  'recovery.group': 'Grupo {position}',
+  'recovery.continue': 'Magpatuloy',
   'recovery.check': 'Suriin',
-  'recovery.checkWrong':
-    'Hindi iyan ang nakasulat sa iyong key. Tingnan muli ang na-save mo, o ipakita muli ang key at i-save ito ngayon.',
-  'recovery.showAgain': 'Ipakita muli ang key',
   'recovery.covered': 'Ang iyong Keyrook account ang daan pabalik',
   'recovery.coveredBody':
     'Kung hindi na bubuksan ng {method} ang Passhold dito, alisin ang vault at mag-sign in muli sa iyong account: babalik ang bawat login. Makikita pa rin dito ang sariling recovery key ng vault na ito.',
@@ -737,6 +732,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Itago ang sheet na ito sa ligtas na lugar, malayo sa iyong computer. Ang sinumang may ito at ng iyong email inbox ay makapagtatakda ng bagong password para sa account.',
   'accountKit.pending': 'Hindi pa naitatago ang recovery key ng account',
+  'accountKit.pendingBanner': 'I-save ang iyong account recovery key para palagi kang makabalik sa iyong mga login.',
   'accountKit.keptState': 'Naitago na ang recovery key ng account',
   'accountKit.elsewhere': 'Ginawa sa ibang lugar ang recovery key ng account',
   'accountKit.none': 'Walang recovery key ang account',
@@ -756,7 +752,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'I-type ito',
   'accountKit.checked': 'Binubuksan nito ang iyong account. Itinatago ito ngayon ng Passhold, para maipakita sa iyo muli dito.',
   'accountKit.draftBody':
-    'Ang bagong recovery key ng iyong account. Hindi pa ito gumagana: kapag na-save mo na at na-type mo muli, magtatakda ng bago ang password ng iyong account, at titigil sa paggana ang luma.',
+    'Ang bagong recovery key ng iyong account. Hindi pa ito gumagana: kapag na-save mo na ito, itatakda ito ng password ng iyong account, at hihinto nang gumana ang luma.',
   'accountKit.setTitle': 'Itakda ang bago mong recovery key',
   'accountKit.setBody': 'I-type ang password ng iyong Keyrook account. Hanggang doon, gumagana pa ang lumang recovery key mo, at hindi pa ang bago.',
   'accountKit.set': 'Itakda',

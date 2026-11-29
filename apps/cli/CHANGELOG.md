@@ -1,5 +1,24 @@
 # Passhold CLI: changes
 
+## 0.5.0
+
+- Local secret leak scanner and Git pre-commit hook (`passhold scan [<path>…]`,
+  `passhold scan --staged`, `passhold scan --install-hook`): detects exposed API
+  keys across 40+ services, private key PEM blocks, database connection URLs,
+  JWTs, and high-entropy assignments 100% locally and offline on every plan,
+  always masking secret previews and skipping `passhold://` references and
+  `passhold:ignore` lines.
+- Zero-Secret Local HTTP Proxy (`passhold proxy --item <item> --target <origin>`
+  and multi-item machine route mode): binds strictly to `127.0.0.1`, strips
+  client auth headers and `Accept-Encoding`, injects the real credential only on
+  verified allowed hosts, never follows redirects, redacts secrets from response
+  headers and bodies, and enforces `--read-only`, `--methods`, `--paths`,
+  `--expires`, and `--require-token`.
+- Scoped and time-boxed agent grants: `passhold machine grant` now accepts
+  human-friendly durations (`--expires 1h|24h|7d`, `--session 15m|1h`),
+  `--read-only`, and `--cwd <dir>` alongside `--hosts`, `--methods`, `--paths`,
+  and `--commands`.
+
 ## 0.4.0
 
 - Sealed agent inbox (`save_api_key` MCP tool and `passhold machine inbox

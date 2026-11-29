@@ -83,6 +83,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Jos tämä laite katoaa tai sen lukituksen avaus lakkaa toimimasta, tämä avain on tie takaisin holviisi ja sen varmuuskopioihin. Voit nähdä sen uudelleen Asetuksissa niin kauan kuin Passhold avautuu — säilytä se siis myös muualla: tulostettuna, puhelimellasi tai tiedostossa, joka ei ole tällä tietokoneella.',
   'recovery.download': 'Lataa',
+  'recovery.downloaded': 'Ladattu',
   'recovery.copy': 'Kopioi',
   'recovery.copied': 'Kopioitu',
   'recovery.print': 'Tulosta',
@@ -112,14 +113,8 @@ export const dictionary: Dictionary = {
     'Avaa holvisi ja sen varmuuskopiot, kun {method} ei pysty siihen. Uusi avain pysäyttää vanhalla avaimella avautumisen tähän holviin; vanhalla avaimella tehdyt varmuuskopiot avautuvat edelleen.',
   'recovery.makeNew': 'Tee uusi',
   'recovery.savedIt': 'Olen tallentanut sen',
-  'recovery.checkTitle': 'Tarkista, että tallensit sen',
-  'recovery.checkBody':
-    'Kirjoita kaksi ryhmää avaimesta tallentamastasi — tiedostosta, paperista tai kuvasta. Ryhmät ovat neljän merkin lohkoja väliviivojen välissä, laskettuna vasemmalta.',
-  'recovery.group': 'Ryhmä {position}',
+  'recovery.continue': 'Jatka',
   'recovery.check': 'Tarkista',
-  'recovery.checkWrong':
-    'Tämä ei ole avaimesi sisältö. Katso tallentamasi uudelleen tai näytä avain uudelleen ja tallenna se nyt.',
-  'recovery.showAgain': 'Näytä avain uudelleen',
   'recovery.covered': 'Keyrook-tilisi on tie takaisin',
   'recovery.coveredBody':
     'Jos {method} ei enää avaa Passholdia tässä, poista holvi ja kirjaudu tilillesi uudelleen: jokainen kirjautumistieto palautuu. Tämän holvin oma palautusavain on edelleen nähtävissä täällä.',
@@ -737,6 +732,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Säilytä tämä paperi turvallisessa paikassa, poissa tietokoneeltasi. Jos joku, jolla se on, pääsee sähköpostiisi, hän voi asettaa tilille uuden salasanan.',
   'accountKit.pending': 'Tilin palautusavainta ei ole vielä talletettu',
+  'accountKit.pendingBanner': 'Tallenna tilisi palautusavain, jotta pääset aina takaisin kirjautumistietoihisi.',
   'accountKit.keptState': 'Tilin palautusavain talletettu',
   'accountKit.elsewhere': 'Tilin palautusavain tehty muualla',
   'accountKit.none': 'Ei tilin palautusavainta',
@@ -756,7 +752,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Kirjoita se',
   'accountKit.checked': 'Se avaa tilisi. Passhold säilyttää sen nyt, jotta voit nähdä sen uudelleen täällä.',
   'accountKit.draftBody':
-    'Tilisi uusi palautusavain. Se ei vielä toimi: kun olet tallentanut sen ja kirjoittanut sen takaisin, tilisi salasana asettaa sen, ja vanha lakkaa toimimasta.',
+    'Tilisi uusi palautusavain. Se ei toimi vielä: kun olet tallentanut sen, tilisi salasana ottaa sen käyttöön ja vanha lakkaa toimimasta.',
   'accountKit.setTitle': 'Aseta uusi palautusavaimesi',
   'accountKit.setBody':
     'Kirjoita Keyrook-tilisi salasana. Siihen asti vanha palautusavaimesi toimii yhä, ja tämä uusi ei vielä.',

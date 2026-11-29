@@ -55,7 +55,7 @@ function fromHash(): { tab: Tab; job: BackupJob | null; view: PasswordsView } {
   const hash = location.hash.slice(1);
   const at = (tab: Tab, job: BackupJob | null = null, view: PasswordsView = 'all') => ({ tab, job, view });
   if (hash === 'recovery') return at('security');
-  if (hash === 'restore' || hash === 'import' || hash === 'export') return at('account', hash);
+  if (hash === 'restore' || hash === 'import' || hash === 'export' || hash === 'sheet') return at('account', hash);
   if (hash === 'checkup') return at('passwords', null, 'attention');
   if (hash === 'trash') return at('passwords', null, 'trash');
   if (hash === 'security' || hash === 'general' || hash === 'account' || hash === 'agents' || hash === 'passwords' || hash === 'family' || hash === 'send') return at(hash);
@@ -64,8 +64,8 @@ function fromHash(): { tab: Tab; job: BackupJob | null; view: PasswordsView } {
   // From the popup's Attach a file, naming the item: a file is chosen here.
   if (hash.startsWith('files=')) return at('passwords');
   // Back from Google or GitHub, or signing in on a computer with no vault yet;
-  // or sent from the popup to type the account's recovery key.
-  if (hash === 'provider' || hash === 'signin' || hash === 'backup' || hash === 'kit') return at('account');
+  // or sent from the popup to type or save the account's recovery key.
+  if (hash === 'provider' || hash === 'signin' || hash === 'backup' || hash === 'kit' || hash === 'savekit') return at('account');
   return at('passwords');
 }
 
@@ -96,7 +96,7 @@ export function App() {
   const setRecoveryKey = (key: string) => setShown({ key, kind: 'vault' });
   // A start over just asked for: its recovery key and its day, before anything else.
   const [startedOver, setStartedOver] = useState<StartedOver | null>(null);
-  // A new recovery key for the account, drawn and not yet set: shown, typed back, then set with the password.
+  // A new recovery key for the account, drawn and not yet set: shown and saved, then set with the password.
   const [newKit, setNewKit] = useState<string | null>(null);
   // Asked once, before anything is drawn, so Security never shows one answer and then another.
   const [canUseDevice, setCanUseDevice] = useState<boolean | null>(null);
@@ -150,7 +150,7 @@ export function App() {
       <div className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-10 print:block print:max-w-none print:p-0">
         <div className="rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900/60 print:border-0">
           {shown ? (
-            <RecoveryKeyScreen recoveryKey={shown.key} kind={shown.kind} onDone={() => setShown(null)} onPrint={() => window.print()} framed />
+            <RecoveryKeyScreen recoveryKey={shown.key} kind={shown.kind} onDone={() => setShown(null)} onLater={() => setShown(null)} onPrint={() => window.print()} framed />
           ) : newKit ? (
             <NewKitScreens recoveryKey={newKit} onDone={() => setNewKit(null)} onPrint={() => window.print()} />
           ) : (
@@ -184,12 +184,14 @@ export function App() {
         <JoinAccount
           canUseDevice={canUseDevice}
           onOpenedWith={setPinOffer}
-          // Signed in, the vault opens on the account it came with — chosen
-          // now, while nothing is drawn, so it never shows another tab first.
-          onJoined={() => {
-            setTab('account');
+          // A brand-new account opens straight onto Passwords so its owner sees
+          // Import and New login right away; signing in to an existing one opens
+          // on Account & sync to show what arrived.
+          onJoined={(created) => {
+            const next: Tab = created ? 'passwords' : 'account';
+            setTab(next);
             setJob(null);
-            history.replaceState(null, '', '#account');
+            history.replaceState(null, '', `#${next}`);
           }}
         />
       </Gate>
@@ -200,8 +202,8 @@ export function App() {
 
   return (
     <PlanContext.Provider value={status.plan}>
-      <div className="mx-auto flex min-h-screen w-full max-w-5xl gap-12 px-6 py-10">
-        <aside className="sticky top-10 flex h-[calc(100vh-5rem)] w-56 shrink-0 flex-col">
+      <div className="mx-auto flex min-h-screen w-full max-w-5xl gap-12 px-6 py-10 print:block print:max-w-none print:p-0">
+        <aside className="sticky top-10 flex h-[calc(100vh-5rem)] w-56 shrink-0 flex-col print:hidden">
           <div className="mb-8 flex items-center gap-3 px-3">
             <PassholdMark size={32} />
             <div className="leading-tight">
@@ -255,7 +257,7 @@ export function App() {
           </div>
         </aside>
 
-        <main key={visit} className="min-w-0 max-w-[720px] flex-1 pb-16">
+        <main key={visit} className="min-w-0 max-w-[720px] flex-1 pb-16 print:max-w-none print:pb-0">
           {restored !== null && (
             <div className="mb-6">
               <Callout tone="info">{t('settings.restoreNew', { count: restored })}</Callout>
@@ -267,12 +269,20 @@ export function App() {
               secret={status.secret}
               device={status.device}
               linked={linked}
+              pendingKit={status.account?.kit === 'pending' && !status.account.signedOut}
               view={view}
               onView={(next) => {
                 setView(next);
                 history.replaceState(null, '', `#${next === 'all' ? 'passwords' : next === 'attention' ? 'checkup' : 'trash'}`);
               }}
               onBackUp={() => go('account', 'backup')}
+              onImport={() => go('account', 'import')}
+              onSaveKit={() => {
+                history.replaceState(null, '', '#savekit');
+                setTab('account');
+                setJob(null);
+                setVisit((count) => count + 1);
+              }}
               onSecurity={() => go('security')}
               opening={visit === 0 ? FILES_ITEM : null}
             />
@@ -293,7 +303,13 @@ export function App() {
             <>
               {/* A backup job takes the page; otherwise the account, and the backups below it. */}
               {!job && (
-                <AccountPanel account={status.account} secret={status.secret} device={status.device} keys={status.keys} onKit={(key, noPassword) => setShown({ key, kind: noPassword ? 'accountNoPassword' : 'account' })}
+                <AccountPanel
+                  account={status.account}
+                  secret={status.secret}
+                  device={status.device}
+                  keys={status.keys}
+                  hasItems={status.data.items.some((item) => item.deletedAt === null) || status.data.wallet.some((item) => item.deletedAt === null)}
+                  onKit={(key, noPassword) => setShown({ key, kind: noPassword ? 'accountNoPassword' : 'account' })}
                   onStartedOver={setStartedOver}
                   onNewKit={async () => setNewKit((await send({ type: 'account/draftKit' })).recoveryKey)}
                 />
@@ -304,6 +320,8 @@ export function App() {
                 secret={status.secret}
                 device={status.device}
                 keys={status.keys}
+                email={status.account?.email ?? null}
+                passwordless={status.account?.passwordless ?? false}
                 job={job}
                 onJob={(next) => {
                   setJob(next);

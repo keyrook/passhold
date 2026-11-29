@@ -74,6 +74,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Bu cihaz kaybolursa ya da kilidi çalışmaz olursa, bu anahtar kasanıza ve yedeklerine dönmenin yoludur. Passhold hâlâ açılırken Ayarlar’da onu yeniden görebilirsiniz — bu yüzden onu başka bir yerde de saklayın: yazdırılmış, telefonunuzda ya da bu bilgisayardan uzakta bir dosyada.',
   'recovery.download': 'İndir',
+  'recovery.downloaded': 'İndirildi',
   'recovery.copy': 'Kopyala',
   'recovery.copied': 'Kopyalandı',
   'recovery.print': 'Yazdır',
@@ -101,13 +102,8 @@ export const dictionary: Dictionary = {
     '{method} açamadığında kasanızı ve yedeklerini açar. Yenisi oluşturulursa eskisi bu kasayı açmaz; daha önce yapılan yedekler hâlâ eskisiyle açılır.',
   'recovery.makeNew': 'Yeni bir tane oluştur',
   'recovery.savedIt': 'Kaydettim',
-  'recovery.checkTitle': 'Kaydettiğinizi kontrol edin',
-  'recovery.checkBody':
-    'Kaydettiğiniz şeyden — dosya, kâğıt ya da fotoğraf — anahtarın iki grubunu yazın. Gruplar, tirelerin arasındaki dörder karakterlik bloklardır; soldan sayılır.',
-  'recovery.group': '{position}. grup',
+  'recovery.continue': 'Devam et',
   'recovery.check': 'Kontrol et',
-  'recovery.checkWrong': 'Bu, anahtarınızın söylediği şey değil. Kaydettiklerinize yeniden bakın ya da anahtarı yeniden gösterip şimdi kaydedin.',
-  'recovery.showAgain': 'Anahtarı yeniden göster',
   'recovery.covered': 'Keyrook hesabınız geri dönüş yolunuzdur',
   'recovery.coveredBody':
     'Eğer {method} burada Passhold’u açmayı bırakırsa, kasayı kaldırın ve hesabınızda yeniden oturum açın: her giriş bilgisi geri gelir. Bu kasanın kendi kurtarma anahtarı burada görülebilir durumda kalır.',
@@ -689,6 +685,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator aynı anahtarı kabul eder: oturum açmanızı istediği yerde “Parolanızı mı unuttunuz?”.',
   'accountKit.keep': 'Bu kâğıdı bilgisayarınızdan uzak, güvenli bir yerde saklayın. Onu ve e-posta gelen kutunuzu elinde tutan herkes hesap için yeni bir parola belirleyebilir.',
   'accountKit.pending': 'Hesap kurtarma anahtarı kaldırılmadı',
+  'accountKit.pendingBanner': 'Giriş bilgilerinize her zaman geri dönebilmek için hesap kurtarma anahtarınızı kaydedin.',
   'accountKit.keptState': 'Hesap kurtarma anahtarı kaldırıldı',
   'accountKit.elsewhere': 'Hesap kurtarma anahtarı başka yerde oluşturuldu',
   'accountKit.none': 'Hesap kurtarma anahtarı yok',
@@ -708,7 +705,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Yazın',
   'accountKit.checked': 'Hesabınızı açar. Passhold bunu şimdi, burada size yeniden göstermek için saklıyor.',
   'accountKit.draftBody':
-    'Hesabınızın yeni kurtarma anahtarı. Henüz çalışmıyor: kaydedip geri yazdığınızda, hesap parolanız bunu belirler ve eski olan çalışmayı bırakır.',
+    'Hesabının yeni kurtarma anahtarı. Henüz çalışmaz: kaydettikten sonra hesap parolan bunu ayarlar ve eskisi çalışmayı durdurur.',
   'accountKit.setTitle': 'Yeni kurtarma anahtarınızı belirleyin',
   'accountKit.setBody': 'Keyrook hesap parolanızı yazın. Yazana kadar eski kurtarma anahtarınız çalışmaya devam eder; bu yeni olan ise çalışmaz.',
   'accountKit.set': 'Belirle',

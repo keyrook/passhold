@@ -87,7 +87,9 @@ export function SecurityPanel({
       ) : (
         <Section id="opens" title={t('security.opensTitle')} description={t('security.opensBody', { method })}>
           <Device on={Boolean(device)} available={canUseDevice} secret={secret} device={device} keys={keys} />
-          <RecoveryKeyRow pending={data.recoveryKeyPending} linked={linked} device={device} keys={keys} onRecoveryKey={onRecoveryKey} showAtOnce={showRecovery} />
+          {(!linked || showRecovery) && (
+            <RecoveryKeyRow pending={data.recoveryKeyPending} linked={linked} device={device} keys={keys} onRecoveryKey={onRecoveryKey} showAtOnce={showRecovery} />
+          )}
           <NewPassword secret={secret} device={device} keys={keys} mode="set" />
         </Section>
       )}

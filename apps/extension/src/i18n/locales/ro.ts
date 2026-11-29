@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Dacă acest dispozitiv se pierde sau deblocarea lui nu mai funcționează, această cheie este drumul înapoi către seiful dvs. și copiile sale de rezervă. O puteți vedea din nou în Setări cât timp Passhold încă se deschide – așadar păstrați-o și în alt loc: tipărită, pe telefon sau într-un fișier departe de acest computer.',
   'recovery.download': 'Descărcați',
+  'recovery.downloaded': 'Descărcat',
   'recovery.copy': 'Copiați',
   'recovery.copied': 'Copiat',
   'recovery.print': 'Tipăriți',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Deschide seiful și copiile sale de rezervă când {method} nu poate. O cheie nouă oprește deschiderea seifului cu cea veche; copiile de rezervă făcute înainte se deschid în continuare cu cea veche.',
   'recovery.makeNew': 'Creați una nouă',
   'recovery.savedIt': 'Am salvat-o',
-  'recovery.checkTitle': 'Verificați că ați salvat-o',
-  'recovery.checkBody':
-    'Introduceți două grupe din cheia salvată – fișierul, hârtia sau fotografia. Grupele sunt blocurile de patru dintre liniuțe, numărate de la stânga.',
-  'recovery.group': 'Grupa {position}',
+  'recovery.continue': 'Continuați',
   'recovery.check': 'Verificați',
-  'recovery.checkWrong': 'Aceasta nu este cheia dvs. Uitați-vă din nou la ce ați salvat sau afișați din nou cheia și salvați-o acum.',
-  'recovery.showAgain': 'Afișați din nou cheia',
   'recovery.covered': 'Contul dvs. Keyrook este drumul înapoi',
   'recovery.coveredBody':
     'Dacă {method} nu mai deschide Passhold aici, eliminați seiful și conectați-vă din nou la cont: fiecare autentificare revine. Cheia de recuperare proprie a acestui seif se poate vedea în continuare aici.',
@@ -704,6 +700,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator primește aceeași cheie: „Ați uitat parola?” acolo unde vă cere să vă conectați.',
   'accountKit.keep': 'Păstrați această foaie într-un loc sigur, departe de computer. Oricine o are și are acces la căsuța dvs. de e-mail poate seta o parolă nouă pentru cont.',
   'accountKit.pending': 'Cheia de recuperare a contului nu este pusă deoparte',
+  'accountKit.pendingBanner': 'Salvează cheia de recuperare a contului ca să te poți întoarce mereu la datele tale de conectare.',
   'accountKit.keptState': 'Cheia de recuperare a contului este pusă deoparte',
   'accountKit.elsewhere': 'Cheia de recuperare a contului a fost făcută în altă parte',
   'accountKit.none': 'Nicio cheie de recuperare a contului',
@@ -723,7 +720,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Introduceți-o',
   'accountKit.checked': 'Deschide contul dvs. Passhold o păstrează acum, ca să v-o arate din nou aici.',
   'accountKit.draftBody':
-    'Noua cheie de recuperare a contului dvs. Nu funcționează încă: după ce ați salvat-o și ați introdus-o înapoi, parola contului dvs. o setează, iar cea veche nu mai funcționează.',
+    'Noua cheie de recuperare a contului tău. Încă nu funcționează: după ce o salvezi, parola contului o setează, iar cea veche nu mai funcționează.',
   'accountKit.setTitle': 'Setați noua cheie de recuperare',
   'accountKit.setBody': 'Introduceți parola contului dvs. Keyrook. Până atunci, vechea cheie de recuperare încă funcționează, iar aceasta nu.',
   'accountKit.set': 'Setați-o',

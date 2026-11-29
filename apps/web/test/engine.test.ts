@@ -10,8 +10,8 @@ import { resolve } from 'node:path';
 import { createAccount, HttpSyncAdapter, namedClient, startRegistration, type Fetcher, type LoginResponse, type ProductKey, type Tokens } from '@keyrook/account';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { addLogin, addWalletItem, applyPulled, emptyData, planPush, PRODUCT, recordsKey, type LoginItem, type VaultData } from '@passhold/core';
-import type { VaultStatus } from '../../extension/src/lib/messaging.js';
-import type { FromWorker, SignInStep, WebSession } from '../src/protocol.js';
+import type { AgentsOverview, VaultStatus } from '../../extension/src/lib/messaging.js';
+import type { FromWorker, SignInStep, WebCheckupResult, WebSession } from '../src/protocol.js';
 import { WebVault } from '../src/worker/engine.js';
 
 const KIT = process.env.KEYROOK_KIT ?? resolve(import.meta.dirname, '../../../vendor/keyrook-account-kit/server-kit.mjs');
@@ -198,6 +198,37 @@ describe.skipIf(!existsSync(KIT))('the web vault’s worker, on the account’s 
     const after = worker();
     await after.ask({ type: 'web/start', session: kept });
     expect(await after.refused({ type: 'web/unlock', password: PASSWORD })).toMatch(/^error\.account(SignedOut|Failed)$/);
+  });
+
+  it('runs local checkup inside the worker without exposing passwords and manages agents from the web vault', async () => {
+    const owner = await account('checkup-agents@example.test', (data) => {
+      let next = addLogin(data, { title: 'Weak One', username: 'a', password: 'password', urls: ['https://weak.example.test'], notes: '' }).data;
+      next = addLogin(next, { title: 'Reused A', username: 'b', password: 'Shared-Strong-Password-99!', urls: ['https://a.example.test'], notes: '' }).data;
+      next = addLogin(next, { title: 'Reused B', username: 'c', password: 'Shared-Strong-Password-99!', urls: ['https://b.example.test'], notes: '' }).data;
+      return next;
+    });
+    const tab = worker();
+    await tab.ask<SignInStep>({ type: 'web/signIn', email: owner.email, password: PASSWORD });
+    const status = await tab.ask<VaultStatus>({ type: 'vault/status' });
+    expect(JSON.stringify(status)).not.toContain('Shared-Strong-Password-99!');
+
+    const report = await tab.ask<WebCheckupResult>({ type: 'web/checkup' });
+    const weakId = owner.data.items.find((i) => i.title === 'Weak One')!.id;
+    const reusedIds = owner.data.items.filter((i) => i.title.startsWith('Reused ')).map((i) => i.id).sort();
+    expect(report.weakIds).toContain(weakId);
+    expect(report.reusedGroups.map((g) => [...g].sort())).toContainEqual(reusedIds);
+    expect(report.issues).toBeGreaterThanOrEqual(2);
+
+    const view = await tab.ask<AgentsOverview>({ type: 'agents/view' });
+    expect(['off', 'not-offered', 'open']).toContain(view.status);
+    if (view.status === 'off') {
+      const turnedOn = await tab.ask<AgentsOverview>({ type: 'agents/turnOn' });
+      expect(turnedOn.status).toBe('open');
+      if (turnedOn.status === 'open') {
+        const afterVault = await tab.ask<AgentsOverview>({ type: 'agents/vaultCreate', name: 'Web Test Vault' });
+        expect(afterVault.status === 'open' && afterVault.vaults.some((v) => v.name === 'Web Test Vault')).toBe(true);
+      }
+    }
   });
 });
 

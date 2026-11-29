@@ -3,12 +3,10 @@ import {
   backupText,
   createVault,
   generateRecoveryKey,
-  groupMatches,
   newKdfParams,
   normaliseRecoveryKey,
   openBackup,
   PassholdError,
-  pickGroups,
   rewrapVault,
   sanitiseData,
   secretOf,
@@ -44,38 +42,6 @@ describe('the recovery key', () => {
     for (const wrong of ['', 'ABCD-EFGH', `${key}-ABCD`, 'UUUU-0000-0000-0000-0000-0000', 'correct horse battery staple']) {
       expect(normaliseRecoveryKey(wrong), wrong).toBeNull();
     }
-  });
-});
-
-describe('checking a recovery key was put away', () => {
-  it('asks for two different groups, any two, counted from 1', () => {
-    const key = generateRecoveryKey();
-    const seen = new Set<string>();
-    for (let i = 0; i < 400; i++) {
-      const [a, b] = pickGroups(key);
-      expect(a).toBeGreaterThanOrEqual(1);
-      expect(b).toBeLessThanOrEqual(6);
-      expect(a).toBeLessThan(b);
-      seen.add(`${a},${b}`);
-    }
-    // Every pair of six turns up: nothing a person could learn to skip.
-    expect(seen.size).toBe(15);
-    // The account's key is eight groups, and every one of them can be asked for.
-    const account = 'ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-2345-6789';
-    expect(pickGroups(account, (n) => n - 1)).toEqual([7, 8]);
-    expect(pickGroups(account, () => 0)).toEqual([1, 2]);
-  });
-
-  it('takes a group typed loosely, and nothing else', () => {
-    const key = 'ABCD-EF01-JKMN-PQRS-TVWX-YZ00';
-    expect(groupMatches(key, 2, 'ef01')).toBe(true);
-    expect(groupMatches(key, 2, ' EF O I ')).toBe(true);
-    expect(groupMatches(key, 6, 'yzoo')).toBe(true);
-    expect(groupMatches(key, 6, 'yzol')).toBe(false);
-    for (const wrong of ['', 'EF0', 'EF012', 'ABCD', key, 'ABCDEF01']) expect(groupMatches(key, 2, wrong), wrong).toBe(false);
-    // A group that is not there matches nothing, not even nothing.
-    expect(groupMatches(key, 7, '')).toBe(false);
-    expect(groupMatches(key, 0, 'ABCD')).toBe(false);
   });
 });
 

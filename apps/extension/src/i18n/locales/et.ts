@@ -80,6 +80,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Kui see seade kaob või selle avamine lakkab töötamast, on see võti tagasitee sinu hoidlasse ja selle varukoopiatesse. Saad selle uuesti vaadata Seadetes, kui Passhold veel avaneb – hoia seda seetõttu ka mujal: trükituna, telefonis või failis, mis ei asu sellel arvutil.',
   'recovery.download': 'Laadi alla',
+  'recovery.downloaded': 'Allalaaditud',
   'recovery.copy': 'Kopeeri',
   'recovery.copied': 'Kopeeritud',
   'recovery.print': 'Prindi',
@@ -107,13 +108,8 @@ export const dictionary: Dictionary = {
     'Avab sinu hoidla ja selle varukoopiad, kui {method} ei suuda. Uus peatab vana avamise sellel hoidlal; enne tehtud varukoopiad avanevad endiselt vanaga.',
   'recovery.makeNew': 'Tee uus',
   'recovery.savedIt': 'Olen selle salvestanud',
-  'recovery.checkTitle': 'Kontrolli, et salvestasid selle',
-  'recovery.checkBody':
-    'Sisesta kaks rühma võtmest selle järgi, mille salvestasid – fail, paber või foto. Rühmad on neljast märgist koosnevad plokid kriipsude vahel, vasakult loetuna.',
-  'recovery.group': 'Rühm {position}',
+  'recovery.continue': 'Jätka',
   'recovery.check': 'Kontrolli',
-  'recovery.checkWrong': 'See ei ole sinu võtme sisu. Vaata uuesti, mida salvestasid, või näita võtit uuesti ja salvesta see nüüd.',
-  'recovery.showAgain': 'Näita võtit uuesti',
   'recovery.covered': 'Sinu Keyrooki konto on tagasitee',
   'recovery.coveredBody':
     'Kui {method} lakkab Passholdi siin avamast, eemalda hoidla ja logi oma kontole uuesti sisse: iga sisselogimine tuleb tagasi. Selle hoidla enda taastevõti on siiski siin nähtav.',
@@ -727,6 +723,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Hoia see leht turvaliselt, eemal oma arvutist. Igaüks, kellel on see ja su e-posti postkast, saab kontole uue parooli määrata.',
   'accountKit.pending': 'Konto taastevõtit pole veel alles hoitud',
+  'accountKit.pendingBanner': 'Salvesta oma konto taastevõti, et pääseksid alati oma sisselogimistele ligi.',
   'accountKit.keptState': 'Konto taastevõti on alles hoitud',
   'accountKit.elsewhere': 'Konto taastevõti tehtud mujal',
   'accountKit.none': 'Konto taastevõtit pole',
@@ -746,7 +743,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Sisesta see',
   'accountKit.checked': 'See avab sinu konto. Passhold hoiab seda nüüd, et seda siin uuesti näidata.',
   'accountKit.draftBody':
-    'Sinu konto uus taastevõti. See ei tööta veel: kui oled selle salvestanud ja tagasi sisestanud, määrab selle sinu konto parool ja vana lakkab töötamast.',
+    'Sinu konto uus taastevõti. See ei tööta veel: kui oled selle salvestanud, määrab su konto parool selle ja vana lakkab töötamast.',
   'accountKit.setTitle': 'Määra oma uus taastevõti',
   'accountKit.setBody': 'Sisesta oma Keyrooki konto parool. Kuni selleni töötab sinu vana taastevõti, ja see uus mitte.',
   'accountKit.set': 'Määra',

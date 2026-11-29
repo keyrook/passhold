@@ -76,6 +76,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Hvis denne enheten går tapt, eller låsen stopper å virke, er denne nøkkelen veien tilbake til hvelvet og sikkerhetskopiene. Du kan se den igjen i Innstillinger så lenge Passhold fortsatt åpnes – så oppbevar den et annet sted også: utskrevet, på telefonen din eller i en fil borte fra denne datamaskinen.',
   'recovery.download': 'Last ned',
+  'recovery.downloaded': 'Lastet ned',
   'recovery.copy': 'Kopier',
   'recovery.copied': 'Kopiert',
   'recovery.print': 'Skriv ut',
@@ -103,13 +104,8 @@ export const dictionary: Dictionary = {
     'Åpner hvelvet og sikkerhetskopiene dine når {method} ikke kan. En ny stopper den gamle i å åpne dette hvelvet; sikkerhetskopier laget før åpner fortsatt med den gamle.',
   'recovery.makeNew': 'Lag en ny',
   'recovery.savedIt': 'Jeg har lagret den',
-  'recovery.checkTitle': 'Sjekk at du har lagret den',
-  'recovery.checkBody':
-    'Skriv inn to grupper av nøkkelen fra det du lagret – filen, papiret eller bildet. Grupper er blokkene på fire mellom bindestrekene, telt fra venstre.',
-  'recovery.group': 'Gruppe {position}',
+  'recovery.continue': 'Fortsett',
   'recovery.check': 'Sjekk',
-  'recovery.checkWrong': 'Det er ikke det nøkkelen din sier. Se på det du lagret igjen, eller vis nøkkelen på nytt og lagre den nå.',
-  'recovery.showAgain': 'Vis nøkkelen igjen',
   'recovery.covered': 'Keyrook-kontoen din er veien tilbake',
   'recovery.coveredBody':
     'Hvis {method} slutter å åpne Passhold her, fjern hvelvet og logg inn på kontoen din igjen: alle innloggingene kommer tilbake. Hvelvets egen gjenopprettingsnøkkel vises fortsatt her.',
@@ -709,6 +705,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator tar samme nøkkel: «Glemt passord?» der den ber deg logge inn.',
   'accountKit.keep': 'Oppbevar dette arket trygt, borte fra datamaskinen din. Den som har det og innboksen din, kan sette et nytt passord for kontoen.',
   'accountKit.pending': 'Gjenopprettingsnøkkel for konto ikke lagret',
+  'accountKit.pendingBanner': 'Lagre kontoens gjenopprettingsnøkkel så du alltid kommer deg tilbake til innloggingene dine.',
   'accountKit.keptState': 'Gjenopprettingsnøkkel for konto lagret',
   'accountKit.elsewhere': 'Gjenopprettingsnøkkel for konto laget et annet sted',
   'accountKit.none': 'Ingen gjenopprettingsnøkkel for konto',
@@ -728,7 +725,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Skriv den inn',
   'accountKit.checked': 'Den åpner kontoen din. Passhold beholder den nå, for å vise deg igjen her.',
   'accountKit.draftBody':
-    'Kontoens nye gjenopprettingsnøkkel. Den virker ikke ennå: når du har lagret den og skrevet den inn igjen, setter passordet til kontoen den, og den gamle slutter å virke.',
+    'Kontoens nye gjenopprettingsnøkkel. Den virker ikke ennå: når du har lagret den, angir kontopassordet ditt den, og den gamle slutter å virke.',
   'accountKit.setTitle': 'Sett den nye gjenopprettingsnøkkelen din',
   'accountKit.setBody': 'Skriv inn passordet til Keyrook-kontoen din. Inntil du gjør det, virker den gamle gjenopprettingsnøkkelen fortsatt, og denne gjør ikke det.',
   'accountKit.set': 'Sett den',

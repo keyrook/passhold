@@ -85,6 +85,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     '이 기기를 잃어버리거나 잠금 해제가 되지 않으면, 이 키로 금고와 백업을 다시 열 수 있습니다. Passhold가 아직 열리는 동안에는 설정에서 다시 볼 수 있습니다. 그러니 인쇄본, 휴대폰, 또는 이 컴퓨터가 아닌 파일 등 다른 곳에도 보관하세요.',
   'recovery.download': '다운로드',
+  'recovery.downloaded': '다운로드됨',
   'recovery.copy': '복사',
   'recovery.copied': '복사됨',
   'recovery.print': '인쇄',
@@ -114,14 +115,8 @@ export const dictionary: Dictionary = {
     '{method}(으)로 열 수 없을 때 금고와 백업을 엽니다. 새로 만들면 이 금고는 이전 키로 열리지 않습니다. 그 전에 만든 백업은 이전 키로 계속 열립니다.',
   'recovery.makeNew': '새로 만들기',
   'recovery.savedIt': '저장했습니다',
-  'recovery.checkTitle': '저장했는지 확인',
-  'recovery.checkBody':
-    '저장해 둔 것(파일, 종이 또는 사진)에서 키의 두 그룹을 입력하세요. 그룹은 하이픈 사이의 네 글자 덩어리로, 왼쪽부터 셉니다.',
-  'recovery.group': '{position}번째 그룹',
+  'recovery.continue': '계속',
   'recovery.check': '확인',
-  'recovery.checkWrong':
-    '키 내용과 일치하지 않습니다. 저장해 둔 것을 다시 확인하거나, 키를 다시 표시해 지금 저장하세요.',
-  'recovery.showAgain': '키 다시 표시',
   'recovery.covered': 'Keyrook 계정이 되돌아갈 길입니다',
   'recovery.coveredBody':
     '{method}(으)로 Passhold를 더 이상 열 수 없다면, 이 금고를 삭제하고 계정에 다시 로그인하세요. 모든 로그인 정보가 돌아옵니다. 이 금고의 복구 키는 여기서 계속 확인할 수 있습니다.',
@@ -725,6 +720,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     '이 시트는 컴퓨터와 떨어진 안전한 곳에 보관하세요. 이 시트와 이메일 받은편지함을 가진 사람은 계정의 새 비밀번호를 설정할 수 있습니다.',
   'accountKit.pending': '계정 복구 키를 아직 보관하지 않음',
+  'accountKit.pendingBanner': '언제든 로그인 정보로 돌아갈 수 있도록 계정 복구 키를 저장해 두세요.',
   'accountKit.keptState': '계정 복구 키를 보관함',
   'accountKit.elsewhere': '다른 곳에서 만든 계정 복구 키',
   'accountKit.none': '계정 복구 키 없음',
@@ -745,7 +741,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': '입력하기',
   'accountKit.checked': '계정을 여는 키입니다. 여기서 다시 보여 줄 수 있도록 Passhold가 지금 보관합니다.',
   'accountKit.draftBody':
-    '계정의 새 복구 키입니다. 아직은 작동하지 않습니다. 보관한 뒤 다시 입력하면, 계정 비밀번호로 설정되고 이전 키는 작동하지 않습니다.',
+    '계정의 새 복구 키입니다. 아직 작동하지 않으며, 저장한 뒤 계정 비밀번호로 설정하면 활성화되고 이전 키는 더 이상 작동하지 않습니다.',
   'accountKit.setTitle': '새 복구 키 설정',
   'accountKit.setBody':
     'Keyrook 계정 비밀번호를 입력하세요. 입력하기 전까지는 이전 복구 키가 작동하고, 이 새 키는 작동하지 않습니다.',

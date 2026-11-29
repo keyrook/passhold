@@ -79,6 +79,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Hvis denne enhed går tabt, eller dens oplåsning holder op med at virke, er denne nøgle vejen tilbage til din boks og dens sikkerhedskopier. Du kan se den igen under Indstillinger, mens Passhold stadig åbner – så gem den også et andet sted: udskrevet, på din telefon eller i en fil væk fra denne computer.',
   'recovery.download': 'Hent',
+  'recovery.downloaded': 'Downloadet',
   'recovery.copy': 'Kopiér',
   'recovery.copied': 'Kopieret',
   'recovery.print': 'Udskriv',
@@ -106,13 +107,8 @@ export const dictionary: Dictionary = {
     'Åbner din boks og dens sikkerhedskopier, når {method} ikke kan. En ny stopper den gamle i at åbne denne boks; sikkerhedskopier lavet før åbner stadig med den gamle.',
   'recovery.makeNew': 'Lav en ny',
   'recovery.savedIt': 'Jeg har gemt den',
-  'recovery.checkTitle': 'Tjek, at du har gemt den',
-  'recovery.checkBody':
-    'Skriv to grupper af nøglen ud fra det, du gemte – filen, papiret eller billedet. Grupperne er blokkene på fire tegn mellem bindestregerne, talt fra venstre.',
-  'recovery.group': 'Gruppe {position}',
+  'recovery.continue': 'Fortsæt',
   'recovery.check': 'Tjek',
-  'recovery.checkWrong': 'Det er ikke det, din nøgle siger. Se det, du gemte, igen, eller vis nøglen igen og gem den nu.',
-  'recovery.showAgain': 'Vis nøglen igen',
   'recovery.covered': 'Din Keyrook-konto er vejen tilbage',
   'recovery.coveredBody':
     'Hvis {method} holder op med at åbne Passhold her, så fjern boksen og log ind på din konto igen: Hvert login kommer tilbage. Boksens egen gendannelsesnøgle kan stadig ses her.',
@@ -726,6 +722,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Gem dette ark et sikkert sted, væk fra din computer. Den, der har det og din e-mailindbakke, kan sætte en ny adgangskode til kontoen.',
   'accountKit.pending': 'Kontogendannelsesnøgle ikke gemt',
+  'accountKit.pendingBanner': 'Gem din kontos gendannelsesnøgle, så du altid kan komme tilbage til dine logins.',
   'accountKit.keptState': 'Kontogendannelsesnøgle gemt',
   'accountKit.elsewhere': 'Kontogendannelsesnøgle lavet et andet sted',
   'accountKit.none': 'Ingen kontogendannelsesnøgle',
@@ -745,7 +742,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Skriv den',
   'accountKit.checked': 'Den åbner din konto. Passhold gemmer den nu, så den kan vises igen her.',
   'accountKit.draftBody':
-    'Kontoens nye gendannelsesnøgle. Den virker ikke endnu: Når du har gemt den og skrevet den tilbage, sætter din kontoadgangskode den, og den gamle holder op med at virke.',
+    'Din kontos nye gendannelsesnøgle. Den virker ikke endnu: når du har gemt den, angiver din kontoadgangskode den, og den gamle holder op med at virke.',
   'accountKit.setTitle': 'Sæt din nye gendannelsesnøgle',
   'accountKit.setBody': 'Skriv din Keyrook-kontoadgangskode. Indtil da virker din gamle gendannelsesnøgle stadig, og denne virker ikke.',
   'accountKit.set': 'Sæt den',

@@ -20,7 +20,7 @@ export function PageHeader({ title, description, action }: { title: string; desc
 export function SubpageHeader({ title, description, onBack }: { title: string; description?: ReactNode; onBack: () => void }) {
   const t = useT();
   return (
-    <header className="mb-8">
+    <header className="mb-8 print:hidden">
       <button
         type="button"
         onClick={onBack}

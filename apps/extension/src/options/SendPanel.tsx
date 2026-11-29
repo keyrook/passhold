@@ -14,6 +14,7 @@ import { Choice, Muted, PageHeader, Row, Section } from './Section.js';
 
 const HOUR = 3_600_000;
 const LIFETIMES = [HOUR, 24 * HOUR, 7 * 24 * HOUR, 30 * 24 * HOUR] as const;
+const FREE_LIFETIMES = [HOUR, 24 * HOUR, 7 * 24 * HOUR] as const;
 const OPENS = [1, 2, 5, 10] as const;
 
 /** The login to send a copy of: the vault's own, or a shared vault's. */
@@ -152,7 +153,7 @@ export function SendPanel({
                 </label>
               </div>
             )}
-            {!copyOf && (
+            {!copyOf && plan.files && (
               <div className="flex flex-col items-start gap-1.5 border-b border-neutral-100 px-4 py-3.5 dark:border-neutral-800/80" data-testid="send-files">
                 <span className="text-[13px] font-medium">{t('files.title')}</span>
                 {files.length > 0 && (
@@ -187,8 +188,9 @@ export function SendPanel({
                 <p className="text-[12px] text-neutral-600 dark:text-neutral-400">{t('files.about')}</p>
               </div>
             )}
+            {!copyOf && !plan.files && plan.offered && <Row label={t('files.title')} description={t('files.premium')} />}
             <Row label={t('send.opens')} control={<Choice<number> label={t('send.opens')} value={opens} onChange={setOpens} options={OPENS.map((value) => ({ value, label: value.toLocaleString(t.locale) }))} />} />
-            <Row label={t('send.expires')} control={<Choice<number> label={t('send.expires')} menu value={lifetime} onChange={setLifetime} options={LIFETIMES.map((value) => ({ value, label: lifetimeLabel[value]! }))} />} />
+            <Row label={t('send.expires')} control={<Choice<number> label={t('send.expires')} menu value={lifetime} onChange={setLifetime} options={(plan.files ? LIFETIMES : FREE_LIFETIMES).map((value) => ({ value, label: lifetimeLabel[value]! }))} />} />
             <div className="border-b border-neutral-100 px-4 py-3.5 last:border-b-0 dark:border-neutral-800/80">
               <label className="flex flex-col gap-1.5 text-[13px] font-medium">
                 {t('send.password')}

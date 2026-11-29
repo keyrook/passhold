@@ -239,6 +239,10 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   // Files kept with items, and sent in a Send.
   'Files are not offered yet.': 'error.filesNotOffered',
   'Sending files is not offered yet.': 'error.filesNotOffered',
+  'Sending files is part of Premium.': 'files.premium',
+  'Free accounts allow Sends up to 7 days.': 'error.notOnPlan',
+  'Free accounts allow up to ${allowance.maxOpens} opens per Send.': 'error.notOnPlan',
+  'You have reached the active Send limit for your plan.': 'error.sendFailed',
   // Each the store not holding what was said: sent again, it goes.
   'That file has not arrived yet.': 'error.fileFailed',
   'That file id is taken. Send the file again.': 'error.fileFailed',
@@ -251,7 +255,6 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   'Send is not offered yet.': 'error.notOffered',
   'Breach alerts are part of Premium.': 'error.notOnPlan',
   'Emergency access is part of Premium.': 'error.notOnPlan',
-  'Send is part of Premium.': 'error.notOnPlan',
   // Said of files alone: an item's, or a Send's from the command line.
   'That would take you past what your plan keeps.': 'error.filesFull',
   'The codes in Passhold are part of Premium.': 'codes.premium',
@@ -346,8 +349,6 @@ export const ACCOUNT_SENTENCES: Record<string, MessageKey | null> = {
   'Hex string has odd length': 'error.accountFailed',
   'Invalid hex string': 'error.accountFailed',
   'KDF iteration count is below the safe minimum': 'error.accountKdfRefused',
-  // Passhold's name is a constant, never Authenticator's.
-  'Keyrook Authenticator makes an account without a root.': null,
   'Keyrook Authenticator’s key is not under this password yet. Open Keyrook Authenticator once, then try again.': null,
   'Malformed account id.': 'error.accountServerWrong',
   'Malformed account key.': 'error.accountServerWrong',

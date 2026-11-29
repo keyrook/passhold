@@ -58,6 +58,8 @@ import {
 } from './machine.js';
 import { installBrowserHost, startNativeHost, type NativeBrowser } from './mcp/native-host.js';
 import { runMcpServer } from './mcp/server.js';
+import { runProxy } from './proxy.js';
+import { runScan } from './scan.js';
 import {
   CliError,
   fieldOf,
@@ -142,6 +144,8 @@ const USAGE = `passhold ${VERSION}
   passhold file get <item> <file> [--out <path>]
   passhold file rm <item> <file>
   passhold ssh-agent [--socket <path>] [--no-confirm]
+  passhold scan [<path>…] [--staged] [--install-hook [--force]] [--ignore <list>] [--json]
+  passhold proxy [--item <item>] [--target <origin>] [--port <n>] [--read-only | --methods <list>] [--paths <list>] [--expires <1h|24h|7d>] [--require-token]
   passhold approve [--recovery-key | --with-browser] [--machine <id>]
   passhold machine <enroll|status|pull|config|init|list|invite|confirm|token|grant|withdraw|rekey|remove|stop-all|resume|renew|forget|exposed|audit|inbox|move|send-back|reset|vault> …
   passhold mcp [--install-browser [chrome|edge|firefox]] [--native-host]
@@ -164,6 +168,8 @@ is asked for, unseen, and @<path> is read from a file.
   passhold create login --vault Family title=Netflix username=us@example.com url=https://netflix.com --generate
   passhold edit passhold://Family/Netflix password=-   asks for the new password, unseen
   passhold ssh-agent                                   signs with the vaults' SSH keys; asks each time
+  passhold scan --install-hook                         blocks commits with hardcoded API keys or private keys
+  passhold proxy --item Payments --target https://api.stripe.com --read-only --expires 1h
 `;
 
 const HOUR = 3_600_000;
@@ -180,7 +186,7 @@ interface Args {
 }
 
 /** Flags that take no value; any other takes the word after it, or what follows `=`. */
-const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'install-browser', 'native-host', 'help', 'version']);
+const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
 
 function parse(argv: string[]): Args {
   const args: Args = { positional: [], flags: new Map(), rest: [] };
@@ -776,6 +782,18 @@ async function command(context: Context): Promise<number> {
       say(`Opens ${send.opensLeft} time${send.opensLeft === 1 ? '' : 's'}, until ${new Date(send.expiresAt).toISOString()}. The link is shown only now: nothing keeps it.`);
       return 0;
     }
+
+    case 'scan':
+      return runScan(context, args);
+
+    case 'proxy':
+      return runProxy(context, args, {
+        store,
+        account,
+        openVault: open,
+        now,
+        say,
+      });
 
     case 'approve':
       return runApprove(context, {

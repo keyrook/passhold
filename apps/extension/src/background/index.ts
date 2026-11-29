@@ -21,6 +21,7 @@ import {
   forgetFiles,
   MAX_SEALED_FILE,
   SEND_FILES,
+  sendLimits,
   PassholdError,
   withoutFileKeys,
   type Attachment,
@@ -215,6 +216,7 @@ import {
   passkeyCredential,
   passkeySignInOptions,
   replaceProductKey,
+  replaceAccountRoot,
   readArchivedRecords,
   recoverAccount,
   replaceRecoveryKey,
@@ -2108,6 +2110,10 @@ type Outcome =
   | { kind: 'secondStep'; provider: SignInProvider; ticket: string; passkeys: boolean; deviceId: string; at: number }
   /** An old account given its root here: its new recovery key, if one was made, to show; `joined` as for a sign-in. */
   | { kind: 'rooted'; provider: SignInProvider; email: string; recoveryKey: string | null; joined: boolean }
+  /** A passwordless provider account's root rotated in-app (optionally adding a master password). */
+  | { kind: 'rotated'; provider: SignInProvider; email: string; recoveryKey: string; passwordSet: boolean }
+  /** That root rotation waits on the account's second step code after provider reauth. */
+  | { kind: 'rotateStep'; provider: SignInProvider; email: string }
   | { kind: 'failed'; error: MessageKey };
 
 interface Held {
@@ -2119,9 +2125,12 @@ interface Held {
    * `reauth`: a sign-in again with the provider, made only to prove the
    * owner — what giving an account with no password its root takes — with
    * the recovery key it already has, if typed.
+   * `rotateRoot`: rotating a signed-in passwordless provider account's root,
+   * optionally setting a master password (`newPassword`).
    */
-  purpose?: 'reauth';
+  purpose?: 'reauth' | 'rotateRoot';
   recoveryKey?: string;
+  newPassword?: string;
 }
 
 /**
@@ -2131,6 +2140,7 @@ interface Held {
  * a wrong one.
  */
 const ROOT_REAUTH = 'ph.rootReauth';
+const ROTATE_REAUTH = 'ph.rotateReauth';
 /** As long as the server keeps a provider's sign-in unspent: time enough for the app's next code. */
 const ROOT_REAUTH_TTL = 2 * 60_000;
 
@@ -2138,6 +2148,15 @@ interface RootReauth {
   ticket: string;
   verifier: string;
   recoveryKey?: string;
+  at: number;
+}
+
+interface RotateReauth {
+  provider: SignInProvider;
+  email: string;
+  ticket: string;
+  verifier: string;
+  newPassword?: string;
   at: number;
 }
 
@@ -2182,9 +2201,124 @@ async function finishProvider(answer: URLSearchParams): Promise<boolean> {
   const flow = await held<Held>(OAUTH);
   if (!flow || answer.get('state') !== flow.state || Date.now() - flow.at > OAUTH_TTL) return false;
   await drop(OAUTH);
-  const outcome = flow.purpose === 'reauth' ? await makeRootWith(flow, answer) : await redeem(flow, answer);
+  const outcome =
+    flow.purpose === 'reauth'
+      ? await makeRootWith(flow, answer)
+      : flow.purpose === 'rotateRoot'
+        ? await rotateRootFrom(flow, answer)
+        : await redeem(flow, answer);
   if (outcome) await hold({ [PROVIDER]: outcome });
   return true;
+}
+
+async function startRotateRoot(newPassword: string | undefined): Promise<{ url: string }> {
+  const link = await keyedLink();
+  if (!link.passwordless || !link.provider) fail('error.accountNone');
+  if (newPassword !== undefined && !strongEnoughForAccount(String(newPassword))) fail('error.accountPasswordWeak');
+  const flow = await newProviderFlow();
+  await drop(PROVIDER, ROTATE_REAUTH);
+  await hold({
+    [OAUTH]: {
+      provider: link.provider,
+      state: flow.state,
+      verifier: flow.verifier,
+      at: Date.now(),
+      purpose: 'rotateRoot',
+      ...(newPassword !== undefined ? { newPassword: String(newPassword) } : {}),
+    } satisfies Held,
+  });
+  return { url: providerStartUrl(link.provider, flow.challenge, flow.state, 'reauth') };
+}
+
+async function rotateRootFrom(flow: Held, answer: URLSearchParams): Promise<Outcome> {
+  const ticket = answer.get('ticket');
+  if (!ticket) return { kind: 'failed', error: answer.get('error') === 'denied' ? 'error.providerDenied' : 'error.providerFailed' };
+  const link = (await current())?.data.account;
+  if (!link) return { kind: 'failed', error: 'error.accountNone' };
+  return rotateRootWith({
+    provider: flow.provider,
+    email: link.email,
+    ticket,
+    verifier: flow.verifier,
+    ...(flow.newPassword !== undefined ? { newPassword: flow.newPassword } : {}),
+    at: Date.now(),
+  });
+}
+
+async function rotateRootStep(step: SecondStepAnswer): Promise<ProviderView | null> {
+  const reauth = await held<RotateReauth>(ROTATE_REAUTH);
+  if (!reauth || Date.now() - reauth.at > ROOT_REAUTH_TTL) {
+    await drop(ROTATE_REAUTH);
+    fail('error.signInExpired');
+  }
+  const proof = await ownerStep(step);
+  await hold({ [PROVIDER]: await rotateRootWith(reauth, proof) });
+  return providerView();
+}
+
+async function rotateRootWith(reauth: RotateReauth, secondStep?: SecondStepProof): Promise<Outcome> {
+  try {
+    const link = await keyedLink();
+    const productKey = await productKeyOf(link);
+    if (!productKey) return { kind: 'failed', error: 'error.accountNone' };
+    let replaced: Awaited<ReturnType<typeof replaceAccountRoot>> | undefined;
+    let kit: AccountKitLink | undefined;
+    try {
+      ({ replaced, kit } = await withApi(async (api) => {
+        const next = await replaceAccountRoot(api, {
+          productKey,
+          method: 'provider',
+          proof: {
+            reauth: { ticket: reauth.ticket, verifier: reauth.verifier },
+            ...(reauth.newPassword !== undefined ? { newPassword: reauth.newPassword } : {}),
+          },
+          ...(secondStep ? { secondStep } : {}),
+        });
+        await tookCode(secondStep);
+        return { replaced: next, kit: await kitMade(api, next.recoveryKey, true) };
+      }));
+    } catch (error) {
+      const said = failureKey(error);
+      if (!secondStep && said === 'error.secondStepNeeded') {
+        await hold({ [ROTATE_REAUTH]: reauth });
+        return { kind: 'rotateStep', provider: reauth.provider, email: reauth.email };
+      }
+      if (secondStep && said === 'error.secondStepWrong') fail(said);
+      await drop(ROTATE_REAUTH);
+      return { kind: 'failed', error: said };
+    }
+    await drop(ROTATE_REAUTH);
+    await serial(async () => {
+      const open = await requireUnlocked();
+      const account = open.data.account;
+      if (account?.productKey !== link.productKey) return;
+      await commit(
+        open,
+        {
+          ...open.data,
+          account: {
+            ...account,
+            ...(await keyFields(replaced!.productKey)),
+            kit: kit!,
+            passwordless: reauth.newPassword === undefined,
+          },
+        },
+        true,
+      );
+    });
+    if (reauth.newPassword !== undefined) await followAccountPassword(reauth.newPassword);
+    return {
+      kind: 'rotated',
+      provider: reauth.provider,
+      email: reauth.email,
+      recoveryKey: replaced!.recoveryKey,
+      passwordSet: reauth.newPassword !== undefined,
+    };
+  } catch (error) {
+    if (error instanceof AppError && error.key === 'error.secondStepWrong') throw error;
+    await drop(ROTATE_REAUTH);
+    return { kind: 'failed', error: failureKey(error) };
+  }
 }
 
 /**
@@ -2381,14 +2515,21 @@ async function joiningApi(): Promise<{ api: HttpSyncAdapter; done: () => Promise
 }
 
 /**
- * An account with no password, made with Google or GitHub. Its root is
- * wrapped under a recovery key made with it, which cannot be skipped: once
- * every browser is gone, it is the only way back.
+ * Makes an account with Google or GitHub. When `password` is chosen, the
+ * account also opens with that master password on every device and app; without
+ * one, its recovery key is the only way back once every browser is gone.
  */
-async function createProviderAccount(): Promise<{ recoveryKey: string; joined: boolean }> {
+async function createProviderAccount(password?: string): Promise<{ recoveryKey: string; joined: boolean }> {
   const outcome = await outcomeOf('new');
+  if (password !== undefined && !strongEnoughForAccount(String(password))) fail('error.accountPasswordWeak');
   try {
-    const made = await createProvider(SERVER, { signupToken: outcome.signupToken, product: PRODUCT, deviceId: outcome.deviceId, deviceName: deviceName() });
+    const made = await createProvider(SERVER, {
+      signupToken: outcome.signupToken,
+      product: PRODUCT,
+      ...(password !== undefined ? { password: String(password) } : {}),
+      deviceId: outcome.deviceId,
+      deviceName: deviceName(),
+    });
     await drop(PROVIDER);
     const session = connect(made.session);
     const kit = await kitMade(session.api, made.recoveryKey, true);
@@ -2397,7 +2538,7 @@ async function createProviderAccount(): Promise<{ recoveryKey: string; joined: b
       product: made.productKey,
       deviceId: outcome.deviceId,
       provider: outcome.provider,
-
+      passwordless: password === undefined,
       kit,
     });
     return { recoveryKey: made.recoveryKey, ...placed };
@@ -2504,6 +2645,7 @@ async function joinWithKit(rawKey: string): Promise<{ joined: boolean }> {
     const root = await openRootBySheet(state.root.recoveryWrap, recoveryKey, outcome.accountId);
     const opened = await openProductKey(api, { accountId: outcome.accountId, product: PRODUCT, unlockWith: { root }, recoveryKeyTyped: true });
     const { product, previousKey } = await settled(api, opened, null);
+    await api.recoveryChecked({ rootRecoveryAuthHash: await accountKitProof(recoveryKey) }).catch(() => undefined);
     const kit = await kitMade(api, recoveryKey, false);
     const tokens = await done();
     const waiting = await held<Waiting>(PAIRING);
@@ -2577,7 +2719,7 @@ async function rootStepWaiting(): Promise<boolean> {
 async function cancelProvider(): Promise<void> {
   const outcome = await held<Outcome>(PROVIDER);
   const waiting = await held<Waiting>(PAIRING);
-  await drop(OAUTH, PROVIDER, PAIRING, ROOT_REAUTH);
+  await drop(OAUTH, PROVIDER, PAIRING, ROOT_REAUTH, ROTATE_REAUTH);
   if (outcome?.kind !== 'existing') return;
   if (waiting) await withSession(outcome.tokens, (token) => denyPairing(token, waiting.id)).catch(() => undefined);
   await logout(outcome.tokens.refreshToken).catch(() => undefined);
@@ -2594,6 +2736,8 @@ async function providerView(): Promise<ProviderView | null> {
   if (outcome.kind === 'failed') return outcome;
   if (outcome.kind === 'new') return { kind: 'new', provider: outcome.provider, email: outcome.email };
   if (outcome.kind === 'rooted') return outcome;
+  if (outcome.kind === 'rotated') return outcome;
+  if (outcome.kind === 'rotateStep') return outcome;
   if (outcome.kind === 'secondStep') return { kind: 'secondStep', provider: outcome.provider, passkeys: outcome.passkeys };
   const state = await asJoining(accountKeys).catch(() => null);
   return {
@@ -2601,7 +2745,8 @@ async function providerView(): Promise<ProviderView | null> {
     provider: outcome.provider,
     email: outcome.email,
     asked: Boolean(await held<Waiting>(PAIRING)),
-    keyed: state ? state.box !== null : true,
+    keyed: state ? state.box !== null : false,
+    ...(state?.otherDevices !== undefined ? { otherDevices: state.otherDevices } : {}),
     rooted: state ? state.root !== null : true,
     rootStep: await rootStepWaiting(),
     password: outcome.method === 'password',
@@ -2853,16 +2998,16 @@ async function createAccount(rawEmail: string, code: string, password: string): 
 
 /** A new recovery key drawn, shown, and not yet set: in session memory only, until the password sets it or it is let go. */
 const KIT_DRAFT = 'ph.kitDraft';
-/** Long enough to save a key every way and type it back. */
+/** Long enough to save a key and confirm it. */
 const KIT_DRAFT_TTL = 30 * 60_000;
 
 /**
  * A new recovery key for the account, drawn here and shown before anything
- * changes: until its owner has saved it, typed it back and given the account
- * password, the server still has the old one. A key set first and saved after
- * left an account whose only sheet was one its owner never kept — the day the
- * page closed too soon. Held in session memory, never on disk, for this
- * account alone.
+ * changes: until its owner has saved it and given the account password, the
+ * server still has the old one. A key set first and saved after left an
+ * account whose only sheet was one its owner never kept — the day the page
+ * closed too soon. Held in session memory, never on disk, for this account
+ * alone.
  */
 async function draftKit(): Promise<{ recoveryKey: string }> {
   const link = await keyedLink();
@@ -2875,7 +3020,7 @@ async function draftKit(): Promise<{ recoveryKey: string }> {
  * The drawn key set as the account's recovery key: the root, opened with the
  * account password, wrapped under it. The server retires the sheet before it,
  * everywhere, and tells the address; the key is kept sealed in the vault to
- * be shown again, already put away — it was typed back before this.
+ * be shown again, already put away — it was saved before this.
  */
 async function newKit(password: string, step?: SecondStepAnswer): Promise<void> {
   try {
@@ -3068,7 +3213,7 @@ async function makeSend(request: Extract<Request, { type: 'send/create' }>): Pro
   // Before the proof is asked for and anything is sealed: a plan without Send
   // is told so here, not after its owner typed a password for nothing.
   if (!allows(vault.data, 'send')) fail('error.notOnPlan');
-  checkSendTerms(request);
+  checkSendTerms(vault.data, request);
   // A login's password leaves the vault in it, readable by whoever has the link: proof first, as for an export.
   if (!request.proof) fail('error.wrongPassword');
   await prove(vault, request.proof);
@@ -3079,10 +3224,12 @@ async function makeSend(request: Extract<Request, { type: 'send/create' }>): Pro
   return { url: made.url, opensLeft: made.send.opensLeft, expiresAt: made.send.expiresAt };
 }
 
-/** How often a link opens and how long it lasts, as the account allows: anything else is refused before the server is asked. */
-function checkSendTerms(terms: { opens: unknown; lifetime: unknown }): void {
+/** How often a link opens and how long it lasts, as the account's plan allows: anything else is refused before the server is asked. */
+function checkSendTerms(data: VaultData, terms: { opens: unknown; lifetime: unknown }): void {
   if (!Number.isInteger(terms.opens) || (terms.opens as number) < 1 || (terms.opens as number) > 100) fail('error.sendFailed');
   if (!Number.isInteger(terms.lifetime) || (terms.lifetime as number) < HOUR || (terms.lifetime as number) > 30 * 24 * HOUR) fail('error.sendFailed');
+  const limits = sendLimits(planOf(data));
+  if ((terms.opens as number) > limits.maxOpens || (terms.lifetime as number) > limits.maxLifetimeMs) fail('error.notOnPlan');
 }
 
 /**
@@ -3096,8 +3243,9 @@ async function beginSend(request: Extract<Request, { type: 'send/begin' }>): Pro
   // Asked before the server is: Passhold must not learn the plan from a refusal.
   if (!allows(vault.data, 'send')) fail('error.notOnPlan');
   const given = (request.send ?? {}) as Partial<SendRequest>;
-  checkSendTerms({ opens: given.opens, lifetime: given.lifetime });
+  checkSendTerms(vault.data, { opens: given.opens, lifetime: given.lifetime });
   const files = Array.isArray(given.files) ? given.files : [];
+  if (files.length > 0 && !allows(vault.data, 'files')) fail('error.notOnPlan');
   if (files.length > SEND_FILES) fail('error.sendFailed');
   for (const file of files) {
     if (typeof file?.id !== 'string' || !FILE_ID.test(file.id) || !Number.isSafeInteger(file.size) || file.size <= 0 || file.size > MAX_SEALED_FILE) fail('error.fileTooLarge');
@@ -3312,6 +3460,15 @@ async function startOverWith(
   const before = vault?.data.account ?? null;
   if (before && before.email !== email) fail('error.accountAlready');
   if (password !== undefined && !strongEnoughForAccount(String(password))) fail('error.accountPasswordWeak');
+  // End any unkeyed joining session from Google/GitHub first so an empty account
+  // with no other signed-in devices resets immediately instead of waiting 7 days.
+  const pending = await held<Outcome>(PROVIDER);
+  if (pending?.kind === 'existing') {
+    const waiting = await held<Waiting>(PAIRING);
+    if (waiting) await withSession(pending.tokens, (token) => denyPairing(token, waiting.id)).catch(() => undefined);
+    await logout(pending.tokens.refreshToken).catch(() => undefined);
+    await drop(PROVIDER, PAIRING);
+  }
   try {
     const over = await startAccountOver(SERVER, {
       email,
@@ -3321,9 +3478,8 @@ async function startOverWith(
       deviceId: newId(),
       deviceName: deviceName(),
     });
-    // A sign-in with Google or GitHub, or a wait for another browser, was for the account as it is: over.
     await drop(PROVIDER, PAIRING);
-    const executesAt = Number.isSafeInteger(over.executesAt) ? over.executesAt : null;
+    const executesAt = over.immediate ? null : Number.isSafeInteger(over.executesAt) ? over.executesAt : null;
     return { recoveryKey: over.recoveryKey, email, method: password !== undefined ? 'password' : 'provider', executesAt };
   } catch (error) {
     if (error instanceof Error && error.message === 'Choose a new password for this account.') fail('error.startOverNeedsPassword');
@@ -3774,7 +3930,7 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'provider/view':
       return providerView();
     case 'provider/create':
-      return createProviderAccount();
+      return createProviderAccount(request.password);
     case 'provider/ask':
       return askToJoin();
     case 'provider/poll':
@@ -3799,12 +3955,6 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
       return letIn(request.id);
     case 'pairing/deny':
       return keepOut(request.id);
-    case 'account/joinKitSaved': {
-      // The key of an account made before its vault was: put away before there was a vault to say so in.
-      const waiting = await held<{ link: AccountLink; at: number }>(JOIN);
-      if (waiting?.link.kit) await hold({ [JOIN]: { ...waiting, link: { ...waiting.link, kit: { ...waiting.link.kit, pending: false } } } });
-      return;
-    }
 
     case 'account/joinCancel': {
       const { [JOIN]: held } = (await chrome.storage.session.get(JOIN)) as { [JOIN]?: { link: AccountLink } };
@@ -4012,6 +4162,12 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'account/checkKit':
       return checkKit(request.recoveryKey);
 
+    case 'account/startRotateRoot':
+      return startRotateRoot(request.newPassword);
+
+    case 'account/rotateRootStep':
+      return rotateRootStep(request.secondStep);
+
 
     case 'account/showKit': {
       const vault = await requireUnlocked();
@@ -4080,10 +4236,19 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'vault/lock':
       return lock();
 
-    case 'vault/mutate':
+    case 'vault/mutate': {
       // Files no item names any more after it — a trash emptied, a file taken off — are deleted in the account after the next sync.
       await change((data) => forgetFiles(data, applyMutation(data, request.mutation)));
+      if (request.mutation.op === 'account/kitSaved') {
+        const key = (await current())?.data.account?.kit?.key;
+        if (key) {
+          void withApi(async (api) =>
+            api.recoveryChecked({ rootRecoveryAuthHash: await accountKitProof(key) }),
+          ).catch(() => undefined);
+        }
+      }
       return;
+    }
 
     case 'files/begin':
       return beginUpload(request.itemId, request.id, request.size);

@@ -76,6 +76,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Si aquest dispositiu es perd, o el seu desbloqueig deixa de funcionar, aquesta clau és el camí de tornada a la teva caixa forta i a les seves còpies. Pots tornar-la a veure a Configuració mentre Passhold encara s’obri, així que guarda-la també en un altre lloc: impresa, al mòbil o en un fitxer lluny d’aquest ordinador.',
   'recovery.download': 'Descarrega',
+  'recovery.downloaded': 'Baixat',
   'recovery.copy': 'Copia',
   'recovery.copied': 'Copiada',
   'recovery.print': 'Imprimeix',
@@ -103,13 +104,8 @@ export const dictionary: Dictionary = {
     'Obre la teva caixa forta i les seves còpies quan {method} no pot. Una de nova fa que l’antiga deixi d’obrir aquesta caixa forta; les còpies fetes abans encara s’obren amb l’antiga.',
   'recovery.makeNew': 'Fes-ne una de nova',
   'recovery.savedIt': 'Ja l’he guardada',
-  'recovery.checkTitle': 'Comprova que l’has guardada',
-  'recovery.checkBody':
-    'Escriu dos grups de la clau del que has guardat —el fitxer, el paper o la fotografia. Els grups són els blocs de quatre entre els guions, comptats des de l’esquerra.',
-  'recovery.group': 'Grup {position}',
+  'recovery.continue': 'Continua',
   'recovery.check': 'Comprova',
-  'recovery.checkWrong': 'Això no és el que diu la teva clau. Torna a mirar el que has guardat, o mostra de nou la clau i guarda-la ara.',
-  'recovery.showAgain': 'Mostra de nou la clau',
   'recovery.covered': 'El teu compte de Keyrook és el camí de tornada',
   'recovery.coveredBody':
     'Si {method} deixa d’obrir Passhold aquí, esborra la caixa forta i torna a iniciar la sessió al teu compte: tots els inicis de sessió tornaran. La clau de recuperació d’aquesta caixa forta encara es pot veure aquí.',
@@ -696,6 +692,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator fa servir la mateixa clau: «Has oblidat la contrasenya?» on et demana que iniciïs la sessió.',
   'accountKit.keep': 'Guarda aquest full en un lloc segur, lluny de l’ordinador. Qui el tingui i tingui la teva safata de correu pot posar una contrasenya nova al compte.',
   'accountKit.pending': 'Clau de recuperació del compte no guardada',
+  'accountKit.pendingBanner': 'Desa la clau de recuperació del compte per poder tornar sempre als teus inicis de sessió.',
   'accountKit.keptState': 'Clau de recuperació del compte guardada',
   'accountKit.elsewhere': 'Clau de recuperació del compte feta en un altre lloc',
   'accountKit.none': 'Sense clau de recuperació del compte',
@@ -715,7 +712,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Escriu-la',
   'accountKit.checked': 'Obre el teu compte. Passhold la guarda ara, per mostrar-la de nou aquí.',
   'accountKit.draftBody':
-    'La clau de recuperació nova del teu compte. Encara no funciona: quan l’hagis guardat i l’hagis escrit de nou, la contrasenya del teu compte la posa, i l’antiga deixa de funcionar.',
+    'La nova clau de recuperació del teu compte. Encara no funciona: un cop l’hagis desada, la contrasenya del compte l’establirà i l’antiga deixarà de funcionar.',
   'accountKit.setTitle': 'Posa la teva clau de recuperació nova',
   'accountKit.setBody': 'Escriu la contrasenya del teu compte de Keyrook. Fins que ho facis, la teva clau de recuperació antiga encara funciona, i aquesta no.',
   'accountKit.set': 'Posa-la',

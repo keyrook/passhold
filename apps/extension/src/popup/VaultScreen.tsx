@@ -329,11 +329,27 @@ function PlaceScreen({
           </div>
         )}
 
+        {/* The account's recovery key made with this account, deferred while the
+            vault was empty: ask once there is at least one item to protect. */}
+        {account?.kit === 'pending' && !account.signedOut && live > 0 && !query && (
+          <div className="mx-2 mb-2" data-testid="save-kit">
+            <Callout tone="warning">
+              <span className="flex flex-col items-start gap-2">
+                <span className="font-medium">{t('accountKit.pending')}</span>
+                <span>{t('accountKit.pendingBanner')}</span>
+                <Button size="sm" variant="primary" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#savekit') })}>
+                  {t('recovery.show')}
+                </Button>
+              </span>
+            </Callout>
+          </div>
+        )}
+
         {/* The account's recovery key, made on account.keyrook.com or in
             another app, that no Passhold has seen open the account: typed
             once in the settings, so its owner learns it is lost while
             another can still be made. */}
-        {account?.kit === 'unchecked' && !account.signedOut && !query && (
+        {account?.kit === 'unchecked' && !account.signedOut && live > 0 && !query && (
           <div className="mx-2 mb-2" data-testid="check-kit">
             <Callout tone="info">
               <span className="flex flex-col items-start gap-2">

@@ -80,6 +80,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Si este dispositivo se pierde, o si deja de funcionar su desbloqueo, esta clave es el camino de vuelta a tu caja fuerte y a sus copias. Puedes volver a verla en Configuración mientras Passhold siga abriéndose, así que guárdala también en otro sitio: impresa, en tu teléfono o en un archivo lejos de este ordenador.',
   'recovery.download': 'Descargar',
+  'recovery.downloaded': 'Descargado',
   'recovery.copy': 'Copiar',
   'recovery.copied': 'Copiada',
   'recovery.print': 'Imprimir',
@@ -107,13 +108,8 @@ export const dictionary: Dictionary = {
     'Abre tu caja fuerte y sus copias cuando {method} no puede. Una nueva hace que la antigua deje de abrir esta caja fuerte; las copias hechas antes siguen abriéndose con la antigua.',
   'recovery.makeNew': 'Crear una nueva',
   'recovery.savedIt': 'Ya la guardé',
-  'recovery.checkTitle': 'Comprueba que la guardaste',
-  'recovery.checkBody':
-    'Escribe dos grupos de la clave a partir de lo que guardaste: el archivo, el papel o la foto. Los grupos son los bloques de cuatro caracteres entre los guiones, contados desde la izquierda.',
-  'recovery.group': 'Grupo {position}',
+  'recovery.continue': 'Continuar',
   'recovery.check': 'Comprobar',
-  'recovery.checkWrong': 'Eso no es lo que dice tu clave. Mira de nuevo lo que guardaste, o muestra la clave otra vez y guárdala ahora.',
-  'recovery.showAgain': 'Mostrar la clave otra vez',
   'recovery.covered': 'Tu cuenta de Keyrook es el camino de vuelta',
   'recovery.coveredBody':
     'Si {method} deja de abrir Passhold aquí, quita la caja fuerte e inicia sesión de nuevo en tu cuenta: vuelve cada inicio de sesión. La clave de recuperación de esta caja fuerte sigue aquí para verla.',
@@ -712,6 +708,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator acepta la misma clave: «¿Olvidaste la contraseña?» donde pide iniciar sesión.',
   'accountKit.keep': 'Guarda esta hoja en un lugar seguro, lejos de tu ordenador. Quien la tenga y tenga tu bandeja de correo puede poner una contraseña nueva a la cuenta.',
   'accountKit.pending': 'Clave de recuperación de la cuenta sin guardar',
+  'accountKit.pendingBanner': 'Guarda la clave de recuperación de tu cuenta para poder volver siempre a tus inicios de sesión.',
   'accountKit.keptState': 'Clave de recuperación de la cuenta guardada',
   'accountKit.elsewhere': 'Clave de recuperación de la cuenta creada en otro sitio',
   'accountKit.none': 'Sin clave de recuperación de la cuenta',
@@ -731,7 +728,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Escribirla',
   'accountKit.checked': 'Abre tu cuenta. Passhold la guarda ahora, para mostrártela otra vez aquí.',
   'accountKit.draftBody':
-    'La clave de recuperación nueva de tu cuenta. Todavía no funciona: cuando la hayas guardado y escrito de nuevo, tu contraseña de cuenta la pone, y la antigua deja de funcionar.',
+    'La nueva clave de recuperación de tu cuenta. Todavía no funciona: una vez que la guardes, la contraseña de tu cuenta la establecerá y la anterior dejará de funcionar.',
   'accountKit.setTitle': 'Pon tu clave de recuperación nueva',
   'accountKit.setBody': 'Escribe la contraseña de tu cuenta de Keyrook. Hasta que lo hagas, tu clave de recuperación antigua sigue funcionando, y esta no.',
   'accountKit.set': 'Establecer',

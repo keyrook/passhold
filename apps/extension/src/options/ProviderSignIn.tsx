@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { accountPasskeySalt, randomBytes, toBase64, type SignInProvider } from '@passhold/core';
+import { accountPasskeySalt, randomBytes, strongEnoughForAccount, toBase64, type SignInProvider } from '@passhold/core';
 import { useT } from '../i18n/react.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { send, type JoinProgress, type PairingView, type ProviderView } from '../lib/messaging.js';
@@ -8,6 +8,7 @@ import { askPasskey } from '../ui/device.js';
 import { ExternalIcon, FingerprintIcon } from '../ui/icons.js';
 import { useAction, useErrorText } from '../ui/hooks.js';
 import { Button, Callout, Field } from '../ui/primitives.js';
+import { Strength } from '../ui/Strength.js';
 import { BRAND_ICONS } from '../ui/brand-icons.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
 import { SecondStepForm } from './SecondStep.js';
@@ -50,18 +51,27 @@ export const BACK_FROM_PROVIDER = location.hash === '#provider';
  * closes when another window opens, so from there the sign-in starts in the
  * settings tab instead.
  */
+/** Open an OAuth start/reauth URL in this tab (Chrome) or via WebAuthFlow (Firefox). */
+export async function openProviderUrl(url: string): Promise<void> {
+  if (isFirefox()) {
+    const ended = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
+    const fragment = ended?.includes('#') ? ended.slice(ended.indexOf('#') + 1) : '';
+    if (await send({ type: 'provider/answer', answer: fragment })) {
+      location.hash = '#provider';
+      location.reload();
+    }
+    return;
+  }
+  location.assign(url);
+}
+
 async function signInByWindow(provider: SignInProvider, fromPopup: boolean): Promise<void> {
   if (fromPopup) {
     await chrome.tabs.create({ url: chrome.runtime.getURL('options.html#signin') });
     return;
   }
   const { url } = await send({ type: 'provider/start', provider });
-  const ended = await chrome.identity.launchWebAuthFlow({ url, interactive: true });
-  const fragment = ended?.includes('#') ? ended.slice(ended.indexOf('#') + 1) : '';
-  if (await send({ type: 'provider/answer', answer: fragment })) {
-    location.hash = '#provider';
-    location.reload();
-  }
+  await openProviderUrl(url);
 }
 
 /**
@@ -142,7 +152,7 @@ export function ProviderFlow({
   onView,
 }: {
   view: ProviderView;
-  onCreated: (recoveryKey: string, joined: boolean) => void;
+  onCreated: (recoveryKey: string, joined: boolean, password?: string) => void;
   onIn: (joined: boolean, password?: string) => void;
   /** Neither a browser, a passkey nor the recovery key left: the account started over, with its new recovery key. */
   onStartedOver: (done: StartedOver) => void;
@@ -155,7 +165,7 @@ export function ProviderFlow({
   onView?: (view: ProviderView) => void;
 }) {
   const t = useT();
-  const { busy, error, run } = useAction();
+  const { busy, run } = useAction();
   const cancel = () =>
     void run(async () => {
       await send({ type: 'provider/cancel' });
@@ -171,6 +181,21 @@ export function ProviderFlow({
           // Back into the account this vault was signed in to: nothing more to ask.
           if (next) onView?.(next);
           else onIn(false);
+        }}
+        onCancel={cancel}
+      />
+    );
+  }
+
+  if (view.kind === 'rotateStep') {
+    return (
+      <SecondStepForm
+        passkeys={false}
+        owner
+        next
+        onAnswer={async (answer) => {
+          const next = await send({ type: 'account/rotateRootStep', secondStep: answer });
+          if (next) onView?.(next);
         }}
         onCancel={cancel}
       />
@@ -204,33 +229,8 @@ export function ProviderFlow({
     );
   }
 
-  const provider = t(PROVIDER_NAME[view.provider]);
-  if (view.kind === 'new') {
-    return (
-      <div className="flex flex-col gap-3">
-        <h2 className="text-[17px] font-semibold">{t('provider.newTitle')}</h2>
-        <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('provider.newBody', { provider, email: view.email })}</p>
-        {error && <Callout tone="danger">{error}</Callout>}
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="primary"
-            disabled={busy}
-            onClick={() =>
-              void run(async () => {
-                const { recoveryKey, joined } = await send({ type: 'provider/create' });
-                onCreated(recoveryKey, joined);
-              })
-            }
-          >
-            {busy ? t('account.creating') : t('account.createButton')}
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={cancel}>
-            {t('common.cancel')}
-          </Button>
-        </div>
-      </div>
-    );
-  }
+  if (view.kind === 'new') return <ProviderNew view={view} onCreated={onCreated} onCancel={cancel} />;
+  if (view.kind === 'rotated') return <Rotated view={view} onCreated={onCreated} />;
   if (view.kind === 'rooted') return <Rooted view={view} onCreated={onCreated} onIn={onIn} />;
   if (!view.rooted && view.rootStep) {
     // Back from signing in again: giving the account its root asks for the code after the one the sign-in took.
@@ -249,6 +249,87 @@ export function ProviderFlow({
   }
   if (!view.rooted) return <NeedsRootAgain view={view} onCancel={cancel} />;
   return <Existing view={view} onIn={onIn} onStartedOver={onStartedOver} onCancel={cancel} makeVault={makeVault} onOpening={onOpening} />;
+}
+
+/**
+ * New account with Google or GitHub: chooses a master password so the account
+ * opens cleanly across Passhold Extension, Web Vault, Keyrook Authenticator,
+ * and account.keyrook.com without waiting on another device or typing a 32-char key.
+ */
+function ProviderNew({
+  view,
+  onCreated,
+  onCancel,
+}: {
+  view: Extract<ProviderView, { kind: 'new' }>;
+  onCreated: (recoveryKey: string, joined: boolean, password?: string) => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
+  const { busy, error, run } = useAction();
+  const provider = t(PROVIDER_NAME[view.provider]);
+  const strong = strongEnoughForAccount(password);
+  const ready = strong && password === again && !busy;
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!ready) return;
+    void run(async () => {
+      const typed = password;
+      const { recoveryKey, joined } = await send({ type: 'provider/create', password: typed });
+      setPassword('');
+      setAgain('');
+      onCreated(recoveryKey, joined, typed);
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3">
+      <h2 className="text-[17px] font-semibold">{t('provider.newTitle')}</h2>
+      <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('provider.newBody', { provider, email: view.email })}</p>
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+        {t('account.newPassword')}
+        <PasswordInput autoFocus value={password} onChange={(event) => setPassword(event.target.value)} />
+      </label>
+      <Strength password={password} />
+      {password && !strong && <p className="text-[12px] text-red-600 dark:text-red-300">{t('error.accountPasswordWeak')}</p>}
+      <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+        {t('settings.confirm')}
+        <PasswordInput value={again} onChange={(event) => setAgain(event.target.value)} error={Boolean(again) && again !== password} />
+      </label>
+      {again && again !== password && <p className="text-[12px] text-red-600 dark:text-red-300">{t('setup.mismatch')}</p>}
+      <p className="text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('account.passwordNote')}</p>
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={!ready}>
+          {busy ? t('account.creating') : t('account.createButton')}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Back from rotating a passwordless account's root in-app: show its new recovery key at once. */
+function Rotated({
+  view,
+  onCreated,
+}: {
+  view: Extract<ProviderView, { kind: 'rotated' }>;
+  onCreated: (recoveryKey: string, joined: boolean, password?: string) => void;
+}) {
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current) return;
+    done.current = true;
+    void send({ type: 'provider/cancel' }).finally(() => onCreated(view.recoveryKey, false, view.passwordSet ? '' : undefined));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <div className="min-h-[200px]" />;
 }
 
 /**
@@ -294,7 +375,7 @@ function NeedsRootAgain({ view, onCancel }: { view: Extract<ProviderView, { kind
         if (busy) return;
         void run(async () => {
           const { url } = await send({ type: 'provider/makeRoot', ...(key.trim() ? { recoveryKey: key } : {}) });
-          location.assign(url);
+          await openProviderUrl(url);
         });
       }}
       className="flex flex-col gap-3"
@@ -444,8 +525,10 @@ function LetMeIn({
 }) {
   const t = useT();
   const [progress, setProgress] = useState<JoinProgress>({ state: 'waiting' });
-  // An account with a password opens with it; one without, by another browser — or, where none has the key, the recovery key.
-  const [withKey, setWithKey] = useState(!view.keyed && !view.password);
+  // Only offer waiting for another browser when Passhold actually has a key AND another live device.
+  const canPair = view.keyed && (view.otherDevices ?? 1) > 0;
+  // An account with a password opens with it; one without, by another browser — or, where none is online, the recovery key.
+  const [withKey, setWithKey] = useState(!canPair && !view.password);
   const [password, setPassword] = useState('');
   const [over, setOver] = useState(false);
   const [key, setKey] = useState('');
@@ -475,13 +558,13 @@ function LetMeIn({
       }
       timer = setTimeout(() => void look(), 1_500);
     };
-    if (!withKey && view.keyed && !view.password) void look();
+    if (!withKey && canPair && !view.password) void look();
     return () => {
       stop = true;
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withKey, progress.state === 'ended']);
+  }, [withKey, canPair, progress.state === 'ended']);
 
   const submitPassword = (event: FormEvent) => {
     event.preventDefault();
@@ -537,7 +620,7 @@ function LetMeIn({
     <div className="flex flex-col gap-3">
       <h2 className="text-[17px] font-semibold">{t('provider.joinTitle')}</h2>
       <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
-        {view.keyed ? t('provider.joinBody', { email: view.email }) : t('provider.noKeyYet', { email: view.email })}
+        {canPair ? t('provider.joinBody', { email: view.email }) : t('provider.noKeyYet', { email: view.email })}
       </p>
       {withKey ? (
         <form onSubmit={submitKey} className="flex flex-col gap-3">
@@ -560,11 +643,11 @@ function LetMeIn({
               disabled={busy}
               onClick={() => {
                 setError(null);
-                if (view.keyed || view.password) setWithKey(false);
+                if (canPair || view.password) setWithKey(false);
                 else onCancel();
               }}
             >
-              {view.keyed || view.password ? t('common.back') : t('common.cancel')}
+              {canPair || view.password ? t('common.back') : t('common.cancel')}
             </Button>
           </div>
           <button type="button" onClick={() => setOver(true)} className="self-start text-[13px] text-brand-600 hover:underline dark:text-brand-300">

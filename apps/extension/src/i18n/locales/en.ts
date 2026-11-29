@@ -83,6 +83,7 @@ export const en = {
   'recovery.body':
     'If this device is lost, or its unlock stops working, this key is the way back into your vault and its backups. You can see it again in Settings while Passhold still opens — so keep it somewhere else too: printed, on your phone, or in a file away from this computer.',
   'recovery.download': 'Download',
+  'recovery.downloaded': 'Downloaded',
   'recovery.copy': 'Copy',
   'recovery.copied': 'Copied',
   'recovery.print': 'Print',
@@ -110,13 +111,8 @@ export const en = {
     'Opens your vault and its backups when {method} cannot. A new one stops the old one opening this vault; backups made before still open with the old one.',
   'recovery.makeNew': 'Make a new one',
   'recovery.savedIt': 'I have saved it',
-  'recovery.checkTitle': 'Check that you saved it',
-  'recovery.checkBody':
-    'Type two groups of the key from what you saved — the file, the paper or the photo. Groups are the blocks of four between the dashes, counted from the left.',
-  'recovery.group': 'Group {position}',
+  'recovery.continue': 'Continue',
   'recovery.check': 'Check',
-  'recovery.checkWrong': 'That is not what your key says. Look again at what you saved, or show the key again and save it now.',
-  'recovery.showAgain': 'Show the key again',
   'recovery.covered': 'Your Keyrook account is the way back',
   'recovery.coveredBody':
     'If {method} stops opening Passhold here, remove the vault and sign in to your account again: every login comes back. This vault’s own recovery key is still here to see.',
@@ -702,6 +698,7 @@ export const en = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator takes the same key: “Forgot password?” where it asks you to sign in.',
   'accountKit.keep': 'Keep this sheet somewhere safe, away from your computer. Anyone with it and your email inbox can set a new password for the account.',
   'accountKit.pending': 'Account recovery key not put away',
+  'accountKit.pendingBanner': 'Save your account recovery key so you can always get back into your logins.',
   'accountKit.keptState': 'Account recovery key put away',
   'accountKit.elsewhere': 'Account recovery key made elsewhere',
   'accountKit.none': 'No account recovery key',
@@ -721,7 +718,7 @@ export const en = {
   'accountKit.typeIt': 'Type it',
   'accountKit.checked': 'It opens your account. Passhold keeps it now, to show you again here.',
   'accountKit.draftBody':
-    'Your account’s new recovery key. It does not work yet: once you have saved it and typed it back, your account password sets it, and the old one stops working.',
+    'Your account’s new recovery key. It does not work yet: once you have saved it, your account password sets it, and the old one stops working.',
   'accountKit.setTitle': 'Set your new recovery key',
   'accountKit.setBody': 'Type your Keyrook account password. Until you do, your old recovery key still works, and this one does not.',
   'accountKit.set': 'Set it',

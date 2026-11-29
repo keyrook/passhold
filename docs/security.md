@@ -71,9 +71,12 @@ against a derivation written with Node's own crypto and no Keyrook code).
   a sign-in as anyone else changes nothing (`e2e/provider.spec.ts`).
 
 **The account's recovery key** comes with the account: 160 random bits,
-shown once with every way to keep it, until its owner types two of its
-groups back, chosen at random, with the key out of sight — a box to tick let
-people go on with a key they never kept. The screen says to keep it apart
+kept sealed inside the vault and offered to download, print, scan as a QR
+code, or copy. Downloading or printing marks it saved and unlocks Continue at
+once; otherwise a single confirmation box unlocks Continue. On a brand-new
+empty account, Passhold skips blocking on the sheet so the person can add or
+import their first login, then reminds them in the popup and Settings once the
+vault holds an item. The screen says to keep it apart
 from the email (or the Google or GitHub account): the two together open
 everything. It wraps the root (HKDF, `keyrook:v1:root-recovery`, bound to the account),
 so one sheet opens every app's key. The server holds that wrap and a proof of
@@ -86,7 +89,7 @@ the key (HKDF under its own label); neither opens anything without the key.
 - **A new sheet takes the account password**, which opens the root to wrap
   it again; the server retires the sheet before it, everywhere, and tells
   the address. It is set last: the key is drawn first and held in session
-  memory only, shown as not yet in use, saved and typed back, and only then
+  memory only, shown as not yet in use, saved and confirmed, and only then
   does the password set it. Let go before that, nothing changed and the old
   sheet still works — no account is left with a sheet its owner never kept
   (`e2e/account.spec.ts`).
@@ -452,9 +455,9 @@ made without a master password (`recovery.test.ts`, `e2e/passwordless.spec.ts`):
 - Most people keep nothing they are not pushed to, so it is offered every
   way that stays on the device: a file, the clipboard (cleared as a copied
   password is), a QR code drawn here for a phone to read, and a printed
-  sheet. It counts as put away only once two of its groups, chosen at
-  random, are typed back with the key out of sight; until then the popup and
-  the checkup keep asking. A new one can be made, which stops the old one opening the vault,
+  sheet. Downloading or printing marks it saved and unlocks Continue;
+  otherwise the person checks the confirmation box before continuing, and
+  until it is marked saved the popup and the checkup keep asking. A new one can be made, which stops the old one opening the vault,
   though backups made before still open with it.
 - Every day the vault opens with the device. The device's copy of the key
   stays until a master password is set: without it, only the recovery key

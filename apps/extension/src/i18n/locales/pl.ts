@@ -79,6 +79,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Jeśli to urządzenie zginie albo jego odblokowanie przestanie działać, ten klucz jest drogą powrotu do sejfu i jego kopii zapasowych. Możesz go znowu zobaczyć w Ustawieniach, dopóki Passhold się otwiera – dlatego przechowuj go też gdzie indziej: wydrukowany, w telefonie albo w pliku z dala od tego komputera.',
   'recovery.download': 'Pobierz',
+  'recovery.downloaded': 'Pobrano',
   'recovery.copy': 'Kopiuj',
   'recovery.copied': 'Skopiowano',
   'recovery.print': 'Drukuj',
@@ -106,13 +107,8 @@ export const dictionary: Dictionary = {
     'Otwiera twój sejf i jego kopie, gdy {method} nie może. Nowy klucz powoduje, że stary przestaje otwierać ten sejf; kopie zrobione wcześniej nadal otwiera stary.',
   'recovery.makeNew': 'Utwórz nowy',
   'recovery.savedIt': 'Zapisałem go',
-  'recovery.checkTitle': 'Sprawdź, czy go zapisałeś',
-  'recovery.checkBody':
-    'Wpisz dwie grupy klucza z tego, co zapisałeś – pliku, kartki albo zdjęcia. Grupy to bloki po cztery znaki między myślnikami, liczone od lewej.',
-  'recovery.group': 'Grupa {position}',
+  'recovery.continue': 'Kontynuuj',
   'recovery.check': 'Sprawdź',
-  'recovery.checkWrong': 'To nie zgadza się z twoim kluczem. Spójrz jeszcze raz na to, co zapisałeś, albo pokaż klucz ponownie i zapisz go teraz.',
-  'recovery.showAgain': 'Pokaż klucz ponownie',
   'recovery.covered': 'Twoje konto Keyrook jest drogą powrotu',
   'recovery.coveredBody':
     'Jeśli {method} przestanie otwierać tutaj Passhold, usuń sejf i zaloguj się ponownie na swoje konto: wrócą wszystkie logowania. Klucz odzyskiwania tego sejfu nadal jest tu do obejrzenia.',
@@ -722,6 +718,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator przyjmuje ten sam klucz: „Zapomniałeś hasła?” tam, gdzie prosi o zalogowanie.',
   'accountKit.keep': 'Przechowuj tę kartkę w bezpiecznym miejscu, z dala od komputera. Każdy, kto ma ją i skrzynkę pocztową, może ustawić nowe hasło do konta.',
   'accountKit.pending': 'Klucz odzyskiwania konta nieschowany',
+  'accountKit.pendingBanner': 'Zapisz klucz odzyskiwania konta, aby zawsze móc wrócić do swoich danych logowania.',
   'accountKit.keptState': 'Klucz odzyskiwania konta schowany',
   'accountKit.elsewhere': 'Klucz odzyskiwania konta utworzony gdzie indziej',
   'accountKit.none': 'Brak klucza odzyskiwania konta',
@@ -741,7 +738,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Wpisz go',
   'accountKit.checked': 'Otwiera twoje konto. Passhold zachowuje go teraz, by pokazać ci go tutaj ponownie.',
   'accountKit.draftBody':
-    'Nowy klucz odzyskiwania konta. Jeszcze nie działa: gdy zapiszesz go i wpiszesz z powrotem, ustawi go twoje hasło do konta, a stary przestanie działać.',
+    'Nowy klucz odzyskiwania Twojego konta. Jeszcze nie działa: gdy go zapiszesz, hasło konta go ustawi, a stary przestanie działać.',
   'accountKit.setTitle': 'Ustaw swój nowy klucz odzyskiwania',
   'accountKit.setBody': 'Wpisz hasło do konta Keyrook. Dopóki tego nie zrobisz, twój stary klucz odzyskiwania nadal działa, a ten nie.',
   'accountKit.set': 'Ustaw',

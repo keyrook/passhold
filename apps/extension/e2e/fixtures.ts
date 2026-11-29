@@ -374,20 +374,14 @@ export async function skipPinOffer(page: Page): Promise<void> {
 }
 
 /**
- * The screen that shows a recovery key, passed as its owner passes it: the key
- * read off, "I have saved it", and the two groups it then asks for typed back
- * from what was read. Returns the key.
+ * The screen that shows a recovery key, passed as its owner passes it: ticks
+ * the saved confirmation box and clicks Continue. Returns the key.
  */
 export async function keepRecoveryKey(page: Page): Promise<string> {
   const key = (await page.getByTestId('recovery-key').textContent())!.trim();
-  await page.getByRole('button', { name: 'I have saved it' }).click();
-  const check = page.getByTestId('recovery-key-check');
-  const groups = key.split('-');
-  for (const label of await check.locator('label').allTextContents()) {
-    await check.getByLabel(label, { exact: true }).fill(groups[Number(label.replace(/\D/g, '')) - 1]!);
-  }
-  await check.getByRole('button', { name: 'Check' }).click();
-  await expect(check).toHaveCount(0);
+  await page.getByRole('checkbox', { name: 'I have saved it' }).check();
+  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await expect(page.getByTestId('recovery-key-screen')).toHaveCount(0);
   return key;
 }
 

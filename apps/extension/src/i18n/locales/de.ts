@@ -81,6 +81,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Wenn dieses Gerät verloren geht oder seine Entsperrung nicht mehr funktioniert, ist dieser Schlüssel der Weg zurück in Ihren Tresor und seine Sicherungen. Sie können ihn in den Einstellungen erneut anzeigen, solange Passhold sich noch öffnet – bewahren Sie ihn deshalb auch an einem anderen Ort auf: ausgedruckt, auf Ihrem Telefon oder in einer Datei, die nicht auf diesem Computer liegt.',
   'recovery.download': 'Herunterladen',
+  'recovery.downloaded': 'Heruntergeladen',
   'recovery.copy': 'Kopieren',
   'recovery.copied': 'Kopiert',
   'recovery.print': 'Drucken',
@@ -109,14 +110,8 @@ export const dictionary: Dictionary = {
     'Öffnet Ihren Tresor und seine Sicherungen, wenn {method} es nicht kann. Ein neuer stoppt das Öffnen dieses Tresors mit dem alten; Sicherungen, die früher erstellt wurden, öffnen sich weiterhin mit dem alten.',
   'recovery.makeNew': 'Neuen erstellen',
   'recovery.savedIt': 'Ich habe ihn gespeichert',
-  'recovery.checkTitle': 'Prüfen, ob Sie ihn gespeichert haben',
-  'recovery.checkBody':
-    'Geben Sie zwei Gruppen des Schlüssels aus dem Gespeicherten ein – der Datei, dem Papier oder dem Foto. Gruppen sind die Blöcke aus vier Zeichen zwischen den Bindestrichen, von links gezählt.',
-  'recovery.group': 'Gruppe {position}',
+  'recovery.continue': 'Weiter',
   'recovery.check': 'Prüfen',
-  'recovery.checkWrong':
-    'Das ist nicht, was Ihr Schlüssel lautet. Sehen Sie sich das Gespeicherte noch einmal an, oder zeigen Sie den Schlüssel erneut an und speichern Sie ihn jetzt.',
-  'recovery.showAgain': 'Schlüssel erneut anzeigen',
   'recovery.covered': 'Ihr Keyrook-Konto ist der Weg zurück',
   'recovery.coveredBody':
     'Wenn sich {method} hier nicht mehr öffnen lässt, entfernen Sie den Tresor und melden Sie sich erneut bei Ihrem Konto an: Jede Anmeldung kommt zurück. Der eigene Wiederherstellungsschlüssel dieses Tresors ist weiterhin hier einsehbar.',
@@ -729,6 +724,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Bewahren Sie dieses Blatt sicher auf, getrennt von Ihrem Computer. Wer es und Ihr E-Mail-Postfach hat, kann ein neues Passwort für das Konto festlegen.',
   'accountKit.pending': 'Wiederherstellungsschlüssel des Kontos noch nicht gesichert',
+  'accountKit.pendingBanner': 'Speichere den Wiederherstellungsschlüssel deines Kontos, damit du immer wieder auf deine Zugangsdaten zugreifen kannst.',
   'accountKit.keptState': 'Wiederherstellungsschlüssel des Kontos gesichert',
   'accountKit.elsewhere': 'Wiederherstellungsschlüssel des Kontos anderswo erstellt',
   'accountKit.none': 'Kein Wiederherstellungsschlüssel für das Konto',
@@ -749,7 +745,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Eingeben',
   'accountKit.checked': 'Er öffnet Ihr Konto. Passhold behält ihn jetzt, um ihn Ihnen hier erneut anzuzeigen.',
   'accountKit.draftBody':
-    'Der neue Wiederherstellungsschlüssel Ihres Kontos. Er funktioniert noch nicht: Sobald Sie ihn gespeichert und wieder eingegeben haben, legt Ihr Konto-Passwort ihn fest, und der alte hört auf zu funktionieren.',
+    'Der neue Wiederherstellungsschlüssel deines Kontos. Er funktioniert noch nicht: Sobald du ihn gespeichert hast, legt dein Kontopasswort ihn fest und der alte funktioniert nicht mehr.',
   'accountKit.setTitle': 'Neuen Wiederherstellungsschlüssel festlegen',
   'accountKit.setBody':
     'Geben Sie Ihr Keyrook-Konto-Passwort ein. Bis dahin funktioniert Ihr alter Wiederherstellungsschlüssel noch, dieser neue nicht.',

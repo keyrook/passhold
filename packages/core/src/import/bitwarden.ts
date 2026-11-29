@@ -17,6 +17,7 @@ import { importCsv } from './csv.js';
 import { apiKeyFrom, importBwsSecrets, isBwsList, keyField } from './apikeys.js';
 import { serviceOfKey } from '../apikey.js';
 import { importOnePux } from './onepux.js';
+import { isKdbx } from './kdbx.js';
 import { isZip } from './zip.js';
 
 /** Bitwarden's kinds of item, by number. Its others — SSH keys, bank accounts, licences, passports — Passhold keeps nothing of. */
@@ -226,6 +227,8 @@ export async function importFile(input: string, vault: Pick<VaultData, 'items' |
 
 /** A file as its bytes: 1Password's `.1pux`, which is a ZIP archive, or any file `importFile` reads as text. */
 export async function importFileBytes(bytes: Uint8Array, vault: Pick<VaultData, 'items' | 'wallet'> = { items: [], wallet: [] }): Promise<ImportResult> {
+  // A .kdbx database needs its master password (`importKdbx`).
+  if (isKdbx(bytes)) throw new PassholdError('importEncrypted');
   // A .1pux carries its items' files beside its items; only its items are read, and they are held to the same bound as any file.
   if (isZip(bytes)) return importOnePux(bytes, vault);
   if (bytes.length > MAX_IMPORT_BYTES) throw new PassholdError('importTooLarge');

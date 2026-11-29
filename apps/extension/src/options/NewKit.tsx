@@ -11,7 +11,7 @@ import { SecondStepForm } from './SecondStep.js';
 /**
  * A new recovery key for the account, in the order that leaves no account
  * with a sheet its owner never kept: the key drawn and shown — not yet in
- * use — then saved every way and typed back, and only then set, with the
+ * use — then saved and confirmed, and only then set, with the
  * account password. Until that last step the old key still works; let go
  * before it, nothing changed.
  */

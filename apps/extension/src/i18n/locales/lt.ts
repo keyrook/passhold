@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Jei šis įrenginys prarastas arba jo atrakinimas nustoja veikti, šis raktas yra kelias atgal į jūsų tresorių ir jo atsargines kopijas. Galite jį vėl pamatyti Nustatymuose, kol Passhold dar atsidaro — todėl laikykite jį ir kitur: atspausdintą, telefone ar faile kitame kompiuteryje.',
   'recovery.download': 'Atsisiųsti',
+  'recovery.downloaded': 'Atsisiųsta',
   'recovery.copy': 'Kopijuoti',
   'recovery.copied': 'Nukopijuota',
   'recovery.print': 'Spausdinti',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Atveria jūsų tresorių ir jo atsargines kopijas, kai {method} nebegali. Naujas raktas sustabdo seno veikimą šiam tresoriui; anksčiau sukurtos atsarginės kopijos vis dar atsidaro senu raktu.',
   'recovery.makeNew': 'Sukurti naują',
   'recovery.savedIt': 'Esu išsaugojęs',
-  'recovery.checkTitle': 'Patikrinkite, ar išsaugojote',
-  'recovery.checkBody':
-    'Įveskite dvi raktų grupes iš to, ką išsaugojote — failo, popieriaus ar nuotraukos. Grupės — tai keturių simbolių blokai tarp brūkšnių, skaičiuojant iš kairės.',
-  'recovery.group': 'Grupė {position}',
+  'recovery.continue': 'Tęsti',
   'recovery.check': 'Tikrinti',
-  'recovery.checkWrong': 'Tai nesutampa su jūsų raktu. Dar kartą pažiūrėkite, ką išsaugojote, arba parodykite raktą iš naujo ir išsaugokite dabar.',
-  'recovery.showAgain': 'Parodyti raktą dar kartą',
   'recovery.covered': 'Jūsų Keyrook paskyra yra kelias atgal',
   'recovery.coveredBody':
     'Jei {method} čia nebeatveria Passhold, pašalinkite tresorių ir vėl prisijunkite prie paskyros: visi prisijungimai grįš. Šio tresoriaus atkūrimo raktas vis dar čia, kad galėtumėte jį pažiūrėti.',
@@ -704,6 +700,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator priima tą patį raktą: „Pamiršote slaptažodį?“ ten, kur prašoma prisijungti.',
   'accountKit.keep': 'Laikykite šį lapą saugioje vietoje, atokiau nuo kompiuterio. Su juo ir jūsų el. pašto dėžute bet kas gali nustatyti naują paskyros slaptažodį.',
   'accountKit.pending': 'Paskyros atkūrimo raktas dar nepadėtas',
+  'accountKit.pendingBanner': 'Išsaugokite paskyros atkūrimo raktą, kad visada galėtumėte grįžti prie savo prisijungimų.',
   'accountKit.keptState': 'Paskyros atkūrimo raktas padėtas',
   'accountKit.elsewhere': 'Paskyros atkūrimo raktas sukurtas kitur',
   'accountKit.none': 'Paskyros atkūrimo rakto nėra',
@@ -723,7 +720,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Įvesti',
   'accountKit.checked': 'Jis atveria jūsų paskyrą. Passhold dabar jį išsaugo, kad galėtų čia parodyti.',
   'accountKit.draftBody':
-    'Naujas jūsų paskyros atkūrimo raktas. Jis dar neveikia: kai jį išsaugosite ir įvesite atgal, jūsų paskyros slaptažodis jį nustatys, o senas nustos veikti.',
+    'Naujas tavo paskyros atkūrimo raktas. Jis dar neveikia: kai jį išsaugosi, paskyros slaptažodis jį nustatys, o senasis nustos veikti.',
   'accountKit.setTitle': 'Nustatykite naują atkūrimo raktą',
   'accountKit.setBody': 'Įveskite savo Keyrook paskyros slaptažodį. Kol to nepadarysite, senas atkūrimo raktas dar veikia, o šis — ne.',
   'accountKit.set': 'Nustatyti',

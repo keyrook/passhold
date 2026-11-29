@@ -71,6 +71,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Nếu mất thiết bị này, hoặc cách mở khoá của nó hỏng, khoá này là đường vào lại kho và các bản sao lưu. Bạn xem lại được trong Cài đặt khi Passhold còn mở được — nên hãy cất thêm ở nơi khác: in ra giấy, lưu trên điện thoại, hoặc một file không nằm trên máy này.',
   'recovery.download': 'Tải về',
+  'recovery.downloaded': 'Đã tải xuống',
   'recovery.copy': 'Sao chép',
   'recovery.copied': 'Đã chép',
   'recovery.print': 'In ra',
@@ -98,13 +99,8 @@ export const dictionary: Dictionary = {
     'Mở kho và các bản sao lưu khi {method} không dùng được. Tạo khoá mới thì khoá cũ không mở được kho này nữa; các bản sao lưu làm trước đó vẫn mở bằng khoá cũ.',
   'recovery.makeNew': 'Tạo khoá mới',
   'recovery.savedIt': 'Tôi đã lưu xong',
-  'recovery.checkTitle': 'Kiểm tra bạn đã lưu đúng',
-  'recovery.checkBody':
-    'Gõ hai nhóm của khoá theo bản bạn đã lưu — tệp, tờ giấy hay tấm ảnh. Nhóm là các khối bốn ký tự giữa các dấu gạch, đếm từ trái sang.',
-  'recovery.group': 'Nhóm {position}',
+  'recovery.continue': 'Tiếp tục',
   'recovery.check': 'Kiểm tra',
-  'recovery.checkWrong': 'Khoá của bạn không ghi như vậy. Hãy xem lại bản đã lưu, hoặc hiện lại khoá và lưu ngay bây giờ.',
-  'recovery.showAgain': 'Hiện lại khoá',
   'recovery.covered': 'Tài khoản Keyrook là đường quay lại',
   'recovery.coveredBody':
     'Nếu {method} không mở được Passhold ở đây nữa, hãy xoá kho rồi đăng nhập lại tài khoản: mọi đăng nhập sẽ về lại. Khoá khôi phục riêng của kho này vẫn xem được ở đây.',
@@ -665,6 +661,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator nhận đúng khoá này: chọn “Quên mật khẩu?” ở chỗ nó hỏi đăng nhập.',
   'accountKit.keep': 'Hãy cất tờ này ở nơi an toàn, xa máy tính. Ai có nó cùng hộp thư email của bạn đều đặt được mật khẩu mới cho tài khoản.',
   'accountKit.pending': 'Chưa cất khoá khôi phục tài khoản',
+  'accountKit.pendingBanner': 'Hãy lưu khoá khôi phục tài khoản để bạn luôn mở lại được các mật khẩu của mình.',
   'accountKit.keptState': 'Đã cất khoá khôi phục tài khoản',
   'accountKit.elsewhere': 'Khoá khôi phục tài khoản được tạo ở nơi khác',
   'accountKit.none': 'Chưa có khoá khôi phục tài khoản',
@@ -684,7 +681,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Gõ khoá',
   'accountKit.checked': 'Khoá mở được tài khoản của bạn. Passhold đã giữ lại để bạn xem lại ở đây.',
   'accountKit.draftBody':
-    'Khoá khôi phục mới của tài khoản. Khoá này chưa dùng được: khi bạn đã lưu và gõ lại, mật khẩu tài khoản sẽ đặt nó, và khoá cũ hết dùng được.',
+    'Khóa khôi phục mới cho tài khoản của bạn. Khóa chưa có hiệu lực: sau khi bạn lưu xong, mật khẩu tài khoản sẽ kích hoạt khóa này và khóa cũ sẽ ngừng hoạt động.',
   'accountKit.setTitle': 'Đặt khoá khôi phục mới',
   'accountKit.setBody': 'Hãy gõ mật khẩu tài khoản Keyrook. Trước khi gõ, khoá khôi phục cũ vẫn dùng được, còn khoá này thì chưa.',
   'accountKit.set': 'Đặt khoá',

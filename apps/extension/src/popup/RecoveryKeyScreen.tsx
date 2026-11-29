@@ -1,11 +1,10 @@
-import { useState, type FormEvent } from 'react';
-import { groupMatches, pickGroups } from '@passhold/core';
+import { useState } from 'react';
 import { useT } from '../i18n/react.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { send } from '../lib/messaging.js';
 import { useAction, useCopy } from '../ui/hooks.js';
 import { CheckIcon, PassholdMark } from '../ui/icons.js';
-import { Button, Callout, cx, Field } from '../ui/primitives.js';
+import { Button, Callout, cx } from '../ui/primitives.js';
 import { QrCode } from '../ui/QrCode.js';
 
 /**
@@ -45,11 +44,9 @@ const WORDS = {
 
 /**
  * A recovery key, and every way to keep it: a file, the clipboard, a phone
- * pointed at a QR code, a printed sheet. Most people do none of these unless
- * asked, and a box to tick let them say they had: so its owner goes on only
- * by typing two of its groups back, chosen at random, from what they saved,
- * with the key out of sight. If this closes first, the popup and the checkup
- * keep asking.
+ * pointed at a QR code, a printed sheet. Downloading or printing marks it
+ * saved and unlocks Continue at once; copying, scanning the QR or writing it
+ * down unlocks Continue with a single confirmation box.
  *
  * The account's key, with the inbox (or the Google or GitHub account) it
  * signs in with, opens everything: it is kept apart from them, and said so.
@@ -60,6 +57,7 @@ const WORDS = {
 export function RecoveryKeyScreen({
   recoveryKey,
   onDone,
+  onLater,
   onPrint,
   framed = false,
   kind = 'vault',
@@ -68,6 +66,8 @@ export function RecoveryKeyScreen({
 }: {
   recoveryKey: string;
   onDone: () => void;
+  /** Optional "Not now" exit when the key is already sealed inside the vault. */
+  onLater?: () => void;
   onPrint: () => void;
   framed?: boolean;
   kind?: RecoveryKind;
@@ -78,10 +78,8 @@ export function RecoveryKeyScreen({
 }) {
   const words = WORDS[kind];
   const t = useT();
-  // The two groups asked for, once its owner says the key is saved; null while it is shown.
-  const [asked, setAsked] = useState<[number, number] | null>(null);
-  const [typed, setTyped] = useState<[string, string]>(['', '']);
-  const [wrong, setWrong] = useState(false);
+  const [downloaded, setDownloaded] = useState(false);
+  const [confirmed, setConfirmed] = useState(false);
   const [qr, setQr] = useState(false);
   const { copied, copy } = useCopy();
   const { busy, error, run } = useAction();
@@ -96,22 +94,17 @@ export function RecoveryKeyScreen({
     link.download = words.file;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    setDownloaded(true);
+    setConfirmed(true);
   };
 
-  // Other groups each time: nothing to learn from the last try.
-  const ask = () => {
-    setAsked(pickGroups(recoveryKey));
-    setTyped(['', '']);
-    setWrong(false);
+  const print = () => {
+    onPrint();
+    setConfirmed(true);
   };
 
-  const check = (event: FormEvent) => {
-    event.preventDefault();
-    if (!asked || busy) return;
-    if (!asked.every((position, at) => groupMatches(recoveryKey, position, typed[at]!))) {
-      setWrong(true);
-      return;
-    }
+  const finish = () => {
+    if (!confirmed || busy) return;
     void run(async () => {
       await markSaved();
       onDone();
@@ -120,96 +113,68 @@ export function RecoveryKeyScreen({
 
   return (
     <>
-      {asked ? (
-        <form
-          onSubmit={check}
-          className={cx('flex flex-col gap-4 p-5 print:hidden', !framed && 'min-h-[560px]')}
-          data-testid="recovery-key-check"
-        >
-          <PassholdMark size={40} />
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-lg font-semibold">{t('recovery.checkTitle')}</h1>
-            <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('recovery.checkBody')}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            {asked.map((position, at) => (
-              <Field
-                key={position}
-                label={t('recovery.group', { position })}
-                autoFocus={at === 0}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className="font-mono uppercase tracking-wider"
-                value={typed[at]}
-                onChange={(event) => {
-                  const next: [string, string] = [...typed];
-                  next[at] = event.target.value;
-                  setTyped(next);
-                  setWrong(false);
-                }}
-              />
-            ))}
-          </div>
-          {wrong && <Callout tone="danger">{t('recovery.checkWrong')}</Callout>}
-          {error && <Callout tone="danger">{error}</Callout>}
-          <div className={cx('flex flex-col gap-2', !framed && 'mt-auto')}>
-            <Button type="submit" variant="primary" className="w-full" disabled={busy || typed.some((group) => !group.trim())}>
-              {t('recovery.check')}
-            </Button>
-            <Button variant="ghost" className="w-full" disabled={busy} onClick={() => setAsked(null)}>
-              {t('recovery.showAgain')}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <div className={cx('flex flex-col gap-4 p-5 print:hidden', !framed && 'min-h-[560px]')} data-testid="recovery-key-screen">
-          <PassholdMark size={40} />
-          <div className="flex flex-col gap-1.5">
-            <h1 className="text-lg font-semibold">{t(words.title)}</h1>
-            <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t(lead ?? words.body)}</p>
-          </div>
-          <p
-            className={cx(
-              'select-all whitespace-nowrap rounded-xl border border-neutral-200 bg-white px-3 py-3 text-center font-mono dark:border-neutral-800 dark:bg-neutral-900',
-              // The account's key is eight groups to the vault's six: on one line all the same, never broken mid-key.
-              kind !== 'vault' ? 'text-[13px]' : 'text-[15px] tracking-wide',
-            )}
-            data-testid="recovery-key"
-          >
-            {recoveryKey}
-          </p>
-          {qr && (
-            <div className="flex flex-col items-center gap-2">
-              <QrCode text={recoveryKey} size={168} label={t('recovery.qrLabel')} />
-              <p className="text-center text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('recovery.qrHint')}</p>
-            </div>
-          )}
-          {/* Four ways, side by side, each as easy to reach as the next. Words
-              only: the brand has no printer to draw, and three icons and a gap read worse. */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button size="sm" onClick={download}>
-              {t('recovery.download')}
-            </Button>
-            <Button size="sm" onClick={onPrint}>
-              {t('recovery.print')}
-            </Button>
-            <Button size="sm" onClick={() => setQr((shown) => !shown)} aria-pressed={qr}>
-              {qr ? t('recovery.qrHide') : t('recovery.qr')}
-            </Button>
-            <Button size="sm" onClick={() => void copy('recovery', recoveryKey)}>
-              {copied === 'recovery' && <CheckIcon className="h-4 w-4 text-green-700 dark:text-green-300" />}
-              {copied === 'recovery' ? t('recovery.copied') : t('recovery.copy')}
-            </Button>
-          </div>
-          {words.apart && <Callout tone="warning">{t(words.apart)}</Callout>}
-          <div className={cx(!framed && 'mt-auto')}>
-            <Button variant="primary" className="w-full" onClick={ask}>
-              {t('recovery.savedIt')}
-            </Button>
-          </div>
+      <div className={cx('flex flex-col gap-4 p-5 print:hidden', !framed && 'min-h-[560px]')} data-testid="recovery-key-screen">
+        <PassholdMark size={40} />
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-lg font-semibold">{t(words.title)}</h1>
+          <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t(lead ?? words.body)}</p>
         </div>
-      )}
+        <p
+          className={cx(
+            'select-all whitespace-nowrap rounded-xl border border-neutral-200 bg-white px-3 py-3 text-center font-mono dark:border-neutral-800 dark:bg-neutral-900',
+            // The account's key is eight groups to the vault's six: on one line all the same, never broken mid-key.
+            kind !== 'vault' ? 'text-[13px]' : 'text-[15px] tracking-wide',
+          )}
+          data-testid="recovery-key"
+        >
+          {recoveryKey}
+        </p>
+        {qr && (
+          <div className="flex flex-col items-center gap-2">
+            <QrCode text={recoveryKey} size={168} label={t('recovery.qrLabel')} />
+            <p className="text-center text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('recovery.qrHint')}</p>
+          </div>
+        )}
+        {/* Four ways, side by side, each as easy to reach as the next. Words
+            only: the brand has no printer to draw, and three icons and a gap read worse. */}
+        <div className="grid grid-cols-2 gap-1.5">
+          <Button size="sm" variant={downloaded ? 'secondary' : 'primary'} onClick={download}>
+            {downloaded && <CheckIcon className="h-4 w-4 text-green-700 dark:text-green-300" />}
+            {downloaded ? t('recovery.downloaded') : t('recovery.download')}
+          </Button>
+          <Button size="sm" onClick={print}>
+            {t('recovery.print')}
+          </Button>
+          <Button size="sm" onClick={() => setQr((shown) => !shown)} aria-pressed={qr}>
+            {qr ? t('recovery.qrHide') : t('recovery.qr')}
+          </Button>
+          <Button size="sm" onClick={() => void copy('recovery', recoveryKey)}>
+            {copied === 'recovery' && <CheckIcon className="h-4 w-4 text-green-700 dark:text-green-300" />}
+            {copied === 'recovery' ? t('recovery.copied') : t('recovery.copy')}
+          </Button>
+        </div>
+        {words.apart && <Callout tone="warning">{t(words.apart)}</Callout>}
+        <label className="flex cursor-pointer items-center gap-2.5 text-[13px] text-neutral-700 select-none dark:text-neutral-300">
+          <input
+            type="checkbox"
+            checked={confirmed}
+            onChange={(event) => setConfirmed(event.target.checked)}
+            className="h-4 w-4 rounded accent-brand-600"
+          />
+          <span>{t('recovery.savedIt')}</span>
+        </label>
+        {error && <Callout tone="danger">{error}</Callout>}
+        <div className={cx('flex flex-col gap-2', !framed && 'mt-auto')}>
+          <Button variant="primary" className="w-full" disabled={!confirmed || busy} onClick={finish}>
+            {t('recovery.continue')}
+          </Button>
+          {onLater && (
+            <Button variant="ghost" className="w-full" disabled={busy} onClick={onLater}>
+              {t('common.notNow')}
+            </Button>
+          )}
+        </div>
+      </div>
       <RecoveryKit recoveryKey={recoveryKey} made={made} kind={kind} />
     </>
   );

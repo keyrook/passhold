@@ -253,10 +253,30 @@ describe.skipIf(!existsSync(KIT))('the paid plans, on the Keyrook account’s se
     await running.close();
   });
 
-  it('refuses a Send on a free plan, as part of Premium', async () => {
-    const { running, signUp } = await server({ personalPlan: 'free', send: true });
+  it('allows text Sends on a free plan within starter limits, and refuses files or Premium limits', async () => {
+    const { running, signUp } = await server({ personalPlan: 'free', send: true, files: true });
     const bob = await signUp('bob@example.test');
-    expect(await refusal(createSend(bob.api, { body: { text: 'hello' }, opens: 1, lifetime: 3_600_000 }))).toBe('Send is part of Premium.');
+    const made = await createSend(bob.api, { body: { text: 'hello from free' }, opens: 2, lifetime: 3_600_000 });
+    const link = readSendLink(new URL(made.url).hash.slice(1))!;
+    const opened = await openSend('', link, undefined, running.fetcher);
+    expect(opened.body.text).toBe('hello from free');
+
+    expect(await refusal(createSend(bob.api, { body: { text: 'too long' }, opens: 1, lifetime: 30 * 24 * 3_600_000 }))).toBe(
+      'Free accounts allow Sends up to 7 days.',
+    );
+    expect(await refusal(createSend(bob.api, { body: { text: 'too many opens' }, opens: 20, lifetime: 3_600_000 }))).toBe(
+      'Free accounts allow up to 10 opens per Send.',
+    );
+    expect(
+      await refusal(
+        createSend(bob.api, {
+          body: { text: 'with file' },
+          files: [{ name: 'a.txt', type: 'text/plain', bytes: new TextEncoder().encode('hi') }],
+          opens: 1,
+          lifetime: 3_600_000,
+        }),
+      ),
+    ).toBe('Sending files is part of Premium.');
     await running.close();
   });
 

@@ -117,7 +117,10 @@ async function buildOverview(ctx: AgentWorkerContext, trusted: TrustedAgents, no
 
   const machines: AgentMachineSummary[] = listAgentMachines(trusted, now);
   const liveIds = new Set(machines.filter((m) => m.status === 'live' || m.status === 'paused').map((m) => m.id));
-  const grantsByPlace = new Map<string, { machineId: string; machineName: string; approval: MachineApproval }[]>();
+  const grantsByPlace = new Map<
+    string,
+    { machineId: string; machineName: string; approval: MachineApproval; expiresAt: number | null; bounds: Record<string, unknown> }[]
+  >();
   for (const machineId of liveIds) {
     const pin = trusted.pins.get(machineId);
     if (!pin) continue;
@@ -125,7 +128,13 @@ async function buildOverview(ctx: AgentWorkerContext, trusted: TrustedAgents, no
       if (!grant.item || (grant.expiresAt !== null && grant.expiresAt <= now)) continue;
       const place = `${grant.vault}:${grant.item}`;
       const list = grantsByPlace.get(place) ?? [];
-      list.push({ machineId, machineName: pin.name, approval: grant.approval });
+      list.push({
+        machineId,
+        machineName: pin.name,
+        approval: grant.approval,
+        expiresAt: grant.expiresAt,
+        bounds: grant.bounds ?? {},
+      });
       grantsByPlace.set(place, list);
     }
   }

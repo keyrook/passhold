@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Kifaa hiki kikipotea, au kufungua kwake kukiacha kufanya kazi, ufunguo huu ndio njia ya kurudi kwenye hifadhi yako na nakala zake rudufu. Unaweza kuuona tena kwenye Mipangilio wakati Passhold bado inafunguka – kwa hiyo uhifadhi pia mahali pengine: ukiwa umechapishwa, kwenye simu yako, au kwenye faili mbali na kompyuta hii.',
   'recovery.download': 'Pakua',
+  'recovery.downloaded': 'Imepakuliwa',
   'recovery.copy': 'Nakili',
   'recovery.copied': 'Imenakiliwa',
   'recovery.print': 'Chapisha',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Hufungua hifadhi yako na nakala zake rudufu {method} inapokataa. Mpya huzuia ule wa zamani kufungua hifadhi hii; nakala rudufu zilizotengenezwa kabla bado hufunguka kwa ule wa zamani.',
   'recovery.makeNew': 'Tengeneza mpya',
   'recovery.savedIt': 'Nimeshaihifadhi',
-  'recovery.checkTitle': 'Hakikisha umeihifadhi',
-  'recovery.checkBody':
-    'Andika makundi mawili ya ufunguo kutoka kile ulichohifadhi – faili, karatasi au picha. Makundi ni vizuizi vya herufi nne kati ya mistari, vikihesabiwa kutoka kushoto.',
-  'recovery.group': 'Kundi {position}',
+  'recovery.continue': 'Endelea',
   'recovery.check': 'Kagua',
-  'recovery.checkWrong': 'Hiyo si kile ufunguo wako unachosema. Angalia tena ulichohifadhi, au onyesha ufunguo tena na uuhifadhi sasa.',
-  'recovery.showAgain': 'Onyesha ufunguo tena',
   'recovery.covered': 'Akaunti yako ya Keyrook ndiyo njia ya kurudi',
   'recovery.coveredBody':
     'Ikiwa {method} inaacha kufungua Passhold hapa, ondoa hifadhi na uingie tena kwenye akaunti yako: kila akaunti ya kuingia inarudi. Ufunguo wa urejeshaji wa hifadhi hii bado uko hapa kuutazama.',
@@ -692,6 +688,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator inakubali ufunguo uleule: “Umesahau nenosiri?” pale inapokuomba uingie.',
   'accountKit.keep': 'Hifadhi karatasi hii mahali salama, mbali na kompyuta yako. Yeyote aliye nayo na kisanduku chako cha barua pepe anaweza kuweka nenosiri jipya la akaunti.',
   'accountKit.pending': 'Ufunguo wa urejeshaji wa akaunti haujahifadhiwa',
+  'accountKit.pendingBanner': 'Hifadhi ufunguo wa urejeshaji wa akaunti yako ili uweze kurudi kwenye kuingia kwako wakati wowote.',
   'accountKit.keptState': 'Ufunguo wa urejeshaji wa akaunti umehifadhiwa',
   'accountKit.elsewhere': 'Ufunguo wa urejeshaji wa akaunti ulitengenezwa sehemu nyingine',
   'accountKit.none': 'Hakuna ufunguo wa urejeshaji wa akaunti',
@@ -711,7 +708,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Uandike',
   'accountKit.checked': 'Unafungua akaunti yako. Passhold inauhifadhi sasa, ili ukuonyeshe tena hapa.',
   'accountKit.draftBody':
-    'Ufunguo mpya wa urejeshaji wa akaunti yako. Bado haufanyi kazi: ukishauhifadhi na kuuandika tena, nenosiri la akaunti yako linauweka, na la zamani linaacha kufanya kazi.',
+    'Ufunguo mpya wa uokoaji wa akaunti yako. Bado haufanyi kazi: ukishauhifadhi, nenosiri la akaunti yako huuweka, na ule wa zamani huacha kufanya kazi.',
   'accountKit.setTitle': 'Weka ufunguo wako mpya wa urejeshaji',
   'accountKit.setBody': 'Andika nenosiri la akaunti yako ya Keyrook. Hadi hapo, ufunguo wako wa zamani wa urejeshaji bado unafanya kazi, na huu hauifanyi.',
   'accountKit.set': 'Uweke',

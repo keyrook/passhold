@@ -76,6 +76,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Pokud se toto zařízení ztratí nebo přestane fungovat jeho odemykání, je tento klíč cestou zpět k vašemu trezoru i jeho zálohám. Dokud se Passhold ještě otevírá, uvidíte ho v Nastavení znovu – uložte si ho proto i jinam: vytištěný, v telefonu nebo v souboru mimo tento počítač.',
   'recovery.download': 'Stáhnout',
+  'recovery.downloaded': 'Staženo',
   'recovery.copy': 'Kopírovat',
   'recovery.copied': 'Zkopírováno',
   'recovery.print': 'Tisknout',
@@ -103,13 +104,8 @@ export const dictionary: Dictionary = {
     'Otevírá váš trezor a jeho zálohy, když {method} nemůže. Vytvoření nového zastaví, aby starý klíč otevíral tento trezor; zálohy vytvořené dříve se starým klíčem otevřou dál.',
   'recovery.makeNew': 'Vytvořit nový',
   'recovery.savedIt': 'Uložil(a) jsem ho',
-  'recovery.checkTitle': 'Ověřte, že jste ho uložili',
-  'recovery.checkBody':
-    'Zadejte dvě skupiny klíče z toho, co jste uložili – ze souboru, papíru nebo fotografie. Skupiny jsou bloky po čtyřech mezi pomlčkami, počítané zleva.',
-  'recovery.group': 'Skupina {position}',
+  'recovery.continue': 'Pokračovat',
   'recovery.check': 'Ověřit',
-  'recovery.checkWrong': 'To není to, co říká váš klíč. Podívejte se znovu na to, co jste uložili, nebo klíč znovu zobrazte a uložte ho hned.',
-  'recovery.showAgain': 'Zobrazit klíč znovu',
   'recovery.covered': 'Vaším zpětným přístupem je účet Keyrook',
   'recovery.coveredBody':
     'Pokud {method} přestane Passhold tady otevírat, odstraňte trezor a znovu se přihlaste do svého účtu: každé přihlášení se vrátí. Klíč pro obnovení tohoto trezoru je tu pořád k vidění.',
@@ -705,6 +701,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator použije stejný klíč: „Zapomenuté heslo?“ tam, kde vás vyzve k přihlášení.',
   'accountKit.keep': 'Uchovejte tento list na bezpečném místě mimo počítač. Kdo ho bude mít a bude mít přístup do vaší e-mailové schránky, může účtu nastavit nové heslo.',
   'accountKit.pending': 'Klíč pro obnovení účtu není uložen',
+  'accountKit.pendingBanner': 'Uložte si klíč pro obnovení účtu, abyste se ke svým přihlašovacím údajům vždy dostali.',
   'accountKit.keptState': 'Klíč pro obnovení účtu je uložen',
   'accountKit.elsewhere': 'Klíč pro obnovení účtu vytvořen jinde',
   'accountKit.none': 'Žádný klíč pro obnovení účtu',
@@ -724,7 +721,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Zadat ho',
   'accountKit.checked': 'Otevírá váš účet. Passhold ho teď uchovává, aby vám ho tu mohl znovu ukázat.',
   'accountKit.draftBody':
-    'Nový klíč pro obnovení vašeho účtu. Zatím nefunguje: až ho uložíte a znovu zadáte, nastaví ho heslo vašeho účtu a starý přestane fungovat.',
+    'Nový obnovovací klíč tvého účtu. Ještě nefunguje: až ho uložíš, heslo účtu ho nastaví a starý přestane fungovat.',
   'accountKit.setTitle': 'Nastavte nový klíč pro obnovení',
   'accountKit.setBody': 'Zadejte heslo k účtu Keyrook. Dokud to neuděláte, funguje váš starý klíč pro obnovení, a tento ne.',
   'accountKit.set': 'Nastavit',

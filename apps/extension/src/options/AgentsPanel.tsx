@@ -55,6 +55,9 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
   const [mcpCopied, setMcpCopied] = useState(false);
   const [browserFill, setBrowserFill] = useState<AgentBrowserFillStatus | null>(null);
   const [grantAllowFill, setGrantAllowFill] = useState(false);
+  const [grantExpiry, setGrantExpiry] = useState<'' | '1h' | '1d' | '7d' | '30d'>('');
+  const [grantMethods, setGrantMethods] = useState<'all' | 'readonly'>('all');
+  const [grantPaths, setGrantPaths] = useState('');
 
   const load = () =>
     send({ type: 'agents/view' }).then(
@@ -571,9 +574,10 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
                   data-testid="agents-browser-fill-enable"
                   onClick={() =>
                     void run(async () => {
-                      const granted = chrome.permissions?.request
-                        ? await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false)
-                        : true;
+                      const granted =
+                        typeof chrome !== 'undefined' && chrome.permissions?.request
+                          ? await chrome.permissions.request({ permissions: ['nativeMessaging'] }).catch(() => false)
+                          : true;
                       if (!granted) return;
                       setBrowserFill(await send({ type: 'agents/browserFillSet', enabled: true }));
                     })
@@ -753,33 +757,71 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
         </div>
 
         {view.vaults.length > 0 && liveMachines.length > 0 && (
-          <Row
-            label={t('agents.approvalLabel')}
-            control={
-              <div className="flex flex-wrap items-center gap-3">
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] text-neutral-700 dark:text-neutral-300">
-                  <input
-                    type="checkbox"
-                    checked={grantAllowFill}
-                    data-testid="agents-allow-fill-toggle"
-                    onChange={(event) => setGrantAllowFill(event.target.checked)}
-                    className="h-4 w-4 rounded border-neutral-300 accent-brand-600 dark:border-neutral-700"
+          <>
+            <Row
+              label={t('agents.approvalLabel')}
+              control={
+                <div className="flex flex-wrap items-center gap-3">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] text-neutral-700 dark:text-neutral-300">
+                    <input
+                      type="checkbox"
+                      checked={grantAllowFill}
+                      data-testid="agents-allow-fill-toggle"
+                      onChange={(event) => setGrantAllowFill(event.target.checked)}
+                      className="h-4 w-4 rounded border-neutral-300 accent-brand-600 dark:border-neutral-700"
+                    />
+                    <span>{t('agents.grantFill')}</span>
+                  </label>
+                  <Choice
+                    value={grantApproval}
+                    onChange={setGrantApproval}
+                    label={t('agents.approvalLabel')}
+                    options={[
+                      { value: 'each', label: t('agents.approvalEach') },
+                      { value: 'session', label: t('agents.approvalSession') },
+                      { value: 'standing', label: t('agents.approvalStanding') },
+                    ]}
                   />
-                  <span>{t('agents.grantFill')}</span>
-                </label>
-                <Choice
-                  value={grantApproval}
-                  onChange={setGrantApproval}
-                  label={t('agents.approvalLabel')}
-                  options={[
-                    { value: 'each', label: t('agents.approvalEach') },
-                    { value: 'session', label: t('agents.approvalSession') },
-                    { value: 'standing', label: t('agents.approvalStanding') },
-                  ]}
-                />
-              </div>
-            }
-          />
+                </div>
+              }
+            />
+            <Row
+              label={t('send.expires')}
+              control={
+                <div className="flex flex-wrap items-center gap-2">
+                  <Choice
+                    value={grantExpiry}
+                    onChange={setGrantExpiry}
+                    label={t('send.expires')}
+                    options={[
+                      { value: '', label: t('settings.clipboard.never') },
+                      { value: '1h', label: t('send.hour') },
+                      { value: '1d', label: t('send.day') },
+                      { value: '7d', label: t('send.week') },
+                      { value: '30d', label: t('send.month') },
+                    ]}
+                  />
+                  <Choice
+                    value={grantMethods}
+                    onChange={setGrantMethods}
+                    label={t('apikey.scopes')}
+                    options={[
+                      { value: 'all', label: 'GET · POST · PUT · DELETE' },
+                      { value: 'readonly', label: 'GET · HEAD' },
+                    ]}
+                  />
+                </div>
+              }
+            >
+              <Field
+                label={t('apikey.scopes')}
+                placeholder="/v1/*, /v2/models"
+                value={grantPaths}
+                data-testid="agents-grant-paths"
+                onChange={(event) => setGrantPaths(event.target.value)}
+              />
+            </Row>
+          </>
         )}
 
         {view.vaults.length === 0 ? (
@@ -864,20 +906,29 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
                         <div className="text-[12px] text-neutral-500 dark:text-neutral-400">{item.hosts.join(', ') || item.kind}</div>
                         {item.grants.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1" data-testid={`agents-item-grants-${item.id}`}>
-                            {item.grants.map((g) => (
-                              <span
-                                key={`${g.machineId}:${g.approval}`}
-                                className="inline-flex items-center rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
-                              >
-                                {`${g.machineName} · ${
-                                  g.approval === 'session'
-                                    ? t('agents.approvalSession')
-                                    : g.approval === 'standing'
-                                      ? t('agents.approvalStanding')
-                                      : t('agents.approvalEach')
-                                }`}
-                              </span>
-                            ))}
+                            {item.grants.map((g) => {
+                              const boundMethods = Array.isArray(g.bounds?.methods) ? (g.bounds.methods as string[]) : [];
+                              const boundPaths = Array.isArray(g.bounds?.paths) ? (g.bounds.paths as string[]) : [];
+                              const parts = [
+                                g.machineName,
+                                g.approval === 'session'
+                                  ? t('agents.approvalSession')
+                                  : g.approval === 'standing'
+                                    ? t('agents.approvalStanding')
+                                    : t('agents.approvalEach'),
+                                boundMethods.length > 0 ? boundMethods.join('/') : '',
+                                boundPaths.length > 0 ? boundPaths.join(', ') : '',
+                                g.expiresAt ? t('apikey.expiresWhen', { when: new Date(g.expiresAt).toLocaleDateString() }) : '',
+                              ].filter(Boolean);
+                              return (
+                                <span
+                                  key={`${g.machineId}:${g.approval}:${g.expiresAt ?? ''}`}
+                                  className="inline-flex items-center rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300"
+                                >
+                                  {parts.join(' · ')}
+                                </span>
+                              );
+                            })}
                           </div>
                         )}
                       </div>
@@ -892,7 +943,21 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
                                 disabled={busy}
                                 data-testid={`agents-grant-${item.id}-${m.id}`}
                                 onClick={() =>
-                                  void run(async () =>
+                                  void run(async () => {
+                                    const durations: Record<string, number> = {
+                                      '1h': 3_600_000,
+                                      '1d': 86_400_000,
+                                      '7d': 7 * 86_400_000,
+                                      '30d': 30 * 86_400_000,
+                                    };
+                                    const bounds: Record<string, unknown> = {};
+                                    if (grantMethods === 'readonly') bounds.methods = ['GET', 'HEAD', 'OPTIONS'];
+                                    const parsedPaths = grantPaths
+                                      .split(/[\s,]+/)
+                                      .map((p) => p.trim())
+                                      .filter(Boolean);
+                                    if (parsedPaths.length > 0) bounds.paths = parsedPaths;
+                                    const expiresAt = grantExpiry && durations[grantExpiry] ? Date.now() + durations[grantExpiry]! : null;
                                     setView(
                                       await send({
                                         type: 'agents/grant',
@@ -901,9 +966,11 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
                                         itemId: item.id,
                                         uses: grantAllowFill ? ['request', 'run', 'fill'] : ['request', 'run'],
                                         approval: grantApproval,
+                                        ...(Object.keys(bounds).length > 0 ? { bounds } : {}),
+                                        expiresAt,
                                       }),
-                                    ),
-                                  )
+                                    );
+                                  })
                                 }
                               >
                                 {`${t('agents.grantButton')} · ${m.name}`}

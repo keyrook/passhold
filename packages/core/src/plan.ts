@@ -31,8 +31,27 @@ export type PaidFeature =
 
 const PAID: readonly Plan[] = ['personal-premium', 'family-premium'];
 
-export function planAllows(plan: Plan, _feature: PaidFeature): boolean {
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+
+/** What a plan allows for one Send (mirrors `keyrook-account`, `apps/server/src/plans.ts`). */
+export interface SendLimits {
+  active: number;
+  maxOpens: number;
+  maxLifetimeMs: number;
+  files: boolean;
+}
+
+export function planAllows(plan: Plan, feature: PaidFeature): boolean {
+  if (feature === 'send') return true;
   return PAID.includes(plan);
+}
+
+/** Limits on a Send for this plan: free accounts can send text and login copies up to 7 days and 10 opens; files and longer lifetimes are Premium. */
+export function sendLimits(plan: Plan): SendLimits {
+  return PAID.includes(plan)
+    ? { active: 100, maxOpens: 100, maxLifetimeMs: 30 * DAY, files: true }
+    : { active: 10, maxOpens: 10, maxLifetimeMs: 7 * DAY, files: false };
 }
 
 /**

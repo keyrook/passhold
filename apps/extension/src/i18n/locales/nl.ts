@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Als dit apparaat verloren gaat, of de ontgrendeling ervan niet meer werkt, is deze sleutel de weg terug naar je kluis en de back-ups ervan. Je kunt hem opnieuw zien in Instellingen zolang Passhold nog opent — bewaar hem dus ook ergens anders: afgedrukt, op je telefoon, of in een bestand buiten deze computer.',
   'recovery.download': 'Downloaden',
+  'recovery.downloaded': 'Gedownload',
   'recovery.copy': 'Kopiëren',
   'recovery.copied': 'Gekopieerd',
   'recovery.print': 'Afdrukken',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Opent je kluis en de back-ups ervan als {method} niet kan. Een nieuwe laat de oude deze kluis niet meer openen; back-ups die eerder zijn gemaakt, openen nog met de oude.',
   'recovery.makeNew': 'Een nieuwe maken',
   'recovery.savedIt': 'Ik heb hem opgeslagen',
-  'recovery.checkTitle': 'Controleer of je hem hebt opgeslagen',
-  'recovery.checkBody':
-    'Typ twee groepen uit de sleutel zoals je die hebt opgeslagen — het bestand, het papier of de foto. Groepen zijn de blokken van vier tussen de streepjes, geteld vanaf links.',
-  'recovery.group': 'Groep {position}',
+  'recovery.continue': 'Doorgaan',
   'recovery.check': 'Controleren',
-  'recovery.checkWrong': 'Dat is niet wat je sleutel zegt. Kijk nog eens naar wat je hebt opgeslagen, of toon de sleutel opnieuw en bewaar hem nu.',
-  'recovery.showAgain': 'Toon de sleutel opnieuw',
   'recovery.covered': 'Je Keyrook-account is de weg terug',
   'recovery.coveredBody':
     'Als {method} hier stopt met het openen van Passhold, verwijder dan de kluis en meld je opnieuw aan bij je account: elke inloggegeven komt terug. De eigen herstelsleutel van deze kluis blijft hier te zien.',
@@ -691,6 +687,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator gebruikt dezelfde sleutel: „Wachtwoord vergeten?“ waar het je vraagt je aan te melden.',
   'accountKit.keep': 'Bewaar dit blad op een veilige plek, weg van je computer. Iedereen met het blad en je e-mailinbox kan een nieuw wachtwoord voor het account instellen.',
   'accountKit.pending': 'Herstelsleutel van het account niet weggezet',
+  'accountKit.pendingBanner': 'Bewaar de herstelsleutel van je account zodat je altijd weer bij je inloggegevens kunt.',
   'accountKit.keptState': 'Herstelsleutel van het account weggezet',
   'accountKit.elsewhere': 'Herstelsleutel van het account elders gemaakt',
   'accountKit.none': 'Geen herstelsleutel voor het account',
@@ -710,7 +707,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Typen',
   'accountKit.checked': 'Hij opent je account. Passhold bewaart hem nu, om je hem hier opnieuw te tonen.',
   'accountKit.draftBody':
-    'De nieuwe herstelsleutel van je account. Die werkt nog niet: zodra je hem hebt bewaard en teruggetypt, stelt je accountwachtwoord hem in, en stopt de oude met werken.',
+    'De nieuwe herstelsleutel van je account. Hij werkt nog niet: zodra je hem hebt opgeslagen, stelt het wachtwoord van je account hem in en werkt de oude niet meer.',
   'accountKit.setTitle': 'Stel je nieuwe herstelsleutel in',
   'accountKit.setBody': 'Typ je Keyrook-accountwachtwoord. Tot je dat doet, werkt je oude herstelsleutel nog, en deze niet.',
   'accountKit.set': 'Instellen',

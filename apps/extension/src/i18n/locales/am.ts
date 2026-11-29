@@ -83,6 +83,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'ይህ መሣሪያ ከጠፋ፣ ወይም መከፈቻው መስራት ካቆመ፣ ይህ ቁልፍ ወደ ካዝናዎ እና ወደ ቅጂዎቹ የሚመልስ መንገድ ነው። Passhold እስከሚከፈት ድረስ በቅንብሮች ውስጥ እንደገና ማየት ይችላሉ – ስለዚህ በሌላ ቦታም ያስቀምጡት፦ በወረቀት፣ በስልክዎ ወይም ከዚህ ኮምፒውተር ርቆ ባለ ፋይል።',
   'recovery.download': 'አውርድ',
+  'recovery.downloaded': 'ወርዷል',
   'recovery.copy': 'ቅዳ',
   'recovery.copied': 'ተቀድቷል',
   'recovery.print': 'አትም',
@@ -112,14 +113,8 @@ export const dictionary: Dictionary = {
     '{method} ማድረግ በማይችልበት ጊዜ ካዝናዎን እና ቅጂዎቹን ይከፍታል። አዲስ ቁልፍ ይህን ካዝና በአሮጌው እንዳይከፈት ያቆማል፤ ከዚያ በፊት የተሰሩ ቅጂዎች ግን አሁንም በአሮጌው ይከፈታሉ።',
   'recovery.makeNew': 'አዲስ ይፍጠሩ',
   'recovery.savedIt': 'አስቀምጫለሁ',
-  'recovery.checkTitle': 'ማስቀመጥዎን ያረጋግጡ',
-  'recovery.checkBody':
-    'ከቀመጡት ላይ ሁለት የቁልፉን ክፍሎች ያስገቡ – ፋይሉን፣ ወረቀቱን ወይም ፎቶውን። ክፍሎች በሰረዞች መካከል ያሉ፣ ከግራ በመቁጠር አራት ቁምፊዎች ያሉባቸው ብሎኮች ናቸው።',
-  'recovery.group': 'ክፍል {position}',
+  'recovery.continue': 'ቀጥል',
   'recovery.check': 'አረጋግጥ',
-  'recovery.checkWrong':
-    'ቁልፍዎ የሚለው ይህ አይደለም። ያስቀመጡትን እንደገና ይመልከቱ፣ ወይም ቁልፉን እንደገና አሳይተው አሁን ያስቀምጡ።',
-  'recovery.showAgain': 'ቁልፉን እንደገና አሳይ',
   'recovery.covered': 'የKeyrook መለያዎ የመመለሻ መንገድ ነው',
   'recovery.coveredBody':
     '{method} እዚህ Passhold መክፈት ካቆመ፣ ካዝናውን አስወግደው ወደ መለያዎ እንደገና ይግቡ፦ እያንዳንዱ የመግቢያ መረጃ ይመለሳል። የዚህ ካዝና የራሱ መልሶ ማግኛ ቁልፍ አሁንም እዚህ ለማየት አለ።',
@@ -738,6 +733,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'ይህን ወረቀት ከኮምፒውተርዎ ርቆ በደህና ቦታ ያስቀምጡ። ይዞት የኢሜይል ሳጥንዎ ያለው ማንኛውም ሰው ለመለያው አዲስ የይለፍ ቃል ማዘጋጀት ይችላል።',
   'accountKit.pending': 'የመለያ መልሶ ማግኛ ቁልፍ አልተቀመጠም',
+  'accountKit.pendingBanner': 'ወደ መግቢያዎችዎ ሁልጊዜ መመለስ እንዲችሉ የመለያዎን የመልሶ ማግኛ ቁልፍ ያስቀምጡ።',
   'accountKit.keptState': 'የመለያ መልሶ ማግኛ ቁልፍ ተቀምጧል',
   'accountKit.elsewhere': 'የመለያ መልሶ ማግኛ ቁልፍ በሌላ ቦታ ተፈጥሯል',
   'accountKit.none': 'የመለያ መልሶ ማግኛ ቁልፍ የለም',
@@ -757,7 +753,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'ያስገቡት',
   'accountKit.checked': 'መለያዎን ይከፍታል። Passhold እዚህ እንደገና እንዲያሳይዎት አሁን ይይዘዋል።',
   'accountKit.draftBody':
-    'የመለያዎ አዲስ የመልሶ ማግኛ ቁልፍ። ገና አይሰራም፦ ካስቀመጡት እና እንደገና ካስገቡት በኋላ፣ የመለያዎ የይለፍ ቃል ያዘጋጀዋል፣ አሮጌው ደግሞ መስራት ያቆማል።',
+    'የመለያዎ አዲስ የመልሶ ማግኛ ቁልፍ። ገና አይሰራም፦ ካስቀመጡት በኋላ፣ የመለያዎ የይለፍ ቃል ያዘጋጀዋል፣ አሮጌው ደግሞ መስራት ያቆማል።',
   'accountKit.setTitle': 'አዲስ የመልሶ ማግኛ ቁልፍዎን ያዘጋጁ',
   'accountKit.setBody':
     'የKeyrook መለያዎን የይለፍ ቃል ያስገቡ። እስከዚያ ድረስ አሮጌው የመልሶ ማግኛ ቁልፍዎ ይሰራል፣ ይህኛው ግን አይሰራም።',

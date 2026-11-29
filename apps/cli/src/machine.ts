@@ -78,6 +78,7 @@ import {
   type SshKeyItem,
 } from '@passhold/core';
 import type { Account } from './account.js';
+import { parseDurationMs } from './duration.js';
 import type { Context } from './cli.js';
 import { assignments, draftWith, KINDS, type Kind } from './edit.js';
 import { CliError } from './reference.js';
@@ -634,7 +635,9 @@ export async function runMachine(
     case 'grant': {
       const [machineQuery, target] = rest;
       if (!machineQuery || !target || !target.includes('/')) {
-        throw new CliError('Usage: passhold machine grant <machine> <vault>/<item> [--uses request,run] [--approval each|session|standing]');
+        throw new CliError(
+          'Usage: passhold machine grant <machine> <vault>/<item> [--uses request,run] [--approval each|session|standing] [--session <15m|1h|sec>] [--expires <1h|24h|7d> | --days <1-365>] [--read-only | --methods <GET,POST>] [--paths </v1/*>] [--hosts <api.example.com>] [--commands <cmd1,cmd2>] [--cwd <dir>]',
+        );
       }
       const machineId = findMachineId(trusted, machineQuery);
       const [vaultQuery, itemQuery] = target.split(/\/(.*)/s) as [string, string];
@@ -650,15 +653,40 @@ export async function runMachine(
       if (!MACHINE_APPROVALS.includes(approval)) {
         throw new CliError(`--approval must be one of: ${MACHINE_APPROVALS.join(', ')}`);
       }
-      const sessionSec = flagInt(flags, 'session', 60, 86_400);
+      const sessionRaw = flagText(flags, 'session');
+      let sessionSec: number | undefined;
+      if (sessionRaw !== undefined) {
+        if (/^\d+$/.test(sessionRaw)) {
+          sessionSec = flagInt(flags, 'session', 60, 86_400);
+        } else {
+          sessionSec = Math.round(parseDurationMs(sessionRaw, { minMs: 60_000, maxMs: 86_400_000, flag: '--session' }) / 1_000);
+        }
+      }
       const days = flagInt(flags, 'days', 1, 365);
+      const expiresRaw = flagText(flags, 'expires');
+      if (days !== undefined && expiresRaw !== undefined) {
+        throw new CliError('Use either --expires or --days, not both.');
+      }
+      const expiresAt = expiresRaw
+        ? now() + parseDurationMs(expiresRaw, { minMs: 60_000, maxMs: 365 * DAY_MS, flag: '--expires' })
+        : days
+          ? now() + days * DAY_MS
+          : null;
+
       const bounds: Record<string, unknown> = {};
+      const readOnly = flags.has('read-only');
       const methods = flagText(flags, 'methods');
-      if (methods) bounds.methods = methods.split(',').map((m) => m.trim().toUpperCase()).filter(Boolean);
+      if (readOnly && methods) {
+        throw new CliError('Use either --read-only or --methods, not both.');
+      }
+      if (readOnly) bounds.methods = ['GET', 'HEAD', 'OPTIONS'];
+      else if (methods) bounds.methods = methods.split(',').map((m) => m.trim().toUpperCase()).filter(Boolean);
       const paths = flagText(flags, 'paths');
       if (paths) bounds.paths = paths.split(',').map((p) => p.trim()).filter(Boolean);
       const commands = flagText(flags, 'commands');
       if (commands) bounds.commands = commands.split(',').map((c) => c.trim()).filter(Boolean);
+      const cwd = flagText(flags, 'cwd');
+      if (cwd) bounds.cwd = cwd.trim();
       const hosts = flagText(flags, 'hosts');
       if (hosts) bounds.hosts = hosts.split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
 
@@ -676,7 +704,7 @@ export async function runMachine(
             approval,
             ...(sessionSec !== undefined ? { session: sessionSec } : {}),
             bounds,
-            expiresAt: days ? now() + days * DAY_MS : null,
+            expiresAt,
             listing,
             delivery,
           },
@@ -685,7 +713,16 @@ export async function runMachine(
       );
       const refreshed = await openAgents(ctx.api, ctx.productKey, result.checkpoint);
       account.saveAgentsState(toStoredAgentsState(refreshed, ctx.account.agents));
-      say(`Granted "${listing.title}" to machine ${trusted.pins.get(machineId)?.name ?? machineId} (${approval}: ${usesRaw.join(', ')}).`);
+      const extras = [
+        Array.isArray(bounds.methods) ? `methods: ${(bounds.methods as string[]).join(',')}` : null,
+        Array.isArray(bounds.paths) ? `paths: ${(bounds.paths as string[]).join(',')}` : null,
+        Array.isArray(bounds.hosts) ? `hosts: ${(bounds.hosts as string[]).join(',')}` : null,
+        Array.isArray(bounds.commands) ? `commands: ${(bounds.commands as string[]).join(',')}` : null,
+        typeof bounds.cwd === 'string' ? `cwd: ${bounds.cwd}` : null,
+        expiresAt ? `expires: ${new Date(expiresAt).toISOString()}` : null,
+      ].filter(Boolean);
+      const suffix = extras.length ? `; ${extras.join('; ')}` : '';
+      say(`Granted "${listing.title}" to machine ${trusted.pins.get(machineId)?.name ?? machineId} (${approval}: ${usesRaw.join(', ')}${suffix}).`);
       return 0;
     }
 

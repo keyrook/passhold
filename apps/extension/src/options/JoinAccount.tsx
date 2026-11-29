@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useT } from '../i18n/react.js';
 import { BackgroundError, send, type SecondStepAnswer } from '../lib/messaging.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
-import { RecoveryKeyScreen } from '../popup/RecoveryKeyScreen.js';
 import { SetupScreen } from '../popup/SetupScreen.js';
 import { useAction } from '../ui/hooks.js';
 import { Button, Callout, Field } from '../ui/primitives.js';
@@ -17,8 +16,6 @@ type Stage =
   | { name: 'signIn' }
   /** Back from Google or GitHub. */
   | { name: 'provider' }
-  /** An account just made: its recovery key, before anything else. */
-  | { name: 'kit'; key: string; email: string; passkey: boolean; password?: string }
   /** A start over asked for: its recovery key and its day. Nothing to sign in to until then. */
   | { name: 'startedOver'; done: StartedOver }
   /**
@@ -34,6 +31,11 @@ type Stage =
  * how this browser opens, and every login comes down. In the settings tab,
  * not the popup, which closes the moment a person goes to find a password, an
  * email or the other computer.
+ *
+ * A newly created account's recovery key stays sealed inside the vault as
+ * pending rather than blocking setup while the vault is empty: the person gets
+ * straight to adding or importing their first login, and is reminded to save
+ * the key once there is something to protect.
  */
 /** `onOpenedWith`: the password or code this browser's vault is being made with, for a PIN offered next. */
 export function JoinAccount({
@@ -42,15 +44,15 @@ export function JoinAccount({
   onOpenedWith,
 }: {
   canUseDevice: boolean;
-  onJoined: () => void;
+  onJoined: (created?: boolean) => void;
   onOpenedWith?: (secret: string | null) => void;
 }) {
   const t = useT();
   const [view, setView] = useProviderView(BACK_FROM_PROVIDER);
   const [stage, setStage] = useState<Stage>(BACK_FROM_PROVIDER ? { name: 'provider' } : { name: 'signIn' });
 
-  const unlock = (email: string, passkey = false, password?: string) => {
-    onJoined();
+  const unlock = (email: string, passkey = false, password?: string, created = false) => {
+    onJoined(created);
     setStage({ name: 'unlock', email, passkey, password });
   };
   const signIn = () => {
@@ -66,19 +68,6 @@ export function JoinAccount({
   if (view === undefined) return <div className="min-h-[420px]" />;
 
   if (stage.name === 'startedOver') return <StartedOverScreens done={stage.done} onPrint={() => window.print()} onDone={signIn} />;
-
-  if (stage.name === 'kit') {
-    return (
-      <RecoveryKeyScreen
-        recoveryKey={stage.key}
-        kind={stage.passkey ? 'accountNoPassword' : 'account'}
-        framed
-        onPrint={() => window.print()}
-        markSaved={() => send({ type: 'account/joinKitSaved' })}
-        onDone={() => unlock(stage.email, stage.passkey, stage.password)}
-      />
-    );
-  }
 
   if (stage.name === 'unlock') {
     return (
@@ -104,13 +93,13 @@ export function JoinAccount({
       <div className="flex flex-col gap-4 p-6">
         <ProviderFlow
           view={view}
-          onCreated={(key) => setStage({ name: 'kit', key, email, passkey: true })}
+          onCreated={(_key, _joined, password) => (password === undefined ? unlock(email, true, undefined, true) : unlock(email, false, password, true))}
           // An account with a password was opened with it: this browser opens with it too. One without makes its passkey here.
           onIn={(_joined, password) => (password === undefined ? unlock(email, true) : unlock(email, false, password))}
           onStartedOver={startedOver}
           onClose={signIn}
           makeVault
-          onOpening={onJoined}
+          onOpening={() => onJoined(false)}
           onView={setView}
         />
       </div>
@@ -122,7 +111,7 @@ export function JoinAccount({
       onJoined={(email, password) => unlock(email, false, password)}
       // Signed in with the account's passkey: no password typed here, so this browser opens with its own unlock.
       onPasskeyIn={(email) => unlock(email)}
-      onCreated={(key, email, password) => (key ? setStage({ name: 'kit', key, email, passkey: false, password }) : unlock(email, false, password))}
+      onCreated={(_key, email, password) => unlock(email, false, password, true)}
       onStartedOver={startedOver}
     />
   );

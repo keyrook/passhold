@@ -79,6 +79,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Se este dispositivo se perder, ou se o desbloqueio deixar de funcionar, esta chave é o caminho de volta para o seu cofre e as suas cópias de segurança. Pode voltar a vê-la nas Definições enquanto o Passhold continuar a abrir – por isso guarde-a também noutro sítio: impressa, no telemóvel ou num ficheiro longe deste computador.',
   'recovery.download': 'Transferir',
+  'recovery.downloaded': 'Transferido',
   'recovery.copy': 'Copiar',
   'recovery.copied': 'Copiado',
   'recovery.print': 'Imprimir',
@@ -106,13 +107,8 @@ export const dictionary: Dictionary = {
     'Abre o seu cofre e as suas cópias de segurança quando {method} não consegue. Uma nova impede a antiga de abrir este cofre; as cópias feitas antes continuam a abrir com a antiga.',
   'recovery.makeNew': 'Criar uma nova',
   'recovery.savedIt': 'Já a guardei',
-  'recovery.checkTitle': 'Confirme que a guardou',
-  'recovery.checkBody':
-    'Introduza dois grupos da chave a partir do que guardou – o ficheiro, o papel ou a fotografia. Os grupos são os blocos de quatro entre os traços, contados da esquerda.',
-  'recovery.group': 'Grupo {position}',
+  'recovery.continue': 'Continuar',
   'recovery.check': 'Verificar',
-  'recovery.checkWrong': 'Isso não é o que a sua chave diz. Volte a ver o que guardou, ou mostre a chave novamente e guarde-a agora.',
-  'recovery.showAgain': 'Mostrar a chave novamente',
   'recovery.covered': 'A sua conta Keyrook é o caminho de volta',
   'recovery.coveredBody':
     'Se {method} deixar de abrir o Passhold aqui, remova o cofre e volte a iniciar sessão na sua conta: todas as credenciais regressam. A chave de recuperação deste cofre continua aqui para ver.',
@@ -711,6 +707,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'O Keyrook Authenticator aceita a mesma chave: «Esqueceu a palavra-passe?» onde pedir para iniciar sessão.',
   'accountKit.keep': 'Guarde esta folha em local seguro, longe do computador. Quem a tiver e tiver acesso à sua caixa de e-mail pode definir uma nova palavra-passe para a conta.',
   'accountKit.pending': 'Chave de recuperação da conta por guardar',
+  'accountKit.pendingBanner': 'Guarda a chave de recuperação da tua conta para poderes sempre voltar aos teus inícios de sessão.',
   'accountKit.keptState': 'Chave de recuperação da conta guardada',
   'accountKit.elsewhere': 'Chave de recuperação da conta criada noutro sítio',
   'accountKit.none': 'Sem chave de recuperação da conta',
@@ -730,7 +727,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Introduzi-la',
   'accountKit.checked': 'Abre a sua conta. O Passhold guarda-a agora, para a mostrar novamente aqui.',
   'accountKit.draftBody':
-    'A nova chave de recuperação da conta. Ainda não funciona: depois de a guardar e a introduzir de novo, a palavra-passe da sua conta define-a, e a antiga deixa de funcionar.',
+    'A nova chave de recuperação da tua conta. Ainda não funciona: depois de a guardares, a palavra-passe da tua conta define-a e a antiga deixa de funcionar.',
   'accountKit.setTitle': 'Defina a sua nova chave de recuperação',
   'accountKit.setBody': 'Introduza a palavra-passe da sua conta Keyrook. Até o fazer, a sua chave de recuperação antiga continua a funcionar, e esta não.',
   'accountKit.set': 'Definir',

@@ -433,6 +433,8 @@ export class MachineRuntime {
     field?: string;
     reason?: string;
     timeoutMs?: number;
+    /** Strip client-supplied credential headers/query params before injection (used by `passhold proxy` for SDK compatibility). */
+    stripDeliveryHeaders?: boolean;
   }): Promise<DirectHttpResponse> {
     const cache = await this.sync();
     const entry = this.findItem(cache, input.item);
@@ -440,10 +442,29 @@ export class MachineRuntime {
       throw new Error(`Item "${entry.listing.title || entry.item}" is not granted for http_request.`);
     }
     const forbidden = deliveryHeaderName(entry.delivery);
+    let cleanedHeaders = input.headers;
+    let targetUrl = input.url;
+    if (input.stripDeliveryHeaders) {
+      if (cleanedHeaders && forbidden.length > 0) {
+        const drop = new Set(forbidden.map((h) => h.toLowerCase()));
+        cleanedHeaders = Object.fromEntries(
+          Object.entries(cleanedHeaders).filter(([name]) => !drop.has(name.toLowerCase())),
+        );
+      }
+      if (entry.delivery.sendAs.startsWith('query:')) {
+        try {
+          const parsed = new URL(targetUrl);
+          parsed.searchParams.delete(entry.delivery.sendAs.slice('query:'.length));
+          targetUrl = parsed.toString();
+        } catch {
+          // Let `buildHttpOperation` produce the canonical URL error.
+        }
+      }
+    }
     const { normalized, operation, bodyBytes } = await buildHttpOperation({
       method: input.method,
-      url: input.url,
-      headers: input.headers,
+      url: targetUrl,
+      headers: cleanedHeaders,
       body: input.body ?? null,
       forbiddenHeaders: forbidden,
       allowInsecureLoopback: this.allowInsecureLoopback,

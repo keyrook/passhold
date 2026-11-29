@@ -1,7 +1,11 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import {
   chooseKeys,
+  formatAccountKitKey,
   importFileBytes,
+  importKdbx,
+  isAccountKitKey,
+  isKdbx,
   MAX_BACKUP_BYTES,
   parseBackup,
   PassholdError,
@@ -18,13 +22,14 @@ import type { MessageKey } from '../i18n/locales/en.js';
 import { useT } from '../i18n/react.js';
 import { send, type RestoreResult, type SecurityKey } from '../lib/messaging.js';
 import { useAction } from '../ui/hooks.js';
-import { BackupIcon, DownloadIcon, ExportIcon, ExternalIcon, ImportIcon } from '../ui/icons.js';
+import { BackupIcon, DownloadIcon, ExportIcon, ExternalIcon, ImportIcon, KeyIcon, PassholdMark } from '../ui/icons.js';
 import { Button, Callout } from '../ui/primitives.js';
+import { QrCode } from '../ui/QrCode.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
 import { useProof } from '../ui/Proof.js';
 import { JobRow, Muted, Section, StateDot, SubpageHeader } from './Section.js';
 
-export type BackupJob = 'backup' | 'restore' | 'import' | 'export';
+export type BackupJob = 'backup' | 'restore' | 'import' | 'export' | 'sheet';
 
 /** Hand the person a file, as a download from this page. */
 function download(name: string, text: string, type: string): void {
@@ -58,6 +63,8 @@ export function BackupPanel({
   secret,
   device,
   keys,
+  email = null,
+  passwordless = false,
   job,
   onJob,
   onNew,
@@ -66,6 +73,8 @@ export function BackupPanel({
   secret: VaultSecret;
   device: DeviceCredential | null;
   keys: SecurityKey[];
+  email?: string | null;
+  passwordless?: boolean;
   job: BackupJob | null;
   onJob: (job: BackupJob | null) => void;
   onNew: (count: number) => void;
@@ -110,7 +119,21 @@ export function BackupPanel({
       </>
     );
   }
+  if (job === 'sheet') {
+    const account = email !== null;
+    return (
+      <>
+        <SubpageHeader
+          title={t(account ? 'accountKit.sheetTitle' : 'kit.title')}
+          description={t(account ? (passwordless ? 'accountKit.keepNoPassword' : 'accountKit.keep') : 'kit.keep')}
+          onBack={back}
+        />
+        <RecoverySheet email={email} passwordless={passwordless} />
+      </>
+    );
+  }
 
+  const account = email !== null;
   return (
     <>
       <Section title={t('nav.backup')} description={t('backup.description')}>
@@ -129,6 +152,12 @@ export function BackupPanel({
         <JobRow Icon={BackupIcon} title={t('settings.restoreBackup')} body={t('backup.restoreRow')} onClick={() => onJob('restore')} />
         <JobRow Icon={ImportIcon} title={t('settings.import')} body={t('backup.importRow')} onClick={() => onJob('import')} />
         <JobRow Icon={ExportIcon} title={t('settings.export')} body={t('backup.exportRow')} tone="warning" onClick={() => onJob('export')} />
+        <JobRow
+          Icon={KeyIcon}
+          title={t(account ? 'accountKit.sheetTitle' : 'kit.title')}
+          body={t(account ? (passwordless ? 'accountKit.keepNoPassword' : 'accountKit.keep') : 'kit.keep')}
+          onClick={() => onJob('sheet')}
+        />
       </Section>
     </>
   );
@@ -291,6 +320,9 @@ function Import({ data }: { data: VaultData }) {
   const input = useRef<HTMLInputElement>(null);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [imported, setImported] = useState<Pick<ImportResult, 'drafts' | 'passkeys' | 'wallet' | 'twoFactor' | 'passkeysLeft'> | null>(null);
+  // KeePass (.kdbx) binary databases require the database master password before reading entries.
+  const [pendingKdbx, setPendingKdbx] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [kdbxPassword, setKdbxPassword] = useState('');
   // Which of the entries that look like API keys come as keys: all, until their owner unticks one.
   const [asKeys, setAsKeys] = useState<ReadonlySet<number>>(new Set());
   const { busy, error, setError, run } = useAction();
@@ -298,11 +330,18 @@ function Import({ data }: { data: VaultData }) {
   const choose = async (file: File | undefined) => {
     setResult(null);
     setImported(null);
+    setPendingKdbx(null);
+    setKdbxPassword('');
     setError(null);
     if (!file) return;
     try {
-      // As bytes: a .1pux is a ZIP archive, and any other file is read as text from them.
-      const read = await importFileBytes(new Uint8Array(await file.arrayBuffer()), data);
+      // As bytes: a .kdbx asks for its password, a .1pux is a ZIP archive, and any other file is read as text.
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (isKdbx(bytes)) {
+        setPendingKdbx({ name: file.name, bytes });
+        return;
+      }
+      const read = await importFileBytes(bytes, data);
       setAsKeys(new Set(read.keys.map((_, index) => index)));
       setResult(read);
     } catch (caught) {
@@ -313,6 +352,18 @@ function Import({ data }: { data: VaultData }) {
     }
   };
 
+  const unlockKdbx = (event: FormEvent) => {
+    event.preventDefault();
+    if (!pendingKdbx || !kdbxPassword || busy) return;
+    void run(async () => {
+      const read = await importKdbx(pendingKdbx.bytes, kdbxPassword, data);
+      setPendingKdbx(null);
+      setKdbxPassword('');
+      setAsKeys(new Set(read.keys.map((_, index) => index)));
+      setResult(read);
+    });
+  };
+
   const found = result ? result.drafts.length + result.passkeys.length + result.wallet.length : 0;
   const chosen = result ? chooseKeys(result, asKeys) : null;
   // Said before the import and after it: after is when the old manager gets deleted.
@@ -321,11 +372,38 @@ function Import({ data }: { data: VaultData }) {
   return (
     <Section id="import">
       <Card>
-        <input ref={input} type="file" accept=".csv,.json,.1pux,text/csv,application/json" className="hidden" onChange={(event) => void choose(event.target.files?.[0])} data-testid="import-file" />
+        <input ref={input} type="file" accept=".csv,.json,.1pux,.kdbx,text/csv,application/json" className="hidden" onChange={(event) => void choose(event.target.files?.[0])} data-testid="import-file" />
         <div>
           <Button onClick={() => input.current?.click()}>{t('settings.importChoose')}</Button>
         </div>
         <p className="text-[12.5px] text-neutral-600 dark:text-neutral-400">{t('settings.importOnePux')}</p>
+        {pendingKdbx && (
+          <form onSubmit={unlockKdbx} className="flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800" data-testid="import-kdbx-form">
+            <p className="truncate font-mono text-[12.5px] text-neutral-700 dark:text-neutral-300">{pendingKdbx.name}</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label className="flex flex-1 flex-col gap-1.5 text-[13px] font-medium">
+                {t('unlock.password')}
+                <PasswordInput value={kdbxPassword} onChange={(event) => setKdbxPassword(event.target.value)} data-testid="import-kdbx-password" />
+              </label>
+              <div className="flex gap-2">
+                <Button type="submit" variant="primary" disabled={!kdbxPassword || busy} data-testid="import-kdbx-unlock">
+                  {t('unlock.submit')}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setPendingKdbx(null);
+                    setKdbxPassword('');
+                    setError(null);
+                  }}
+                >
+                  {t('common.cancel')}
+                </Button>
+              </div>
+            </div>
+          </form>
+        )}
         {result && (
           <div className="flex flex-col gap-2 rounded-xl bg-neutral-100 p-3 text-[13px] dark:bg-neutral-800">
             {found ? <p>{t('settings.importFound', { what: whatFound({ drafts: chosen!.logins, passkeys: chosen!.passkeys, wallet: chosen!.wallet }) })}</p> : <p>{t('settings.importNothing')}</p>}
@@ -442,5 +520,91 @@ function Export({ secret, device, keys, apiKeys }: { secret: VaultSecret; device
         {error && <Callout tone="danger">{error}</Callout>}
       </Card>
     </Section>
+  );
+}
+
+const SHEET_BOXES = Array.from({ length: 8 }, (_, index) => index);
+
+/**
+ * Printable archival recovery kit accessible anytime from Backup & import.
+ * Prints either a blank fill-in-by-hand sheet or a typed recovery key with a scannable QR code.
+ */
+function RecoverySheet({ email, passwordless }: { email: string | null; passwordless: boolean }) {
+  const t = useT();
+  const [typed, setTyped] = useState('');
+  const account = email !== null;
+  const made = new Intl.DateTimeFormat(t.locale, { dateStyle: 'long' }).format(new Date());
+  const trimmed = typed.trim();
+  const displayKey = trimmed ? (isAccountKitKey(trimmed) ? formatAccountKitKey(trimmed) : trimmed) : null;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="print:hidden">
+        <Section id="sheet">
+          <Card>
+            <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+              {t(account ? 'account.recoveryKey' : 'kit.keyLabel')}
+              <input
+                type="text"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+                className="h-10 rounded-xl border border-neutral-200 bg-white px-3 font-mono text-[13px] focus:border-brand-500 dark:border-neutral-800 dark:bg-neutral-900"
+                data-testid="recovery-sheet-key-input"
+              />
+            </label>
+            <div>
+              <Button variant="primary" onClick={() => window.print()} data-testid="recovery-sheet-print">
+                {t('recovery.print')}
+              </Button>
+            </div>
+          </Card>
+        </Section>
+      </div>
+
+      <article
+        className="rounded-2xl border border-neutral-300 bg-white p-8 text-black print:rounded-none print:border-0 print:p-10"
+        data-testid="recovery-sheet-printable"
+      >
+        <div className="flex items-center gap-3">
+          <PassholdMark size={36} />
+          <div>
+            <p className="text-[16px] font-semibold">{t(account ? 'accountKit.sheetTitle' : 'kit.title')}</p>
+            <p className="text-[12px]">{t('kit.made', { date: made })}</p>
+          </div>
+        </div>
+        {email && (
+          <div className="mt-6 rounded-xl border border-black/25 p-4">
+            <p className="text-[11px] font-semibold uppercase tracking-wide">{t('account.email')}</p>
+            <p className="mt-1 break-all font-mono text-[14px]">{email}</p>
+          </div>
+        )}
+        <div className="mt-6 rounded-xl border border-black p-6">
+          <p className="text-[12px] font-semibold uppercase tracking-wide">{t('kit.keyLabel')}</p>
+          {displayKey ? (
+            <div className="mt-3 flex items-center gap-8">
+              <p className="flex-1 break-all font-mono text-[20px] tracking-wider">{displayKey}</p>
+              <QrCode text={displayKey} size={128} label={t('recovery.qrLabel')} exact />
+            </div>
+          ) : (
+            <div className="mt-4 grid grid-cols-4 gap-3">
+              {SHEET_BOXES.map((box) => (
+                <div key={box} className="h-11 rounded-lg border border-black/50" />
+              ))}
+            </div>
+          )}
+        </div>
+        <h2 className="mt-8 text-[14px] font-semibold">
+          {t(passwordless ? 'accountKit.whenTitleNoPassword' : account ? 'accountKit.whenTitle' : 'kit.whenTitle')}
+        </h2>
+        <ul className="mt-2 list-disc space-y-1.5 ps-5 text-[13px] leading-relaxed">
+          <li>{t(passwordless ? 'accountKit.inPassholdNoPassword' : account ? 'accountKit.inPasshold' : 'kit.sameDevice')}</li>
+          <li>{t(account ? 'accountKit.inAuthenticator' : 'kit.newDevice')}</li>
+        </ul>
+        <p className="mt-6 text-[13px] leading-relaxed">{t(passwordless ? 'accountKit.keepNoPassword' : account ? 'accountKit.keep' : 'kit.keep')}</p>
+      </article>
+    </div>
   );
 }

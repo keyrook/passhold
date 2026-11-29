@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Če se ta naprava izgubi ali njeno odklepanje preneha delovati, je ta ključ pot nazaj do vašega trezorja in njegovih varnostnih kopij. Znova ga lahko vidite v Nastavitvah, dokler se Passhold še odpira – zato ga shranite tudi drugam: natisnjenega, v telefonu ali v datoteki zunaj tega računalnika.',
   'recovery.download': 'Prenesi',
+  'recovery.downloaded': 'Preneseno',
   'recovery.copy': 'Kopiraj',
   'recovery.copied': 'Kopirano',
   'recovery.print': 'Natisni',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Odpre vaš trezor in njegove varnostne kopije, kadar {method} ne more. Nov ključ prepreči odpiranje tega trezorja s starim; varnostne kopije, narejene prej, se še vedno odprejo s starim.',
   'recovery.makeNew': 'Ustvari novega',
   'recovery.savedIt': 'Shranil sem ga',
-  'recovery.checkTitle': 'Preverite, da ste ga shranili',
-  'recovery.checkBody':
-    'Vnesite dve skupini ključa iz tistega, kar ste shranili – datoteke, papirja ali fotografije. Skupine so bloki po štiri znake med vezaji, šteti od leve.',
-  'recovery.group': 'Skupina {position}',
+  'recovery.continue': 'Nadaljuj',
   'recovery.check': 'Preveri',
-  'recovery.checkWrong': 'To ni vaš ključ. Še enkrat poglejte, kaj ste shranili, ali pa ključ znova pokažite in ga zdaj shranite.',
-  'recovery.showAgain': 'Pokaži ključ znova',
   'recovery.covered': 'Vaš račun Keyrook je pot nazaj',
   'recovery.coveredBody':
     'Če {method} tukaj preneha odpirati Passhold, odstranite trezor in se znova prijavite v račun: vsaka prijava se vrne. Obnovitveni ključ tega trezorja je še vedno tukaj za ogled.',
@@ -705,6 +701,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator sprejme isti ključ: „Ste pozabili geslo?“ tam, kjer vas zahteva prijavo.',
   'accountKit.keep': 'Ta list hranite na varnem mestu, stran od računalnika. Kdorkoli ga ima in ima dostop do vašega e-poštnega predala, lahko računu nastavi novo geslo.',
   'accountKit.pending': 'Obnovitveni ključ računa ni shranjen',
+  'accountKit.pendingBanner': 'Shrani obnovitveni ključ računa, da se boš vedno lahko vrnil do svojih prijav.',
   'accountKit.keptState': 'Obnovitveni ključ računa je shranjen',
   'accountKit.elsewhere': 'Obnovitveni ključ računa je bil ustvarjen drugje',
   'accountKit.none': 'Ni obnovitvenega ključa računa',
@@ -724,7 +721,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Vnesite ga',
   'accountKit.checked': 'Odpira vaš račun. Passhold ga zdaj hrani, da vam ga tukaj znova pokaže.',
   'accountKit.draftBody':
-    'Novi obnovitveni ključ vašega računa. Še ne deluje: ko ga shranite in vnesete nazaj, ga nastavi geslo vašega računa, stari pa preneha delovati.',
+    'Nov ključ za obnovitev tvojega računa. Še ne deluje: ko ga shraniš, ga geslo računa nastavi in stari preneha delovati.',
   'accountKit.setTitle': 'Nastavite novi obnovitveni ključ',
   'accountKit.setBody': 'Vnesite geslo vašega računa Keyrook. Do takrat deluje vaš stari obnovitveni ključ, ta pa ne.',
   'accountKit.set': 'Nastavi ga',

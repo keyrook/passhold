@@ -81,6 +81,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Si cet appareil est perdu, ou si son déverrouillage ne fonctionne plus, cette clé est le moyen de retrouver votre coffre-fort et ses sauvegardes. Vous pouvez la revoir dans les paramètres tant que Passhold s’ouvre encore – gardez-la donc aussi ailleurs : imprimée, sur votre téléphone, ou dans un fichier loin de cet ordinateur.',
   'recovery.download': 'Télécharger',
+  'recovery.downloaded': 'Téléchargé',
   'recovery.copy': 'Copier',
   'recovery.copied': 'Copié',
   'recovery.print': 'Imprimer',
@@ -109,14 +110,8 @@ export const dictionary: Dictionary = {
     'Ouvre votre coffre-fort et ses sauvegardes quand {method} ne le peut pas. Une nouvelle empêche l’ancienne d’ouvrir ce coffre-fort ; les sauvegardes faites avant s’ouvrent encore avec l’ancienne.',
   'recovery.makeNew': 'En créer une nouvelle',
   'recovery.savedIt': 'Je l’ai enregistrée',
-  'recovery.checkTitle': 'Vérifiez que vous l’avez enregistrée',
-  'recovery.checkBody':
-    'Saisissez deux groupes de la clé d’après ce que vous avez enregistré – le fichier, le papier ou la photo. Les groupes sont les blocs de quatre caractères entre les tirets, comptés depuis la gauche.',
-  'recovery.group': 'Groupe {position}',
+  'recovery.continue': 'Continuer',
   'recovery.check': 'Vérifier',
-  'recovery.checkWrong':
-    'Ce n’est pas ce que dit votre clé. Relisez ce que vous avez enregistré, ou affichez de nouveau la clé et enregistrez-la maintenant.',
-  'recovery.showAgain': 'Afficher de nouveau la clé',
   'recovery.covered': 'Votre compte Keyrook est le moyen de retour',
   'recovery.coveredBody':
     'Si {method} cesse d’ouvrir Passhold ici, supprimez le coffre-fort et reconnectez-vous à votre compte : chaque connexion revient. La clé de récupération propre à ce coffre-fort reste visible ici.',
@@ -736,6 +731,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'Gardez cette feuille en lieu sûr, loin de votre ordinateur. Quiconque la détient et possède votre boîte e-mail peut définir un nouveau mot de passe pour le compte.',
   'accountKit.pending': 'Clé de récupération du compte non rangée',
+  'accountKit.pendingBanner': 'Enregistrez la clé de récupération de votre compte pour toujours pouvoir retrouver vos identifiants.',
   'accountKit.keptState': 'Clé de récupération du compte rangée',
   'accountKit.elsewhere': 'Clé de récupération du compte créée ailleurs',
   'accountKit.none': 'Aucune clé de récupération du compte',
@@ -756,7 +752,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'La saisir',
   'accountKit.checked': 'Elle ouvre votre compte. Passhold la garde maintenant, pour vous la montrer ici.',
   'accountKit.draftBody':
-    'La nouvelle clé de récupération de votre compte. Elle ne fonctionne pas encore : une fois que vous l’avez enregistrée et ressaisie, votre mot de passe de compte la définit, et l’ancienne cesse de fonctionner.',
+    'La nouvelle clé de récupération de votre compte. Elle ne fonctionne pas encore : une fois enregistrée, le mot de passe de votre compte la définit et l’ancienne cesse de fonctionner.',
   'accountKit.setTitle': 'Définir votre nouvelle clé de récupération',
   'accountKit.setBody':
     'Saisissez le mot de passe de votre compte Keyrook. Tant que vous ne le faites pas, votre ancienne clé de récupération fonctionne encore, pas celle-ci.',

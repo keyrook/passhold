@@ -11,7 +11,7 @@ import { PasswordInput } from '../popup/PasswordInput.js';
 import { Strength } from '../ui/Strength.js';
 import { ExternalIcon } from '../ui/icons.js';
 import { Card } from './BackupPanel.js';
-import { BACK_FROM_PROVIDER, LetInRequests, Or, PROVIDER_NAME, ProviderButtons, ProviderFlow, useProviderView } from './ProviderSignIn.js';
+import { BACK_FROM_PROVIDER, LetInRequests, openProviderUrl, Or, PROVIDER_NAME, ProviderButtons, ProviderFlow, useProviderView } from './ProviderSignIn.js';
 import { Choice, Muted, PageHeader, Row, Section, StateDot } from './Section.js';
 import { SecondStepForm } from './SecondStep.js';
 import { StartOver, type StartedOver } from './StartOver.js';
@@ -29,6 +29,7 @@ export function AccountPanel({
   secret,
   device,
   keys,
+  hasItems,
   onKit,
   onNewKit,
   onStartedOver,
@@ -37,9 +38,11 @@ export function AccountPanel({
   secret: VaultSecret;
   device: DeviceCredential | null;
   keys: SecurityKey[];
+  /** Whether the local vault already holds any live item; empty vaults defer showing the recovery sheet until the first item is added. */
+  hasItems: boolean;
   /** A recovery key for the account to show, with every way to keep it. */
   onKit: (key: string, noPassword?: boolean) => void;
-  /** A new recovery key for the account: drawn, shown and typed back, then set with the password. */
+  /** A new recovery key for the account: drawn, shown and saved, then set with the password. */
   onNewKit: () => Promise<void>;
   /** A start over asked for: its recovery key and its day to show. */
   onStartedOver: (done: StartedOver) => void;
@@ -59,17 +62,17 @@ export function AccountPanel({
         </div>
       ) : null}
       {/* Until the worker says what came back from the provider, nothing it could replace — signed in already
-          by an old account just given its root, the new recovery key still comes first. */}
-      {view === undefined ? null : account && !account.signedOut && view?.kind !== 'rooted' ? (
+          by an old account just given its root or a provider account rotating its root, that flow comes first. */}
+      {view === undefined ? null : account && !account.signedOut && view?.kind !== 'rooted' && view?.kind !== 'rotated' && view?.kind !== 'rotateStep' ? (
         <SignedIn account={account} secret={secret} device={device} keys={keys} onKit={onKit} onNewKit={onNewKit} />
       ) : view ? (
         <Section>
           <Card>
             <ProviderFlow
               view={view}
-              onCreated={(key) => {
+              onCreated={(key, _joined, password) => {
                 done();
-                onKit(key, true);
+                if (view.kind !== 'new' || hasItems || password === undefined) onKit(key, password === undefined);
               }}
               onIn={done}
               onStartedOver={(over) => {
@@ -84,14 +87,14 @@ export function AccountPanel({
       ) : account ? (
         <SignIn again={account} onKit={onKit} onStartedOver={onStartedOver} />
       ) : (
-        <SignedOut onKit={onKit} onStartedOver={onStartedOver} />
+        <SignedOut hasItems={hasItems} onKit={onKit} onStartedOver={onStartedOver} />
       )}
     </>
   );
 }
 
 /** No account here yet: sign in to one, or make one. */
-function SignedOut({ onKit, onStartedOver }: { onKit: (key: string, noPassword?: boolean) => void; onStartedOver: (done: StartedOver) => void }) {
+function SignedOut({ hasItems, onKit, onStartedOver }: { hasItems: boolean; onKit: (key: string, noPassword?: boolean) => void; onStartedOver: (done: StartedOver) => void }) {
   const t = useT();
   const [mode, setMode] = useState<'signIn' | 'create'>('signIn');
   return (
@@ -112,7 +115,7 @@ function SignedOut({ onKit, onStartedOver }: { onKit: (key: string, noPassword?:
       ) : (
         <Section>
           <Card>
-            <Create onCreated={(key) => key && onKit(key)} />
+            <Create onCreated={(key) => { if (key && hasItems) onKit(key); }} />
           </Card>
         </Section>
       )}
@@ -638,6 +641,7 @@ function SignedIn({
         <KitRow
           kit={account.kit}
           canMake={!account.passwordless}
+          provider={account.passwordless ? account.provider : null}
           secret={secret}
           device={device}
           keys={keys}
@@ -722,8 +726,9 @@ const KIT_STATE = {
   kept: { label: 'accountKit.keptState', body: 'accountKit.rowBody' },
 } as const;
 
-/** Sent here from the popup to type the account's recovery key: the form open at once. */
+/** Sent here from the popup to type or save the account's recovery key: the form open at once. */
 const CHECK_KIT = location.hash === '#kit';
+const SAVE_KIT = location.hash === '#savekit';
 
 /**
  * The account's recovery key: shown again with proof of the vault's owner, as
@@ -734,6 +739,7 @@ const CHECK_KIT = location.hash === '#kit';
 function KitRow({
   kit,
   canMake,
+  provider,
   secret,
   device,
   keys,
@@ -741,34 +747,64 @@ function KitRow({
   onNewKit,
 }: {
   kit: AccountView['kit'];
-  /** A new kit takes the account password; an account with no password makes one on the account's page. */
+  /** A new kit takes the account password; an account with no password rotates its root via its provider. */
   canMake: boolean;
+  /** Provider for an account without a password, enabling in-app root rotation and adding a master password. */
+  provider: AccountView['provider'];
   secret: VaultSecret;
   device: DeviceCredential | null;
   keys: SecurityKey[];
   onKit: (key: string, noPassword?: boolean) => void;
-  /** A new key drawn and shown, to be saved and typed back before the password sets it. */
+  /** A new key drawn and shown, to be saved before the password sets it. */
   onNewKit: () => Promise<void>;
 }) {
   const t = useT();
-  const [mode, setMode] = useState<'show' | 'check' | null>(kit === 'unchecked' && CHECK_KIT ? 'check' : null);
+  const [mode, setMode] = useState<'show' | 'check' | 'setPassword' | null>(() =>
+    kit === 'unchecked' && (CHECK_KIT || location.hash === '#kit')
+      ? 'check'
+      : kit === 'pending' && (SAVE_KIT || location.hash === '#savekit')
+        ? 'show'
+        : null,
+  );
   const [typed, setTyped] = useState('');
+  const [nextPassword, setNextPassword] = useState('');
+  const [again, setAgain] = useState('');
   const [checked, setChecked] = useState(false);
   const proof = useProof({ secret, device, keys });
   const { busy, error, setError, run } = useAction();
   const held = kit === 'pending' || kit === 'kept';
-  const ready = !busy && (mode === 'show' ? proof.ready : typed.trim().length > 0);
+  const strong = strongEnoughForAccount(nextPassword);
+  const ready =
+    !busy &&
+    (mode === 'show'
+      ? proof.ready
+      : mode === 'setPassword'
+        ? strong && nextPassword === again
+        : typed.trim().length > 0);
+  const providerName = provider ? t(PROVIDER_NAME[provider]) : '';
 
   const close = () => {
     setMode(null);
     setTyped('');
+    setNextPassword('');
+    setAgain('');
     proof.reset();
     setError(null);
   };
 
+  const rotateProviderRoot = (password?: string) =>
+    void run(async () => {
+      const { url } = await send({ type: 'account/startRotateRoot', ...(password !== undefined ? { newPassword: password } : {}) });
+      await openProviderUrl(url);
+    });
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!mode || !ready) return;
+    if (mode === 'setPassword') {
+      rotateProviderRoot(nextPassword);
+      return;
+    }
     void run(async () => {
       if (mode === 'check') {
         await send({ type: 'account/checkKit', recoveryKey: typed });
@@ -817,6 +853,16 @@ function KitRow({
                 {kit === 'none' ? t('accountKit.make') : t('recovery.makeNew')}
               </Button>
             )}
+            {!canMake && provider && (
+              <>
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => rotateProviderRoot()}>
+                  {t('recovery.makeNew')}
+                </Button>
+                <Button size="sm" variant="ghost" disabled={busy} onClick={() => setMode('setPassword')}>
+                  {t('security.setPassword')}
+                </Button>
+              </>
+            )}
           </>
         )
       }
@@ -825,6 +871,20 @@ function KitRow({
         <form onSubmit={submit} className="flex flex-col gap-3">
           {mode === 'show' ? (
             proof.field
+          ) : mode === 'setPassword' ? (
+            <>
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+                {t('account.newPassword')}
+                <PasswordInput autoFocus value={nextPassword} onChange={(event) => setNextPassword(event.target.value)} />
+              </label>
+              <Strength password={nextPassword} />
+              {nextPassword && !strong && <p className="text-[12px] text-red-600 dark:text-red-300">{t('error.accountPasswordWeak')}</p>}
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium">
+                {t('settings.confirm')}
+                <PasswordInput value={again} onChange={(event) => setAgain(event.target.value)} error={Boolean(again) && again !== nextPassword} />
+              </label>
+              {again && again !== nextPassword && <p className="text-[12px] text-red-600 dark:text-red-300">{t('setup.mismatch')}</p>}
+            </>
           ) : (
             <Field
               label={t('account.recoveryKey')}
@@ -839,7 +899,7 @@ function KitRow({
           {error && <Callout tone="danger">{error}</Callout>}
           <div className="flex gap-2">
             <Button type="submit" variant="primary" disabled={!ready}>
-              {mode === 'show' ? t('recovery.show') : t('recovery.check')}
+              {mode === 'show' ? t('recovery.show') : mode === 'setPassword' ? t('provider.confirmWith', { provider: providerName }) : t('recovery.check')}
             </Button>
             <Button variant="ghost" disabled={busy} onClick={close}>
               {t('common.cancel')}

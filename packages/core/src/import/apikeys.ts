@@ -84,7 +84,17 @@ export function readApiKeysCsv(header: readonly string[], body: readonly string[
  * it is used, then by its name — a key is named only when one of them says.
  */
 export function serviceFor(key: string, keyId: string, hosts: readonly string[], title: string): string {
-  return serviceOfKey(key, keyId) ?? brandFor(hosts.length ? '' : title, hosts.map((host) => `https://${host.replace(/^\*\./, '')}`))?.slug ?? '';
+  return (
+    serviceOfKey(key, keyId) ??
+    brandFor(
+      hosts.length ? '' : title,
+      hosts.map((host) => {
+        const bare = host.replace(/^\*\./, '');
+        return `https://${bare}`;
+      }),
+    )?.slug ??
+    ''
+  );
 }
 
 /** An API key from what another manager's entry holds, filed under the service it is for, with that service's defaults. */

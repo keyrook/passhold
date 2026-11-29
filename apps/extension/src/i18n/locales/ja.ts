@@ -84,6 +84,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'この端末を紛失した場合や、そのロック解除が使えなくなった場合、このキーで保管庫とそのバックアップを開けます。Passhold がまだ開く間は、設定でもう一度表示できます。ただし、印刷したもの、スマートフォン、このコンピューター以外のファイルなど、別の場所にも保管してください。',
   'recovery.download': 'ダウンロード',
+  'recovery.downloaded': 'ダウンロード済み',
   'recovery.copy': 'コピー',
   'recovery.copied': 'コピーしました',
   'recovery.print': '印刷',
@@ -113,14 +114,8 @@ export const dictionary: Dictionary = {
     '{method} で開けないとき、保管庫とそのバックアップを開きます。新しく作ると、この保管庫では古いキーが使えなくなります。それ以前のバックアップは、古いキーで引き続き開けます。',
   'recovery.makeNew': '新しく作成',
   'recovery.savedIt': '保管しました',
-  'recovery.checkTitle': '保管したことを確認',
-  'recovery.checkBody':
-    '保存したもの（ファイル、紙、写真）から、キーの 2 つのグループを入力してください。グループとは、ダッシュの間にある 4 文字ずつのまとまりで、左から数えます。',
-  'recovery.group': 'グループ {position}',
+  'recovery.continue': '続ける',
   'recovery.check': '確認',
-  'recovery.checkWrong':
-    'キーの内容と一致しません。保存したものをもう一度確認するか、キーを表示して今すぐ保存し直してください。',
-  'recovery.showAgain': 'キーをもう一度表示',
   'recovery.covered': 'Keyrook アカウントが戻り道です',
   'recovery.coveredBody':
     '{method} で Passhold を開けなくなった場合は、この保管庫を削除して、アカウントに再度ログインしてください。すべてのログイン情報が戻ります。この保管庫のリカバリーキーは、引き続きここで確認できます。',
@@ -733,6 +728,7 @@ export const dictionary: Dictionary = {
   'accountKit.keep':
     'このシートは、コンピューターから離れた安全な場所に保管してください。このシートとメールの受信箱を持つ人は、アカウントの新しいパスワードを設定できます。',
   'accountKit.pending': 'アカウントのリカバリーキーは未保管です',
+  'accountKit.pendingBanner': 'ログイン情報へいつでも戻れるよう、アカウントのリカバリーキーを保存しておきましょう。',
   'accountKit.keptState': 'アカウントのリカバリーキーを保管しました',
   'accountKit.elsewhere': 'アカウントのリカバリーキーは別の場所で作成',
   'accountKit.none': 'アカウントのリカバリーキーはありません',
@@ -753,7 +749,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': '入力する',
   'accountKit.checked': 'アカウントを開けることを確認しました。ここで表示できるように、Passhold が保管します。',
   'accountKit.draftBody':
-    'アカウントの新しいリカバリーキーです。まだ使えません。保管して入力し直した後、アカウントのパスワードで設定すると、古いキーは使えなくなります。',
+    'アカウントの新しい回復キーです。まだ有効ではありません。保存した後、アカウントのパスワードで設定すると有効になり、古いキーは使えなくなります。',
   'accountKit.setTitle': '新しいリカバリーキーを設定',
   'accountKit.setBody':
     'Keyrook アカウントのパスワードを入力してください。入力するまでは、古いリカバリーキーが使えます。新しいキーはまだ使えません。',

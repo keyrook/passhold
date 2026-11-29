@@ -174,6 +174,8 @@ export type ProviderView =
       email: string;
       asked: boolean;
       keyed: boolean;
+      /** Live sessions of Passhold on other devices; 0 means no browser can approve pairing. */
+      otherDevices?: number;
       rooted: boolean;
       /** Giving it its root, after the sign-in again, waits for the next code from the authenticator app. */
       rootStep: boolean;
@@ -185,6 +187,10 @@ export type ProviderView =
    * root here after a sign-in again; its new recovery key to show, if one was made.
    */
   | { kind: 'rooted'; provider: SignInProvider; email: string; recoveryKey: string | null; joined: boolean }
+  /** Rotating a passwordless provider account's root in-app (optionally adding a master password). */
+  | { kind: 'rotated'; provider: SignInProvider; email: string; recoveryKey: string; passwordSet: boolean }
+  /** That root rotation waits on the account's second step code after provider reauth. */
+  | { kind: 'rotateStep'; provider: SignInProvider; email: string }
   /** Signed in with Google or GitHub to an account with a second step: the code, the recovery key or a passkey finishes it. */
   | { kind: 'secondStep'; provider: SignInProvider; passkeys: boolean }
   | { kind: 'failed'; error: MessageKey };
@@ -368,8 +374,6 @@ export type Request =
   | { type: 'account/joinCancel' }
   /** Not giving the account its root after all: the sign-in that found it had none is ended. */
   | { type: 'account/cancelRoot' }
-  /** The recovery key of an account made before its vault, put away. */
-  | { type: 'account/joinKitSaved' }
   /** Where this tab goes to sign in with Google or GitHub. */
   | { type: 'provider/start'; provider: SignInProvider }
   /**
@@ -379,8 +383,8 @@ export type Request =
    */
   | { type: 'provider/answer'; answer: string }
   | { type: 'provider/view' }
-  /** Make the account the provider's identity has none of; its recovery key comes back. */
-  | { type: 'provider/create' }
+  /** Make the account the provider's identity has none of; its recovery key comes back. Optional master password opens it on every device and app. */
+  | { type: 'provider/create'; password?: string }
   /** Ask a browser already in the account to let this one in. */
   | { type: 'provider/ask' }
   | { type: 'provider/poll' }
@@ -394,6 +398,10 @@ export type Request =
   | { type: 'provider/makeRoot'; recoveryKey?: string }
   /** The code that giving it its root asks for, after that sign-in again; answers with what comes next. */
   | { type: 'provider/rootStep'; secondStep: SecondStepAnswer }
+  /** Rotate a signed-in passwordless provider account's root via reauth, optionally setting a master password. */
+  | { type: 'account/startRotateRoot'; newPassword?: string }
+  /** Finish that rotation's second step code after provider reauth. */
+  | { type: 'account/rotateRootStep'; secondStep: SecondStepAnswer }
   | { type: 'provider/cancel' }
   /** The passkeys that hold Passhold's key, for a computer being let in. */
   | { type: 'provider/passkeys' }
@@ -435,7 +443,7 @@ export type Request =
   | { type: 'account/openArchive'; id: string; secret: string }
   /** A new recovery key for the account, drawn and shown: nothing changes on the account yet. */
   | { type: 'account/draftKit' }
-  /** The drawn key set as the account's, once saved and typed back; takes the account password, which the server checks. */
+  /** The drawn key set as the account's, once saved; takes the account password, which the server checks. */
   | { type: 'account/newKit'; password: string; secondStep?: SecondStepAnswer }
   /** The sign-in waiting on its second step: whether a passkey may answer it. */
   | { type: 'account/secondStepView' }
@@ -576,7 +584,13 @@ export interface AgentVaultItemSummary {
   title: string;
   service: string;
   hosts: string[];
-  grants: { machineId: string; machineName: string; approval: MachineApproval }[];
+  grants: {
+    machineId: string;
+    machineName: string;
+    approval: MachineApproval;
+    expiresAt?: number | null;
+    bounds?: Record<string, unknown>;
+  }[];
 }
 
 export interface AgentVaultSummary {
@@ -733,7 +747,7 @@ export type ResponseFor<R extends Request> = R extends {
                         ? { added: number }
               : R extends { type: 'account/secondStepView' }
                 ? { passkeys: boolean } | null
-                : R extends { type: 'provider/secondStep' | 'provider/rootStep' }
+                : R extends { type: 'provider/secondStep' | 'provider/rootStep' | 'account/rotateRootStep' }
                   ? ProviderView | null
               : R extends { type: 'account/passkeyChallenge' | 'account/secondStepPasskey' }
                 ? AccountPasskeyOptions
@@ -747,7 +761,7 @@ export type ResponseFor<R extends Request> = R extends {
                   ? boolean
                   : R extends { type: 'account/join' }
                   ? { email: string; recoveryKey: string | null }
-                  : R extends { type: 'provider/start' | 'provider/makeRoot' }
+                  : R extends { type: 'provider/start' | 'provider/makeRoot' | 'account/startRotateRoot' }
                     ? { url: string }
                     : R extends { type: 'provider/passkeys' }
                       ? { credentialIds: string[] }

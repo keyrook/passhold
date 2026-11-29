@@ -56,7 +56,17 @@ export type WebRequest =
   /** One hidden value, as it is shown or copied now: the screens hold none until then. */
   | { type: 'item/reveal'; id: string; secret: Secret }
   /** An item whole, for its edit screen: what is typed over is what the item holds. */
-  | { type: 'item/full'; id: string };
+  | { type: 'item/full'; id: string }
+  /** Local password & API-key checkup run inside the worker so real passwords never reach the page. */
+  | { type: 'web/checkup' };
+
+/** Non-secret checkup report produced inside the worker from the real decrypted vault. */
+export interface WebCheckupResult {
+  weakIds: string[];
+  reusedGroups: string[][];
+  expiringIds: string[];
+  issues: number;
+}
 
 /** A change lives in this tab until the account has it: whether one waits, is going, or could not go. */
 export interface SyncState {

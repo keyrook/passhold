@@ -270,7 +270,12 @@ export interface ProviderRegisterRequest {
     wrap: RecoveryWrap;
     recoveryAuthHash: string;
   };
-  /** The account's root, under the recovery key, and the signing-up product's key. */
+  /** Optional master password chosen beside Google or GitHub so the account opens with it on every device. */
+  authHash?: string;
+  kdf?: AccountKdfParams;
+  /** Keyrook Authenticator's data key under the password, for older builds. */
+  protectedKey?: SealedBox;
+  /** The account's root, under the password and/or recovery key, and the signing-up product's key. */
   keys?: InitialKeys;
   deviceId: string;
   deviceName: string;
@@ -1174,6 +1179,18 @@ export interface AccountKeysResponse {
   memberKeyBoxes?: { orgId: string; box: OrgBox }[];
   /** Who else opened the account's root, until it is replaced: this product asks for that too. An older server says nothing. */
   rootSeen?: RootSeen[];
+  /**
+   * How many other live sessions of this calling product are signed in right now.
+   * Zero means no other device of this product can approve a pairing request.
+   * An older server says nothing.
+   */
+  otherDevices?: number;
+  /**
+   * Whether the account has a legacy Authenticator key verifier (`accounts.key_check_hash`).
+   * False on accounts created by another product where Authenticator has never synced yet,
+   * so Authenticator may safely seal its first box under the account root. An older server says nothing.
+   */
+  hasLegacyKey?: boolean;
 }
 
 /**
@@ -1468,9 +1485,10 @@ export interface StartOverRequest {
   deviceName: string;
 }
 
-/** When the start over asked for takes effect. No session is issued: until then the account is as it was. */
+/** When the start over asked for takes effect. No session is issued: until then the account is as it was, unless `immediate` is true (empty account with no other live sessions). */
 export interface StartOverScheduledResponse {
   executesAt: number;
+  immediate?: boolean;
 }
 
 // --- /account/archives: what an account held before it started over --------

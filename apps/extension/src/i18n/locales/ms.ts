@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Jika peranti ini hilang, atau kunci bukanya berhenti berfungsi, kunci ini ialah jalan kembali ke peti kebal anda dan sandarannya. Anda boleh melihatnya semula dalam Tetapan selagi Passhold masih dibuka — jadi simpan juga di tempat lain: dicetak, pada telefon anda, atau dalam fail yang jauh daripada komputer ini.',
   'recovery.download': 'Muat turun',
+  'recovery.downloaded': 'Dimuat turun',
   'recovery.copy': 'Salin',
   'recovery.copied': 'Disalin',
   'recovery.print': 'Cetak',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Membuka peti kebal dan sandarannya apabila {method} tidak boleh. Yang baharu menghentikan yang lama daripada membuka peti kebal ini; sandaran yang dibuat sebelum ini masih dibuka dengan yang lama.',
   'recovery.makeNew': 'Buat yang baharu',
   'recovery.savedIt': 'Saya telah menyimpannya',
-  'recovery.checkTitle': 'Semak bahawa anda telah menyimpannya',
-  'recovery.checkBody':
-    'Taip dua kumpulan kunci daripada apa yang anda simpan — fail, kertas atau gambar. Kumpulan ialah blok empat aksara antara sengkang, dikira dari kiri.',
-  'recovery.group': 'Kumpulan {position}',
+  'recovery.continue': 'Teruskan',
   'recovery.check': 'Semak',
-  'recovery.checkWrong': 'Itu bukan yang tertulis pada kunci anda. Lihat semula apa yang anda simpan, atau tunjuk kunci sekali lagi dan simpan sekarang.',
-  'recovery.showAgain': 'Tunjuk kunci sekali lagi',
   'recovery.covered': 'Akaun Keyrook anda ialah jalan kembali',
   'recovery.coveredBody':
     'Jika {method} berhenti membuka Passhold di sini, alih keluar peti kebal dan log masuk semula ke akaun anda: setiap log masuk akan kembali. Kunci pemulihan peti kebal ini sendiri masih ada di sini untuk dilihat.',
@@ -687,6 +683,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator menerima kunci yang sama: „Lupa kata laluan?“ di tempat ia meminta anda log masuk.',
   'accountKit.keep': 'Simpan helaian ini di tempat selamat, jauh daripada komputer anda. Sesiapa yang memilikinya dan peti masuk e-mel anda boleh menetapkan kata laluan baharu untuk akaun itu.',
   'accountKit.pending': 'Kunci pemulihan akaun belum disimpan',
+  'accountKit.pendingBanner': 'Simpan kunci pemulihan akaun anda supaya anda sentiasa dapat kembali ke log masuk anda.',
   'accountKit.keptState': 'Kunci pemulihan akaun telah disimpan',
   'accountKit.elsewhere': 'Kunci pemulihan akaun dibuat di tempat lain',
   'accountKit.none': 'Tiada kunci pemulihan akaun',
@@ -706,7 +703,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Taip',
   'accountKit.checked': 'Ia membuka akaun anda. Passhold menyimpannya sekarang, untuk menunjukkannya semula di sini.',
   'accountKit.draftBody':
-    'Kunci pemulihan baharu akaun anda. Ia belum berfungsi: setelah anda menyimpannya dan menaipkannya semula, kata laluan akaun anda menetapkannya, dan yang lama berhenti berfungsi.',
+    'Kunci pemulihan baharu akaun anda. Ia belum berfungsi: selepas anda menyimpannya, kata laluan akaun anda menetapkannya, dan yang lama berhenti berfungsi.',
   'accountKit.setTitle': 'Tetapkan kunci pemulihan baharu anda',
   'accountKit.setBody': 'Taip kata laluan akaun Keyrook anda. Sehingga anda berbuat demikian, kunci pemulihan lama anda masih berfungsi, dan yang ini tidak.',
   'accountKit.set': 'Tetapkan',

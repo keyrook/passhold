@@ -39,6 +39,7 @@ import {
   type AccountRoot,
   type Fetcher,
   type LoginResponse,
+  type OwnerProofFields,
   type ProductKey,
   type SecondStepRequest,
   type Tokens,
@@ -48,10 +49,12 @@ import {
   addLinkedCode,
   applyMutation,
   attachFile,
+  checkup,
   codeFitsLogin,
   deleteStoredFile,
   emptyData,
   exportDataKey,
+  exposedLogins,
   familyVault,
   fileCollection,
   filesDeleted,
@@ -70,6 +73,7 @@ import {
   pageView,
   PassholdError,
   placeOf,
+  planAllows,
   PRODUCT,
   readLinkedCodes,
   readTotpSetup,
@@ -87,17 +91,48 @@ import {
   type LoginItem,
   type Mutation,
   type SignInProvider,
+  type StoredAgentsState,
   type VaultData,
   type VaultPlace,
   type VaultTurn,
   type WalletItem,
 } from '@passhold/core';
+import {
+  agentsApproveUse,
+  agentsAudit,
+  agentsBeginEnrollment,
+  agentsConfirmEnrollment,
+  agentsCreateToken,
+  agentsCreateVault,
+  agentsDenyRequest,
+  agentsEditItem,
+  agentsForget,
+  agentsGrantItem,
+  agentsInboxAccept,
+  agentsInboxDismiss,
+  agentsMoveToNewKey,
+  agentsPendingCount,
+  agentsPutItem,
+  agentsRekey,
+  agentsRemoveMachine,
+  agentsRenewMachine,
+  agentsResumeMachine,
+  agentsReviewEnrollment,
+  agentsSendBack,
+  agentsSettle,
+  agentsStartAfresh,
+  agentsStopAll,
+  agentsTurnOn,
+  agentsView,
+  agentsWithdrawItem,
+  type AgentWorkerContext,
+} from '../../../extension/src/background/agents.js';
 import { AppError, describeError, fail } from '../../../extension/src/i18n/errors.js';
 import { accountFailure } from '../../../extension/src/lib/failure.js';
 import type { AccountView, CodesView, Envelope, OpenedFile, SecondStepAnswer, SyncResult, VaultStatus } from '../../../extension/src/lib/messaging.js';
 import { planOf, planView } from '../../../extension/src/lib/plan.js';
 import { createSerialiser } from '../../../extension/src/lib/serial.js';
-import type { AnyRequest, FromWorker, SignInStep, SyncState, WebSession, Ways } from '../protocol.js';
+import type { AnyRequest, FromWorker, SignInStep, SyncState, WebCheckupResult, WebSession, Ways } from '../protocol.js';
 import { webFail } from '../words.js';
 
 export interface EngineOptions {
@@ -128,7 +163,7 @@ interface Open {
   productKey: ProductKey;
   records: CryptoKey;
   /** Passhold's key before a replacement, until every record is sealed again under the new one. */
-  previous: { key: CryptoKey; records: CryptoKey } | null;
+  previous: { key: CryptoKey; records: CryptoKey; keyGeneration: number } | null;
   data: VaultData;
   codes: LinkedCodes | null;
 }
@@ -273,7 +308,94 @@ export class WebVault {
         return this.trustMember(String(request.orgId), String(request.accountId), String(request.memberKey));
       case 'family/unlock':
         return this.unlockFamily(String(request.orgId), String(request.password));
-      // What only the extension does: no page here asks, and none is answered.
+      case 'web/checkup':
+        return this.localCheckup();
+      case 'checkup/breach':
+        return this.breachCheck();
+      case 'agents/view':
+        return this.withAgents((ctx) => agentsView(ctx));
+      case 'agents/pending':
+        return this.withAgents((ctx) => agentsPendingCount(ctx));
+      case 'agents/turnOn':
+        return this.withAgents((ctx) => agentsTurnOn(ctx));
+      case 'agents/vaultCreate':
+        return this.withAgents((ctx) => agentsCreateVault(ctx, request.name));
+      case 'agents/itemPut':
+        return this.withAgents((ctx) => agentsPutItem(ctx, request.vaultId, request.itemId, request.value));
+      case 'agents/itemEdit':
+        return this.withAgents((ctx) =>
+          agentsEditItem(ctx, {
+            vaultId: request.vaultId,
+            itemId: request.itemId,
+            title: request.title,
+            key: request.key,
+            hosts: request.hosts,
+          }),
+        );
+      case 'agents/enrollBegin':
+        return this.withAgents((ctx) => agentsBeginEnrollment(ctx));
+      case 'agents/enrollReview':
+        return this.withAgents((ctx) => agentsReviewEnrollment(ctx, request.invitationId));
+      case 'agents/enrollConfirm':
+        return this.withAgents(async (ctx) =>
+          agentsConfirmEnrollment(ctx, request.candidate, request.name, request.days, await this.ownerProof(request.password)),
+        );
+      case 'agents/tokenCreate':
+        return this.withAgents(async (ctx) =>
+          agentsCreateToken(ctx, request.name, request.days, await this.ownerProof(request.password)),
+        );
+      case 'agents/grant':
+        return this.withAgents((ctx) =>
+          agentsGrantItem(ctx, {
+            machineId: request.machineId,
+            vaultId: request.vaultId,
+            itemId: request.itemId,
+            uses: request.uses,
+            approval: request.approval,
+            ...(request.session !== undefined ? { session: request.session } : {}),
+            ...(request.bounds ? { bounds: request.bounds } : {}),
+            expiresAt: request.expiresAt ?? null,
+          }),
+        );
+      case 'agents/withdraw':
+        return this.withAgents((ctx) => agentsWithdrawItem(ctx, request.machineId, request.vaultId, request.itemId));
+      case 'agents/approveUse':
+        return this.withAgents((ctx) => agentsApproveUse(ctx, request.machineId, request.requestId, request.mode));
+      case 'agents/deny':
+        return this.withAgents((ctx) => agentsDenyRequest(ctx, request.machineId, request.requestId));
+      case 'agents/inboxAccept':
+        return this.withAgents((ctx) => agentsInboxAccept(ctx, request.machineId, request.entryId, request.vaultId));
+      case 'agents/inboxDismiss':
+        return this.withAgents((ctx) => agentsInboxDismiss(ctx, request.machineId, request.entryId));
+      case 'agents/remove':
+        return this.withAgents(async (ctx) =>
+          agentsRemoveMachine(ctx, request.machineId, request.password ? await this.ownerProof(request.password) : null),
+        );
+      case 'agents/stopAll':
+        return this.withAgents(async (ctx) => agentsStopAll(ctx, await this.ownerProof(request.password)));
+      case 'agents/resume':
+        return this.withAgents(async (ctx) => agentsResumeMachine(ctx, request.machineId, await this.ownerProof(request.password)));
+      case 'agents/renew':
+        return this.withAgents(async (ctx) =>
+          agentsRenewMachine(ctx, request.machineId, request.days, await this.ownerProof(request.password), request.token),
+        );
+      case 'agents/rekey':
+        return this.withAgents((ctx) => agentsRekey(ctx));
+      case 'agents/settle':
+        return this.withAgents((ctx) => agentsSettle(ctx));
+      case 'agents/forget':
+        return this.withAgents(async (ctx) =>
+          agentsForget(ctx, request.machineId, await this.ownerProof(request.password), request.keysReplaced),
+        );
+      case 'agents/audit':
+        return this.withAgents((ctx) => agentsAudit(ctx, request.since));
+      case 'agents/move':
+        return this.withAgents((ctx) => agentsMoveToNewKey(ctx));
+      case 'agents/sendBack':
+        return this.withAgents((ctx) => agentsSendBack(ctx));
+      case 'agents/reset':
+        return this.withAgents(async (ctx) => agentsStartAfresh(ctx, await this.ownerProof(request.password)));
+      // What only the extension does (including browser native messaging fill): no page here asks, and none is answered.
       default:
         fail('error.unknown', { detail: 'not in the web vault' });
     }
@@ -458,11 +580,12 @@ export class WebVault {
     let productKey = opened.productKey;
     let previous: Open['previous'] = null;
     if (opened.status === 'open' && opened.mustReplace) {
+      const priorGen = productKey.keyGeneration;
       const replaced = await replaceProductKey(api, productKey);
       // The link's key, sealed again under the new key while the one before still opens it.
       await openLink(api, replaced.productKey, AUTHENTICATOR, replaced.previousKey).catch(() => undefined);
       productKey = replaced.productKey;
-      previous = { key: replaced.previousKey, records: await recordsKey(replaced.previousKey) };
+      previous = { key: replaced.previousKey, records: await recordsKey(replaced.previousKey), keyGeneration: priorGen };
     }
     const link: AccountLink = {
       email: session.email,
@@ -829,6 +952,74 @@ export class WebVault {
     const keys = await deriveAccountKeys(password, kdf);
     await openFamily(this.signedApi(), { productKey: open.productKey, orgId, pinned: held.pin, previousKey: open.previous?.key, unlockWith: { keys } });
     await this.syncNow().catch(() => undefined);
+  }
+
+  // --- password checkup & agents -------------------------------------------------------------
+
+  /** Evaluates password strength, reuse and API-key expiry inside the worker where real passwords stay. */
+  private localCheckup(): WebCheckupResult {
+    const open = this.requireOpen();
+    const report = checkup(open.data, Date.now(), true);
+    const weakIds = report.weak.map((item) => item.id);
+    const reusedGroups = report.reused.map((group) => group.map((item) => item.id));
+    const expiringIds = report.expiring.map((item) => item.id);
+    return {
+      weakIds,
+      reusedGroups,
+      expiringIds,
+      issues: weakIds.length + reusedGroups.length + expiringIds.length,
+    };
+  }
+
+  private async breachCheck(): Promise<{ exposed: { id: string; count: number }[] }> {
+    const open = this.requireOpen();
+    if (!planAllows(planOf(open.data), 'breach')) fail('error.notOnPlan');
+    return { exposed: await exposedLogins(this.signedApi(), open.data) };
+  }
+
+  private async ownerProof(password: string): Promise<OwnerProofFields> {
+    const session = this.signedOrFail();
+    const kdf = await prelogin(this.options.baseUrl, session.email, this.options.fetcher);
+    const keys = await deriveAccountKeys(String(password), kdf);
+    return { authHash: keys.authHash };
+  }
+
+  private async withAgents<T>(run: (ctx: AgentWorkerContext) => Promise<T>): Promise<T> {
+    const open = this.requireOpen();
+    const link = open.data.account;
+    if (!link) fail('error.accountNone');
+    const previous: ProductKey | null = open.previous
+      ? {
+          accountId: open.productKey.accountId,
+          product: PRODUCT,
+          key: open.previous.key,
+          keyGeneration: open.previous.keyGeneration,
+          root: open.productKey.root,
+          rootGeneration: open.productKey.rootGeneration,
+          sheetVerifiedAt: open.productKey.sheetVerifiedAt,
+        }
+      : null;
+    const save = async (agents: StoredAgentsState, options?: { clearMove?: boolean }) => {
+      await this.turn(open.productKey)(async (data) => {
+        const acct = data.account;
+        if (!acct || acct.accountId !== open.productKey.accountId) return { value: undefined };
+        if (!options?.clearMove && JSON.stringify(acct.agents) === JSON.stringify(agents)) return { value: undefined };
+        if (options?.clearMove) {
+          const { previousKeyGeneration: _, agentsMovePending: __, ...rest } = acct;
+          if (this.open === open) open.previous = null;
+          return { data: { ...data, account: { ...rest, previousKey: null, agents } }, value: undefined };
+        }
+        return { data: { ...data, account: { ...acct, agents } }, value: undefined };
+      });
+    };
+    return run({
+      api: this.signedApi(),
+      productKey: open.productKey,
+      previous,
+      deviceId: link.deviceId,
+      stored: link.agents,
+      save,
+    });
   }
 }
 

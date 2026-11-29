@@ -42,9 +42,12 @@ export function PasswordsPanel(props: {
   secret: VaultSecret;
   device: DeviceCredential | null;
   linked: boolean;
+  pendingKit?: boolean;
   view: PasswordsView;
   onView: (view: PasswordsView) => void;
   onBackUp: () => void;
+  onImport: () => void;
+  onSaveKit: () => void;
   onSecurity: () => void;
   /** An item to open as the page opens: one the popup sent here to attach a file to. */
   opening?: string | null;
@@ -74,9 +77,12 @@ function PasswordsAt({
   secret,
   device,
   linked,
+  pendingKit = false,
   view,
   onView,
   onBackUp,
+  onImport,
+  onSaveKit,
   onSecurity,
   opening = null,
 }: {
@@ -88,9 +94,12 @@ function PasswordsAt({
   secret: VaultSecret;
   device: DeviceCredential | null;
   linked: boolean;
+  pendingKit?: boolean;
   view: PasswordsView;
   onView: (view: PasswordsView) => void;
   onBackUp: () => void;
+  onImport: () => void;
+  onSaveKit: () => void;
   onSecurity: () => void;
   opening?: string | null;
 }) {
@@ -246,11 +255,38 @@ function PasswordsAt({
               }}
             />
           )}
+          {pendingKit && !place && live > 0 && !query && (
+            <div className="mb-4" data-testid="save-kit">
+              <Callout tone="warning">
+                <span className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">{t('accountKit.pending')}</span>
+                    <span>{t('accountKit.pendingBanner')}</span>
+                  </span>
+                  <Button size="sm" variant="primary" onClick={onSaveKit}>
+                    {t('recovery.show')}
+                  </Button>
+                </span>
+              </Callout>
+            </div>
+          )}
           {live === 0 && kind === 'all' ? (
             <Section>
-              <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+              <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                 <p className="font-semibold">{t('vault.empty')}</p>
                 <Muted>{t('vault.emptyBody')}</Muted>
+                {!viewOnly && (
+                  <div className="flex flex-wrap justify-center gap-2 pt-1">
+                    <Button size="sm" variant="primary" onClick={() => setOpen({ name: 'edit', id: null })}>
+                      {t('vault.add')}
+                    </Button>
+                    {!place && (
+                      <Button size="sm" onClick={onImport}>
+                        {t('vault.import')}
+                      </Button>
+                    )}
+                  </div>
+                )}
               </div>
             </Section>
           ) : entries.length === 0 ? (

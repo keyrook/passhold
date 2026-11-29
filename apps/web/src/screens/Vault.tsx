@@ -1,7 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { type LoginItem, type Secret, type VaultData, type VaultPlace, type WalletItem, type WalletKind } from '@passhold/core';
+import { apiService, changePasswordUrl, type ApiKeyItem, type LoginItem, type Secret, type VaultData, type VaultPlace, type WalletItem, type WalletKind } from '@passhold/core';
 import { useT } from '../../../extension/src/i18n/react.js';
 import type { AccountView, VaultStatus } from '../../../extension/src/lib/messaging.js';
+import { AgentsPanel } from '../../../extension/src/options/AgentsPanel.js';
+import { Muted, Row as SettingsRow, Section as SettingsSection, StateDot } from '../../../extension/src/options/Section.js';
 import { TrashPanel } from '../../../extension/src/options/TrashPanel.js';
 import { EditScreen } from '../../../extension/src/popup/EditScreen.js';
 import { ItemScreen } from '../../../extension/src/popup/ItemScreen.js';
@@ -9,22 +11,23 @@ import { WalletEditScreen, WalletItemScreen } from '../../../extension/src/popup
 import { FamilyNotices } from '../../../extension/src/ui/FamilyNotices.js';
 import { FilesContext } from '../../../extension/src/ui/Files.js';
 import { FolderFilter, foldersOf, shownFolder, unfiledCount } from '../../../extension/src/ui/Folders.js';
-import { useCopy } from '../../../extension/src/ui/hooks.js';
-import { BackIcon, CheckIcon, CopyIcon, ExternalIcon, FingerprintIcon, LockIcon, SearchIcon, StarIcon, TrashIcon, UserIcon } from '../../../extension/src/ui/icons.js';
+import { useAction, useCopy } from '../../../extension/src/ui/hooks.js';
+import { BackIcon, CheckIcon, CodeIcon, CopyIcon, ExternalIcon, FingerprintIcon, KeyIcon, LockIcon, SearchIcon, ShieldCheckIcon, StarIcon, TrashIcon, UserIcon, WarningIcon } from '../../../extension/src/ui/icons.js';
 import { AddMenu, KindChips, type AddKind, type Shown } from '../../../extension/src/ui/Kinds.js';
 import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext } from '../../../extension/src/ui/place.js';
-import { PlanContext } from '../../../extension/src/ui/plan.js';
+import { PlanContext, usePlan } from '../../../extension/src/ui/plan.js';
 import { RevealContext, type Reveal } from '../../../extension/src/ui/secrets.js';
 import { Brand } from '../../../extension/src/popup/Header.js';
 import { Button, Callout, cx, Spinner } from '../../../extension/src/ui/primitives.js';
 import { SiteMark } from '../../../extension/src/ui/SiteMark.js';
-import { entriesOf, NONE_OF, walletLine, walletName } from '../../../extension/src/ui/wallet.js';
-import { WalletMark } from '../../../extension/src/ui/WalletMark.js';
+import { entriesOf, expiryWords, NONE_OF, walletLine, walletName } from '../../../extension/src/ui/wallet.js';
+import { ApiKeyMark, WalletMark } from '../../../extension/src/ui/WalletMark.js';
 import { ask, onChanged } from '../client.js';
-import type { SyncState } from '../protocol.js';
+import type { SyncState, WebCheckupResult } from '../protocol.js';
 import { LOCK_CHOICES, type LockMinutes } from '../session.js';
 import { useSay } from '../ui.js';
 import { fill, WORDS } from '../words.js';
+import { EmergencyKitScreen } from './EmergencyKit.js';
 
 
 type View =
@@ -33,6 +36,9 @@ type View =
   | { name: 'edit'; id: string | null }
   | { name: 'wallet'; id: string }
   | { name: 'walletEdit'; kind: WalletKind; id: string | null }
+  | { name: 'agents' }
+  | { name: 'checkup' }
+  | { name: 'emergencyKit' }
   | { name: 'trash' };
 
 type Unlocked = Extract<VaultStatus, { state: 'unlocked' }>;
@@ -61,6 +67,28 @@ export function VaultScreen({
   // A shared vault gone meanwhile leaves the vault's own shown.
   const place = shared.some((entry) => samePlace(entry.place, chosen)) ? chosen : null;
   const [view, setView] = useState<View>({ name: 'none' });
+  const [agentPending, setAgentPending] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const poll = () => {
+      void ask<{ count: number }>({ type: 'agents/pending' }).then(
+        (res) => alive && setAgentPending(res.count),
+        () => alive && setAgentPending(0),
+      );
+    };
+    poll();
+    const unlisten = onChanged(poll);
+    const id = setInterval(() => {
+      if (document.visibilityState === 'visible') poll();
+    }, 15_000);
+    return () => {
+      alive = false;
+      unlisten();
+      clearInterval(id);
+    };
+  }, []);
+
   const go = (next: VaultPlace | null) => {
     setChosen(next);
     setView({ name: 'none' });
@@ -72,21 +100,32 @@ export function VaultScreen({
         <ViewOnlyContext.Provider value={viewOnlyAt(vault, place)}>
           {/* Files are chosen here, in the page itself: nothing closes when a file chooser opens. */}
           <FilesContext.Provider value={{ linked: true, organiser: organiserAt(vault, place), settings: true }}>
-            <div className="safe h-dvh">
-            <div className="flex h-full flex-col">
-              <TopBar account={status.account!} lockMinutes={lockMinutes} onLockMinutes={onLockMinutes} onLock={onLock} onSignOut={onSignOut} onTrash={() => setView({ name: 'trash' })} />
-              <div className="flex min-h-0 flex-1">
+            <div className="safe h-dvh print:h-auto print:p-0">
+            <div className="flex h-full flex-col print:block print:h-auto">
+              <TopBar
+                account={status.account!}
+                lockMinutes={lockMinutes}
+                onLockMinutes={onLockMinutes}
+                onLock={onLock}
+                onSignOut={onSignOut}
+                agentPending={agentPending}
+                onAgents={() => setView({ name: 'agents' })}
+                onCheckup={() => setView({ name: 'checkup' })}
+                onEmergencyKit={() => setView({ name: 'emergencyKit' })}
+                onTrash={() => setView({ name: 'trash' })}
+              />
+              <div className="flex min-h-0 flex-1 print:block">
                 <aside
                   className={cx(
-                    'min-h-0 w-full flex-col border-neutral-200 dark:border-neutral-800 min-[600px]:flex min-[600px]:w-[340px] min-[600px]:shrink-0 min-[600px]:border-e min-[900px]:w-[380px]',
+                    'min-h-0 w-full flex-col border-neutral-200 dark:border-neutral-800 min-[600px]:flex min-[600px]:w-[340px] min-[600px]:shrink-0 min-[600px]:border-e min-[900px]:w-[380px] print:hidden',
                     view.name === 'none' ? 'flex' : 'hidden',
                   )}
                   aria-label={WORDS.items}
                 >
                   <List key={place ? `${place.orgId}:${place.vaultId}` : 'mine'} vault={vault} account={status.account!} place={place} shared={shared} view={view} onView={setView} onPlace={go} />
                 </aside>
-                <section className={cx('min-h-0 min-w-0 flex-1 flex-col', view.name === 'none' ? 'hidden min-[600px]:flex' : 'flex')}>
-                  <Detail vault={vault} place={place} view={view} onView={setView} />
+                <section className={cx('min-h-0 min-w-0 flex-1 flex-col print:block', view.name === 'none' ? 'hidden min-[600px]:flex' : 'flex')}>
+                  <Detail vault={vault} account={status.account!} place={place} view={view} onView={setView} onAgentPending={setAgentPending} />
                 </section>
               </div>
             </div>
@@ -102,13 +141,17 @@ export function VaultScreen({
 /** A hidden value, asked of the worker as it is shown or copied: the screens hold none until then (`hideSecrets`). */
 const reveal: Reveal = (itemId, secret) => ask<string>({ type: 'item/reveal', id: itemId, secret });
 
-/** The brand, whether what changed has reached the account, a lock, and the menu. */
+/** The brand, whether what changed has reached the account, agents, a lock, and the menu. */
 function TopBar({
   account,
   lockMinutes,
   onLockMinutes,
   onLock,
   onSignOut,
+  agentPending,
+  onAgents,
+  onCheckup,
+  onEmergencyKit,
   onTrash,
 }: {
   account: AccountView;
@@ -116,14 +159,30 @@ function TopBar({
   onLockMinutes: (minutes: LockMinutes) => void;
   onLock: () => void;
   onSignOut: () => void;
+  agentPending: number;
+  onAgents: () => void;
+  onCheckup: () => void;
+  onEmergencyKit: () => void;
   onTrash: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   return (
-    <header className="relative flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800">
+    <header className="relative flex items-center justify-between gap-2 border-b border-neutral-200 px-3 py-2 dark:border-neutral-800 print:hidden">
       <Brand />
       <div className="flex items-center gap-1">
         <SyncBadge />
+        <Button variant="ghost" aria-label={WORDS.agents} title={WORDS.agents} onClick={onAgents} data-testid="open-agents">
+          <CodeIcon className="h-5 w-5" />
+          <span className="max-[500px]:sr-only">{WORDS.agents}</span>
+          {agentPending > 0 && (
+            <span
+              className="inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-[11px] font-semibold text-white"
+              data-testid="web-agents-pending"
+            >
+              {agentPending > 99 ? '99+' : agentPending}
+            </span>
+          )}
+        </Button>
         <Button variant="ghost" aria-label={WORDS.lock} title={WORDS.lock} onClick={onLock} data-testid="lock">
           <LockIcon className="h-5 w-5" />
           <span className="max-[420px]:sr-only">{WORDS.lock}</span>
@@ -139,6 +198,18 @@ function TopBar({
           lockMinutes={lockMinutes}
           onLockMinutes={onLockMinutes}
           onClose={() => setMenu(false)}
+          onAgents={() => {
+            setMenu(false);
+            onAgents();
+          }}
+          onCheckup={() => {
+            setMenu(false);
+            onCheckup();
+          }}
+          onEmergencyKit={() => {
+            setMenu(false);
+            onEmergencyKit();
+          }}
           onTrash={() => {
             setMenu(false);
             onTrash();
@@ -181,12 +252,15 @@ function SyncBadge() {
   );
 }
 
-/** What the vault's own page does not hold: the lock time, the trash, the account's own page, and signing out. */
+/** What the vault's own page does not hold: the lock time, checkup, agents, emergency kit, trash, account links, and signing out. */
 function Menu({
   account,
   lockMinutes,
   onLockMinutes,
   onClose,
+  onAgents,
+  onCheckup,
+  onEmergencyKit,
   onTrash,
   onSignOut,
 }: {
@@ -194,6 +268,9 @@ function Menu({
   lockMinutes: LockMinutes;
   onLockMinutes: (minutes: LockMinutes) => void;
   onClose: () => void;
+  onAgents: () => void;
+  onCheckup: () => void;
+  onEmergencyKit: () => void;
   onTrash: () => void;
   onSignOut: () => void;
 }) {
@@ -251,6 +328,15 @@ function Menu({
         </div>
         <span className="text-[12px] text-neutral-600 dark:text-neutral-400">{WORDS.lockNote}</span>
       </div>
+      <button type="button" onClick={onAgents} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid="menu-agents">
+        <CodeIcon className="h-4 w-4" /> {WORDS.agents}
+      </button>
+      <button type="button" onClick={onCheckup} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid="open-checkup">
+        <ShieldCheckIcon className="h-4 w-4" /> {WORDS.checkup}
+      </button>
+      <button type="button" onClick={onEmergencyKit} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid="open-emergency-kit">
+        <KeyIcon className="h-4 w-4" /> {WORDS.emergencyKit}
+      </button>
       <button type="button" onClick={onTrash} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid="open-trash">
         <TrashIcon className="h-4 w-4" /> {WORDS.trash}
       </button>
@@ -337,7 +423,7 @@ function List({
             <FamilyNotices data={vault} passwordless={account.passwordless} />
           </div>
         )}
-        {!query && !place && account.kit === 'unchecked' && <KitCheck />}
+        {!query && !place && live > 0 && account.kit === 'unchecked' && <KitCheck />}
         {live === 0 && shown === 'all' ? (
           <p className="px-4 pt-10 text-center text-[14px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('vault.empty')}</p>
         ) : entries.length === 0 ? (
@@ -423,8 +509,22 @@ function WalletRow({ item, selected, copied, onCopy, onOpen }: { item: WalletIte
   );
 }
 
-/** The item chosen, its edit, or the trash; on a wide screen, a word in the empty pane. */
-function Detail({ vault, place, view, onView }: { vault: VaultData; place: VaultPlace | null; view: View; onView: (view: View) => void }) {
+/** The item chosen, its edit, agents, checkup, emergency kit, or the trash; on a wide screen, a word in the empty pane. */
+function Detail({
+  vault,
+  account,
+  place,
+  view,
+  onView,
+  onAgentPending,
+}: {
+  vault: VaultData;
+  account: AccountView;
+  place: VaultPlace | null;
+  view: View;
+  onView: (view: View) => void;
+  onAgentPending: (count: number) => void;
+}) {
   const data = atPlace(vault, place);
   const shared = useMemo(() => (place ? [] : sharedVaults(vault)), [vault, place]);
   const folders = useMemo(() => foldersOf(data, 'en'), [data]);
@@ -462,6 +562,26 @@ function Detail({ vault, place, view, onView }: { vault: VaultData; place: Vault
         </Whole>
       );
     }
+    case 'agents':
+      return (
+        <div className="flex h-full min-h-0 flex-col" data-testid="web-agents">
+          <header className="flex items-center gap-1 border-b border-neutral-200 px-2 py-2 dark:border-neutral-800">
+            <Button variant="ghost" aria-label={WORDS.back} title={WORDS.back} onClick={back}>
+              <BackIcon className="h-5 w-5" />
+            </Button>
+            <h1 className="text-[16px] font-semibold">{WORDS.agents}</h1>
+          </header>
+          <div className="scrollarea min-h-0 flex-1 overflow-y-auto px-4 py-4">
+            <div className="mx-auto max-w-[720px]">
+              <AgentsPanel onPendingChange={onAgentPending} />
+            </div>
+          </div>
+        </div>
+      );
+    case 'checkup':
+      return <WebCheckupView vault={vault} onBack={back} onOpenLogin={(id) => onView({ name: 'item', id })} />;
+    case 'emergencyKit':
+      return <EmergencyKitScreen account={account} onBack={back} />;
     case 'trash':
       return (
         <div className="flex h-full min-h-0 flex-col" data-testid="trash">
@@ -480,6 +600,182 @@ function Detail({ vault, place, view, onView }: { vault: VaultData; place: Vault
       break;
   }
   return <p className="m-auto max-w-xs px-6 text-center text-[14px] text-neutral-600 dark:text-neutral-400">{WORDS.choose}</p>;
+}
+
+/** Local checkup computed in the worker so real passwords stay out of the page DOM. */
+function WebCheckupView({ vault, onBack, onOpenLogin }: { vault: VaultData; onBack: () => void; onOpenLogin: (id: string) => void }) {
+  const t = useT();
+  const plan = usePlan();
+  const [report, setReport] = useState<WebCheckupResult | null>(null);
+  const [exposed, setExposed] = useState<{ item: LoginItem; count: number }[] | null>(null);
+  const { busy, error, run } = useAction();
+
+  useEffect(() => {
+    let alive = true;
+    const load = () => void ask<WebCheckupResult>({ type: 'web/checkup' }).then((next) => alive && setReport(next), () => undefined);
+    load();
+    return () => {
+      alive = false;
+    };
+  }, [vault]);
+
+  const byLoginId = useMemo(() => new Map(vault.items.map((item) => [item.id, item])), [vault.items]);
+  const byWalletId = useMemo(() => new Map(vault.wallet.map((item) => [item.id, item])), [vault.wallet]);
+  const weak = (report?.weakIds ?? []).map((id) => byLoginId.get(id)).filter((item): item is LoginItem => Boolean(item));
+  const reused = (report?.reusedGroups ?? [])
+    .map((ids) => ids.map((id) => byLoginId.get(id)).filter((item): item is LoginItem => Boolean(item)))
+    .filter((group) => group.length > 1);
+  const expiring = (report?.expiringIds ?? [])
+    .map((id) => byWalletId.get(id))
+    .filter((item): item is ApiKeyItem => Boolean(item && item.kind === 'apikey'));
+  const clear = (report?.issues ?? 0) === 0;
+
+  const loginRow = (item: LoginItem, note?: string) => {
+    const change = changePasswordUrl(item);
+    return (
+      <SettingsRow
+        key={item.id}
+        leading={<SiteMark title={item.title} urls={item.urls} size={32} />}
+        label={item.title || item.username}
+        description={[item.title && item.username ? item.username : '', note ?? ''].filter(Boolean).join(' · ') || undefined}
+        control={
+          <div className="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => onOpenLogin(item.id)}>
+              {WORDS.checkupOpenItem}
+            </Button>
+            {change && (
+              <a
+                href={change}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+              >
+                {t('checkup.change')}
+                <ExternalIcon className="h-3.5 w-3.5" />
+              </a>
+            )}
+          </div>
+        }
+      />
+    );
+  };
+
+  const checkBreach = () =>
+    void run(async () => {
+      const answer = await ask<{ exposed: { id: string; count: number }[] }>({ type: 'checkup/breach' });
+      setExposed(answer.exposed.flatMap(({ id, count }) => (byLoginId.has(id) ? [{ item: byLoginId.get(id)!, count }] : [])));
+    });
+
+  return (
+    <div className="flex h-full min-h-0 flex-col" data-testid="web-checkup">
+      <header className="flex items-center gap-1 border-b border-neutral-200 px-2 py-2 dark:border-neutral-800">
+        <Button variant="ghost" aria-label={WORDS.back} title={WORDS.back} onClick={onBack}>
+          <BackIcon className="h-5 w-5" />
+        </Button>
+        <h1 className="text-[16px] font-semibold">{WORDS.checkup}</h1>
+      </header>
+      <div className="scrollarea min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <div className="mx-auto max-w-[720px]">
+          {!report ? (
+            <div className="flex items-center gap-2 py-8 text-[13.5px] text-neutral-600 dark:text-neutral-400">
+              <Spinner /> {WORDS.opening}
+            </div>
+          ) : (
+            <>
+              <div
+                className={cx(
+                  'mb-6 flex items-center gap-4 rounded-2xl p-5',
+                  clear ? 'bg-green-50 text-green-900 dark:bg-green-500/10 dark:text-green-200' : 'bg-yellow-50 text-yellow-900 dark:bg-yellow-500/10 dark:text-yellow-200',
+                )}
+                data-testid="web-checkup-summary"
+              >
+                {clear ? <ShieldCheckIcon className="h-8 w-8 shrink-0" /> : <WarningIcon className="h-8 w-8 shrink-0" />}
+                <div>
+                  <p className="text-[15px] font-semibold">{clear ? WORDS.checkupClear : fill(WORDS.checkupIssues, { count: report.issues })}</p>
+                  <p className="text-[13px] opacity-80">{clear ? t('checkup.clearBody') : t('checkup.issuesBody')}</p>
+                </div>
+              </div>
+
+              <SettingsSection title={t('checkup.weak', { count: weak.length })} description={weak.length ? t('checkup.weakBody') : t('checkup.weakNone')}>
+                {weak.length > 0 && weak.map((item) => loginRow(item))}
+              </SettingsSection>
+
+              <SettingsSection title={t('checkup.reused', { count: reused.length })} description={reused.length ? t('checkup.reusedBody') : t('checkup.reusedNone')}>
+                {reused.length > 0 &&
+                  reused.map((group) => (
+                    <div key={group[0]!.id} className="border-b border-neutral-100 last:border-b-0 dark:border-neutral-800/80">
+                      <p className="px-4 pt-3 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{t('checkup.sharedBy', { count: group.length })}</p>
+                      {group.map((item) => loginRow(item))}
+                    </div>
+                  ))}
+              </SettingsSection>
+
+              {expiring.length > 0 && (
+                <SettingsSection title={t('checkup.apiKeys')} description={t('checkup.apiKeysBody')}>
+                  {expiring.map((item) => {
+                    const replace = apiService(item.service)?.replace;
+                    return (
+                      <SettingsRow
+                        key={item.id}
+                        leading={<ApiKeyMark service={item.service} size={32} />}
+                        label={walletName(item, t)}
+                        description={expiryWords(item, t)}
+                        control={
+                          replace && (
+                            <a
+                              href={replace}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-brand-500/10"
+                            >
+                              {t('checkup.change')}
+                              <ExternalIcon className="h-3.5 w-3.5" />
+                            </a>
+                          )
+                        }
+                      />
+                    );
+                  })}
+                </SettingsSection>
+              )}
+
+              {(plan.breach || plan.offered) && (
+                <SettingsSection
+                  title={t('checkup.breach')}
+                  description={t('checkup.breachBody')}
+                  action={
+                    plan.breach && (
+                      <Button size="sm" variant="secondary" disabled={busy} onClick={checkBreach} data-testid="web-breach-check">
+                        {t('checkup.breachCheck')}
+                      </Button>
+                    )
+                  }
+                >
+                  {!plan.breach && <SettingsRow label={<Muted>{t('checkup.breachPremium')}</Muted>} />}
+                  {error && (
+                    <div className="px-4 py-3">
+                      <Callout tone="danger">{error}</Callout>
+                    </div>
+                  )}
+                  {exposed?.length === 0 && (
+                    <SettingsRow
+                      label={
+                        <span className="flex items-center">
+                          <StateDot good />
+                          {t('checkup.breachNone')}
+                        </span>
+                      }
+                    />
+                  )}
+                  {exposed?.map(({ item, count }) => loginRow(item, t('checkup.breachSeen', { count: count.toLocaleString(t.locale) })))}
+                </SettingsSection>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /**

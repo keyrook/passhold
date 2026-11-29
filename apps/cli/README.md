@@ -26,8 +26,8 @@ leaves out Alpine; Windows 10 or later on x64), check it against
 
 ```sh
 shasum -a 256 -c --ignore-missing SHA256SUMS  # sha256sum on Linux
-tar -xzf passhold-0.4.0-macos-arm64.tar.gz
-sudo mv passhold-0.4.0-macos-arm64/passhold /usr/local/bin/
+tar -xzf passhold-0.5.0-macos-arm64.tar.gz
+sudo mv passhold-0.5.0-macos-arm64/passhold /usr/local/bin/
 ```
 
 The Mac programs are not notarised by Apple yet: one downloaded in a browser
@@ -133,13 +133,15 @@ passhold machine vault add Dev apikey title="Stripe test" key=-
 passhold machine invite                              # prints a phi_... invitation
 passhold machine enroll <phi_...>                    # on the machine itself
 passhold machine confirm <invitation-id> --name "Build box"
-passhold machine grant "Build box" Dev/"Stripe test" --uses request --approval each
+passhold machine grant "Build box" Dev/"Stripe test" --uses request --approval session --session 15m --read-only --paths /v1/customers* --expires 24h
 passhold machine config --client standard            # ready-to-paste MCP client config
 passhold machine inbox list                          # review keys sent via save_api_key
 passhold import --env .env --agent-vault Dev         # bulk-import API keys from a .env file
 passhold approve                                     # answer a pending use request
 passhold mcp                                         # stdio MCP server on an enrolled machine
 passhold mcp --install-browser chrome                # install local native bridge for fill_login
+passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only --expires 1h
+passhold scan --install-hook                         # block commits containing hardcoded secrets
 ```
 
 `passhold machine stop-all` pauses every machine immediately; `passhold machine

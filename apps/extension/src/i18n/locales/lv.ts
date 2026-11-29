@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Ja šī ierīce tiek pazaudēta vai tās atbloķēšana pārstāj darboties, šī atslēga ir ceļš atpakaļ uz jūsu seifu un tā dublējumiem. Passhold, kamēr tas vēl atveras, varat to atkal apskatīt Iestatījumos — tādēļ glabājiet to arī citur: izdrukātu, tālrunī vai failā ārpus šī datora.',
   'recovery.download': 'Lejupielādēt',
+  'recovery.downloaded': 'Lejupielādēts',
   'recovery.copy': 'Kopēt',
   'recovery.copied': 'Nokopēts',
   'recovery.print': 'Drukāt',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Atver jūsu seifu un tā dublējumus, kad {method} nevar. Jauna atslēga aptur veco šim seifam; iepriekš izveidotie dublējumi joprojām atveras ar veco.',
   'recovery.makeNew': 'Izveidot jaunu',
   'recovery.savedIt': 'Esmu saglabājis',
-  'recovery.checkTitle': 'Pārbaudiet, vai saglabājāt',
-  'recovery.checkBody':
-    'Ierakstiet divas atslēgas grupas no tā, ko saglabājāt — faila, papīra vai fotogrāfijas. Grupas ir četru rakstzīmju bloki starp svītrām, skaitot no kreisās puses.',
-  'recovery.group': '{position}. grupa',
+  'recovery.continue': 'Turpināt',
   'recovery.check': 'Pārbaudīt',
-  'recovery.checkWrong': 'Tas nesakrīt ar jūsu atslēgu. Vēlreiz paskatieties, ko saglabājāt, vai parādiet atslēgu vēlreiz un saglabājiet to tagad.',
-  'recovery.showAgain': 'Parādīt atslēgu vēlreiz',
   'recovery.covered': 'Jūsu Keyrook konts ir ceļš atpakaļ',
   'recovery.coveredBody':
     'Ja {method} šeit pārstāj atvērt Passhold, noņemiet seifu un pierakstieties kontā vēlreiz: visi pieteikšanās dati atgriezīsies. Šī seifa atkopšanas atslēga joprojām ir šeit, ko apskatīt.',
@@ -693,6 +689,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator pieņem to pašu atslēgu: „Aizmirsāt paroli?“ vietā, kur tiek prasīts pierakstīties.',
   'accountKit.keep': 'Glabājiet šo lapu drošā vietā, prom no datora. Ar to un jūsu e-pasta iesūtni ikviens var iestatīt jaunu konta paroli.',
   'accountKit.pending': 'Konta atkopšanas atslēga nav nolikta drošā vietā',
+  'accountKit.pendingBanner': 'Saglabājiet konta atkopšanas atslēgu, lai vienmēr varētu atgriezties pie saviem pieteikšanās datiem.',
   'accountKit.keptState': 'Konta atkopšanas atslēga nolikta drošā vietā',
   'accountKit.elsewhere': 'Konta atkopšanas atslēga izveidota citur',
   'accountKit.none': 'Nav konta atkopšanas atslēgas',
@@ -712,7 +709,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Ierakstīt',
   'accountKit.checked': 'Tā atver jūsu kontu. Passhold to tagad glabā, lai šeit varētu parādīt.',
   'accountKit.draftBody':
-    'Jūsu konta jaunā atkopšanas atslēga. Tā vēl nedarbojas: kad to būsiet saglabājis un atkal ierakstījis, jūsu konta parole to iestatīs, un vecā pārstās darboties.',
+    'Tavs konta jaunais atkopšanas taustiņš. Tas vēl nedarbojas: kad to saglabāsi, konta parole to iestatīs, un vecais pārstās darboties.',
   'accountKit.setTitle': 'Iestatiet jauno atkopšanas atslēgu',
   'accountKit.setBody': 'Ierakstiet savu Keyrook konta paroli. Kamēr to nedarāt, vecā atkopšanas atslēga joprojām darbojas, bet šī — nē.',
   'accountKit.set': 'Iestatīt',

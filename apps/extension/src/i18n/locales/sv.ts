@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Om den här enheten går förlorad, eller om dess upplåsning slutar fungera, är den här nyckeln vägen tillbaka till ditt valv och dess säkerhetskopior. Du kan se den igen i Inställningar medan Passhold fortfarande öppnas – förvara den därför också på ett annat ställe: utskriven, i telefonen eller i en fil utanför den här datorn.',
   'recovery.download': 'Ladda ner',
+  'recovery.downloaded': 'Nedladdad',
   'recovery.copy': 'Kopiera',
   'recovery.copied': 'Kopierad',
   'recovery.print': 'Skriv ut',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Öppnar ditt valv och dess säkerhetskopior när {method} inte kan. En ny stoppar att det gamla öppnar det här valvet; säkerhetskopior som gjorts tidigare öppnas fortfarande med den gamla.',
   'recovery.makeNew': 'Skapa en ny',
   'recovery.savedIt': 'Jag har sparat den',
-  'recovery.checkTitle': 'Kontrollera att du sparade den',
-  'recovery.checkBody':
-    'Skriv in två grupper av nyckeln från det du sparade – filen, papperet eller fotot. Grupperna är blocken med fyra tecken mellan bindestrecken, räknade från vänster.',
-  'recovery.group': 'Grupp {position}',
+  'recovery.continue': 'Fortsätt',
   'recovery.check': 'Kontrollera',
-  'recovery.checkWrong': 'Det är inte vad din nyckel säger. Titta igen på det du sparade, eller visa nyckeln igen och spara den nu.',
-  'recovery.showAgain': 'Visa nyckeln igen',
   'recovery.covered': 'Ditt Keyrook-konto är vägen tillbaka',
   'recovery.coveredBody':
     'Om {method} slutar öppna Passhold här, ta bort valvet och logga in på ditt konto igen: varje inloggning kommer tillbaka. Valvets egen återställningsnyckel finns kvar här för att kunna titta på.',
@@ -692,6 +688,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator tar samma nyckel: ”Glömt lösenordet?” där den ber dig logga in.',
   'accountKit.keep': 'Förvara bladet på ett säkert ställe, borta från din dator. Den som har det och din e-postinkorg kan sätta ett nytt lösenord för kontot.',
   'accountKit.pending': 'Återställningsnyckeln för kontot är inte undanlagd',
+  'accountKit.pendingBanner': 'Spara kontots återställningsnyckel så att du alltid kan komma tillbaka till dina inloggningar.',
   'accountKit.keptState': 'Återställningsnyckeln för kontot är undanlagd',
   'accountKit.elsewhere': 'Återställningsnyckeln för kontot skapad någon annanstans',
   'accountKit.none': 'Ingen återställningsnyckel för kontot',
@@ -711,7 +708,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Skriv in den',
   'accountKit.checked': 'Den öppnar ditt konto. Passhold sparar den nu, så att den kan visas för dig igen här.',
   'accountKit.draftBody':
-    'Kontots nya återställningsnyckel. Den fungerar inte än: när du har sparat den och skrivit in den igen sätter ditt kontolösenord den, och den gamla slutar fungera.',
+    'Ditt kontos nya återställningsnyckel. Den fungerar inte ännu: när du har sparat den ställer ditt kontolösenord in den och den gamla slutar fungera.',
   'accountKit.setTitle': 'Ange din nya återställningsnyckel',
   'accountKit.setBody': 'Skriv in lösenordet till ditt Keyrook-konto. Tills dess fungerar din gamla återställningsnyckel fortfarande, och den här gör det inte.',
   'accountKit.set': 'Ange den',

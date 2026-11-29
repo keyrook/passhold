@@ -75,6 +75,7 @@ export const dictionary: Dictionary = {
   'recovery.body':
     'Ako se ovaj uređaj izgubi ili prestane raditi njegovo otključavanje, ovaj ključ je put natrag do vašeg trezora i njegovih sigurnosnih kopija. Opet ga možete vidjeti u postavkama dok Passhold još radi, zato ga čuvajte i na drugom mjestu: otisnutog, na telefonu ili u datoteci izvan ovog računala.',
   'recovery.download': 'Preuzmi',
+  'recovery.downloaded': 'Preuzeto',
   'recovery.copy': 'Kopiraj',
   'recovery.copied': 'Kopirano',
   'recovery.print': 'Ispiši',
@@ -102,13 +103,8 @@ export const dictionary: Dictionary = {
     'Otvara vaš trezor i njegove sigurnosne kopije kada {method} ne može. Novi zaustavlja otvaranje ovog trezora starim; sigurnosne kopije napravljene prije i dalje se otvaraju starim.',
   'recovery.makeNew': 'Napravi novi',
   'recovery.savedIt': 'Ključ je spremljen',
-  'recovery.checkTitle': 'Provjerite jeste li ga spremili',
-  'recovery.checkBody':
-    'Upišite dvije skupine ključa iz onoga što ste spremili — datoteke, papira ili fotografije. Skupine su blokovi od četiri znaka između crtica, brojeno slijeva.',
-  'recovery.group': 'Skupina {position}',
+  'recovery.continue': 'Nastavi',
   'recovery.check': 'Provjeri',
-  'recovery.checkWrong': 'To nije ono što piše u vašem ključu. Pogledajte ponovno što ste spremili ili prikažite ključ ponovno i spremite ga sada.',
-  'recovery.showAgain': 'Prikaži ključ ponovno',
   'recovery.covered': 'Vaš Keyrook račun je put natrag',
   'recovery.coveredBody':
     'Ako {method} prestane otvarati Passhold ovdje, uklonite trezor i ponovno se prijavite na svoj račun: svaka prijava se vraća. Ključ za oporavak ovog trezora i dalje se može vidjeti ovdje.',
@@ -699,6 +695,7 @@ export const dictionary: Dictionary = {
   'accountKit.inAuthenticator': 'Keyrook Authenticator prima isti ključ: „Zaboravili ste lozinku?“ tamo gdje traži da se prijavite.',
   'accountKit.keep': 'Čuvajte ovaj list na sigurnom, dalje od računala. Svatko tko ga ima i pristup vašem sandučiću e-pošte može postaviti novu lozinku računa.',
   'accountKit.pending': 'Ključ za oporavak računa nije odložen',
+  'accountKit.pendingBanner': 'Spremi ključ za oporavak računa kako bi uvijek mogao vratiti pristup svojim prijavama.',
   'accountKit.keptState': 'Ključ za oporavak računa je odložen',
   'accountKit.elsewhere': 'Ključ za oporavak računa napravljen drugdje',
   'accountKit.none': 'Nema ključa za oporavak računa',
@@ -718,7 +715,7 @@ export const dictionary: Dictionary = {
   'accountKit.typeIt': 'Upiši ga',
   'accountKit.checked': 'Otvara vaš račun. Passhold ga sada čuva da vam ga ponovno pokaže ovdje.',
   'accountKit.draftBody':
-    'Novi ključ za oporavak vašeg računa. Još ne radi: kada ga spremite i upišete natrag, lozinka vašeg računa ga postavlja, a stari prestaje raditi.',
+    'Novi ključ za oporavak tvog računa. Još ne radi: nakon što ga spremiš, lozinka tvog računa ga postavlja, a stari prestaje raditi.',
   'accountKit.setTitle': 'Postavite novi ključ za oporavak',
   'accountKit.setBody': 'Upišite lozinku svog Keyrook računa. Dok to ne učinite, vaš stari ključ za oporavak još radi, a ovaj ne.',
   'accountKit.set': 'Postavi ga',
