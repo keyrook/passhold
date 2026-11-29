@@ -54,9 +54,9 @@
         100%     { opacity: 0; }
       }
       @keyframes popup {
-        0%, 70%  { opacity: 0; transform: translateY(10px); }
-        74%, 97% { opacity: 1; transform: translateY(0); }
-        100%     { opacity: 0; transform: translateY(0); }
+        0%, 70%  { opacity: 0; }
+        74%, 97% { opacity: 1; }
+        100%     { opacity: 0; }
       }
       @keyframes approved {
         0%, 82%  { opacity: 0; }
@@ -167,19 +167,20 @@
     <text x="0" y="88" class="mono muted">  url:    GET https://api.stripe.com/v1/balance</text>
     <text x="0" y="112" class="mono muted">  reason: "Verify sandbox balance after webhook test"</text>
 
-    <text x="0" y="152" class="mono warn">⏳ Waiting for human approval (Chrome / Firefox / Android / CLI)…</text>
+    <text x="0" y="152" class="mono warn">⏳ Waiting for owner approval (Chrome / Android / CLI)…</text>
 
     <g class="a-ok">
-      <rect x="0" y="176" width="510" height="148" rx="10" fill="#18221C" stroke="#237140" stroke-width="1.2"/>
-      <text x="18" y="206" class="mono ok">✓ Approved once by owner · signed audit entry recorded</text>
-      <text x="18" y="236" class="mono cmd">{"status":200,"body":{"available":[{"amount":48200,"currency":"usd"}]}}</text>
+      <rect x="0" y="176" width="516" height="154" rx="10" fill="#18221C" stroke="#237140" stroke-width="1.2"/>
+      <text x="18" y="206" class="mono ok">✓ Approved once by owner · signed audit recorded</text>
+      <text x="18" y="236" class="mono cmd" font-size="12">{"status":200,"available":[{"amount":48200,"currency":"usd"}]}</text>
       <text x="18" y="264" class="mono muted">  Redacted matches: [passhold:Stripe test/key]</text>
       <text x="18" y="290" class="mono muted">  Personal vault keys held by this machine: 0</text>
-      <text x="18" y="312" class="mono ok">  Plaintext secrets seen by agent: 0</text>
+      <text x="18" y="314" class="mono ok">  Plaintext secrets seen by agent: 0</text>
     </g>
 
     <!-- Right Passhold Extension Approval Card -->
-    <g class="a-pop" transform="translate(540, 26)">
+    <g transform="translate(540, 26)">
+      <g class="a-pop">
       <rect x="0" y="0" width="360" height="304" rx="12" class="card"/>
       <rect x="0" y="0" width="360" height="44" rx="12" fill="#F2EDE3"/>
       <rect x="0" y="32" width="360" height="12" fill="#F2EDE3"/>
@@ -193,7 +194,7 @@
 
       <text x="18" y="122" class="sans card-muted" font-size="11" font-weight="600">REQUESTED OPERATION</text>
       <rect x="18" y="130" width="324" height="32" rx="6" class="card-box"/>
-      <text x="28" y="150" class="mono" fill="#1E1C19" font-size="11.5">HTTP GET https://api.stripe.com/v1/balance</text>
+      <text x="28" y="150" class="mono" fill="#1E1C19" font-size="11">GET https://api.stripe.com/v1/balance</text>
 
       <text x="18" y="186" class="sans card-muted" font-size="11" font-weight="600">QUOTED REASON</text>
       <rect x="18" y="194" width="324" height="34" rx="6" class="card-box"/>
@@ -213,6 +214,7 @@
       <g class="a-ok" transform="translate(18, 246)">
         <rect x="0" y="0" width="324" height="38" rx="8" fill="#EEF7F1" stroke="#2E9D57" stroke-width="1.5"/>
         <text x="162" y="24" text-anchor="middle" fill="#1E5B35" class="sans" font-size="13" font-weight="700">✓ Approved once · key released sealed</text>
+      </g>
       </g>
     </g>
   </g>
