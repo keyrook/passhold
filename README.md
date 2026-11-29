@@ -41,7 +41,7 @@ Passhold combines two things in one zero-knowledge architecture:
 
 ---
 
-## Passhold Agents & CLI (`0.5.1`)
+## Passhold Agents & CLI (`0.6.0`)
 
 Install standalone binaries (no runtime dependencies) or via package manager:
 
@@ -54,9 +54,11 @@ npm install --global @keyrook/passhold-cli     # Node.js 22+
 ### Give your agent the job, never the key
 
 - **Separate encrypted agent vaults:** Agent items live under dedicated vault keys completely isolated from your personal logins, cards, and passkeys.
-- **Local stdio MCP server (`passhold mcp`):** Runs locally on your machine (no hosted MCP proxy). Exposes 8 focused tools: `list_items`, `http_request`, `run_command`, `fill_login`, `save_api_key`, `request_access`, `reveal`, and `status`. Secrets are injected directly and scrubbed (raw, base64, hex, URL-encoded, Basic auth) from responses and command output before returning.
+- **Local stdio & Streamable HTTP MCP server (`passhold mcp` / `passhold mcp --http`):** Runs on your own machine or VPS (never a hosted third-party plaintext proxy). Supports both local stdio MCP clients (Cursor, VS Code, OpenClaw, Hermes) and hardened **Streamable HTTP (`2025-03-26`)** on `127.0.0.1` for bridging to remote cloud VM and desktop/browser agents behind HTTPS. Exposes 9 focused tools: `list_items`, `http_request`, `run_command`, `fill_login`, `get_totp`, `save_api_key`, `request_access`, `reveal`, and `status`. Secrets are injected directly and scrubbed (raw, base64, hex, URL-encoded, Basic auth, and TOTP seeds) before returning; `get_totp` returns only a short-lived 6-digit code and never exposes the underlying base32 seed.
 - **Zero-secret loopback HTTP proxy (`passhold proxy`):** Binds strictly to `127.0.0.1` so standard SDKs and scripts can call upstream APIs without holding the real key. Strips client `Authorization`, credential headers, and `Accept-Encoding`; injects credentials only on verified allowed hosts; never follows redirects; redacts secrets from headers & bodies.
 - **Scoped & time-boxed grants + human approval:** Narrow grants with `--read-only`, `--paths /v1/*`, `--hosts`, `--commands`, `--cwd`, `--session 15m`, and `--expires 1h|24h|7d`. Approve per-use or session requests from Chrome, Edge, Firefox, Android, `vault.keyrook.com`, or `passhold approve`. Pause every machine immediately with `passhold machine stop-all`.
+- **Isolated Agent Browser Mode (Chrome, Edge, Firefox, Brave):** Enroll a dedicated browser profile as an agent machine (`phi_...` invitation or `pht_...` token) with zero access to your personal or family vault. Fills only granted logins and short-lived 2FA codes on verified allowed HTTPS origins with optional per-use human approval — passwords and TOTP seeds never render in the popup or content scripts.
+- **Portable agent skill & client presets:** Shipped with [skills/passhold-agents/SKILL.md](skills/passhold-agents/SKILL.md) (compatible with OpenClaw, Hermes, and Agent Skills runners) and `passhold machine config --client standard|cursor|vscode|openclaw|hermes|http|cloud`.
 - **Offline secret leak scanner & Git pre-commit hook (`passhold scan`):** 100% local and free (no account required). Scans directories or staged Git blobs (`--staged`) for exposed API keys, private keys, database URLs, JWTs, and high-entropy assignments, and installs a pre-commit hook with `passhold scan --install-hook`.
 - **Secrets by reference & SSH agent:** `passhold run`, `passhold inject`, `passhold import --env`, `passhold send`, and `passhold ssh-agent` (asks before each signature).
 
@@ -67,18 +69,21 @@ passhold scan --install-hook
 # 2. Import an existing .env into an isolated agent vault
 passhold import --env .env --agent-vault Dev
 
-# 3. Grant scoped, time-boxed access and print MCP client config
+# 3. Grant scoped, time-boxed access and print MCP config (local or remote HTTP)
 passhold machine grant "Workstation" Dev/"Stripe test" \
   --approval session --session 15m --read-only --paths /v1/* --expires 24h
-passhold machine config --client standard
+passhold machine config --client openclaw      # or standard, cursor, vscode, hermes, http, cloud
 
-# 4. Or run a zero-secret loopback HTTP proxy for any SDK
+# 4. Run Streamable HTTP MCP on loopback for a cloud VM / remote agent behind HTTPS
+passhold mcp --http --port 8765 --allowed-host mcp.example.com --expires 8h
+
+# 5. Or run a zero-secret loopback HTTP proxy for any SDK
 passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only --expires 1h
 ```
 
 ---
 
-## Password Manager (`0.6.1`)
+## Password Manager (`0.7.0`)
 
 - **Autofill & passkeys:** Fills logins, payment cards (HTTPS only, including split payment frames), and addresses on click — never on page load. Stores and signs websites' passkeys in the isolated service worker (and on Android 14+ Credential Manager).
 - **Rich vault items:** Logins (with password history), payment cards, addresses, secure notes, SSH keys, API keys (with service/host/env detection and expiry reminders), custom hidden fields, folders, and trash.

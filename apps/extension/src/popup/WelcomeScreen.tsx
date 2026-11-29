@@ -9,7 +9,7 @@ import { Brand } from './Header.js';
  * stays when the popup closes; an email address goes to the settings tab.
  * The vault is made after, on this computer, with the account in it.
  */
-export function WelcomeScreen() {
+export function WelcomeScreen({ onAgentMode }: { onAgentMode?: () => void } = {}) {
   const t = useT();
   return (
     <div className="flex min-h-[560px] flex-col gap-4 p-5">
@@ -23,6 +23,11 @@ export function WelcomeScreen() {
         <Button variant="ghost" className="w-full" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#signin') })}>
           {t('welcome.email')}
         </Button>
+        {onAgentMode && (
+          <Button variant="ghost" size="sm" className="w-full text-neutral-600 dark:text-neutral-400" data-testid="welcome-agent-mode" onClick={onAgentMode}>
+            {t('agentMode.link')}
+          </Button>
+        )}
         <p className="px-2 text-center text-[11.5px] leading-relaxed text-neutral-500">{t('welcome.note')}</p>
       </div>
     </div>

@@ -512,6 +512,10 @@ export function AgentsPanel({ onPendingChange }: { onPendingChange?: (count: num
                     { value: 'standard', label: 'MCP JSON' },
                     { value: 'cursor', label: 'Cursor' },
                     { value: 'vscode', label: 'VS Code' },
+                    { value: 'openclaw', label: 'OpenClaw' },
+                    { value: 'hermes', label: 'Hermes' },
+                    { value: 'http', label: 'Remote HTTP' },
+                    { value: 'cloud', label: 'Cloud VM' },
                   ]}
                 />
               </div>

@@ -165,9 +165,10 @@ export async function draftWith(kind: Kind, item: Item | null, given: readonly A
       serviceGiven = true;
     } else {
       const at = fields.findIndex((entry) => entry.name.localeCompare(field, undefined, { sensitivity: 'accent' }) === 0);
+      const forceHidden = /^(totp|otp|2fa|totp_secret|otpauth)$/i.test(field.trim());
       if (!value) fields = fields.filter((_, index) => index !== at);
-      else if (at >= 0) fields = fields.map((entry, index) => (index === at ? { ...entry, value } : entry));
-      else fields = [...fields, { name: field, value, hidden: asked }];
+      else if (at >= 0) fields = fields.map((entry, index) => (index === at ? { ...entry, value, hidden: entry.hidden || forceHidden } : entry));
+      else fields = [...fields, { name: field, value, hidden: asked || forceHidden }];
     }
   }
   if (urls) draft.urls = urls;

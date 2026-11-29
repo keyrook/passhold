@@ -8,6 +8,7 @@ import { send } from '../lib/messaging.js';
 import { useVault } from '../ui/hooks.js';
 import { CloudIcon, CodeIcon, KeyIcon, LockIcon, PassholdMark, SettingsIcon, ShareIcon, ShieldIcon, UsersIcon } from '../ui/icons.js';
 import { Callout, cx } from '../ui/primitives.js';
+import { AgentModeScreen } from '../popup/AgentModeScreen.js';
 import { RecoveryKeyScreen, type RecoveryKind } from '../popup/RecoveryKeyScreen.js';
 import { UnlockScreen } from '../popup/UnlockScreen.js';
 import { deviceAvailable } from '../ui/device.js';
@@ -143,7 +144,7 @@ export function App() {
 
   // Until the worker answers, a blank page: nothing drawn that the answer could swap.
   if (!status || canUseDevice === null) return <div className="min-h-screen" />;
-  if (status.state !== 'uninitialized') setPasswordName(status.passwordName);
+  if (status.state !== 'uninitialized' && status.state !== 'agent') setPasswordName(status.passwordName);
 
   if ((shown || startedOver || newKit) && status.state === 'unlocked') {
     return (
@@ -165,6 +166,14 @@ export function App() {
     return (
       <Gate intro={false}>
         <PinOffer secret={pinOffer} onDone={() => setPinOffer(null)} />
+      </Gate>
+    );
+  }
+
+  if (status.state === 'agent') {
+    return (
+      <Gate intro={false}>
+        <AgentModeScreen machine={status.machine} compact />
       </Gate>
     );
   }

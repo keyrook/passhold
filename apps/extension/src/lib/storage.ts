@@ -1,4 +1,6 @@
+import type { MachineMarks } from '@keyrook/account';
 import { isDeviceUnlock, isVaultFile, type DeviceUnlock, type EmergencyView, type LinkedCode, type PinEnvelope, type VaultFile } from '@passhold/core';
+import { isStoredAgentBrowserMachine, type StoredAgentBrowserMachine } from '../background/agentBrowser.js';
 import { fail } from '../i18n/errors.js';
 import { isFirefox } from './platform.js';
 
@@ -99,6 +101,8 @@ const POLICY_KEY = 'ph.policy';
 const PIN_KEY = 'ph.pin';
 const DEVICE_KEY = 'ph.device';
 const KEYS_KEY = 'ph.keys';
+const AGENT_MACHINE_KEY = 'ph.agentMachine';
+const AGENT_MARKS_KEY = 'ph.agentMarks';
 
 export async function loadVaultFile(): Promise<VaultFile | null> {
   const value = await disk().get(VAULT_KEY);
@@ -108,11 +112,41 @@ export async function loadVaultFile(): Promise<VaultFile | null> {
 }
 
 export async function saveVaultFile(file: VaultFile): Promise<void> {
+  if ((await disk().get(AGENT_MACHINE_KEY)) !== undefined) {
+    throw new Error('Disconnect Agent Mode before creating or restoring a personal vault.');
+  }
   await disk().set(VAULT_KEY, file);
 }
 
 export async function clearVaultFile(): Promise<void> {
   await disk().remove([VAULT_KEY, PREFS_KEY, DEVICE_KEY, KEYS_KEY]);
+}
+
+export async function loadAgentBrowserMachine(): Promise<StoredAgentBrowserMachine | null> {
+  const value = await disk().get(AGENT_MACHINE_KEY);
+  if (value === undefined) return null;
+  return isStoredAgentBrowserMachine(value) ? value : null;
+}
+
+export async function saveAgentBrowserMachine(machine: StoredAgentBrowserMachine): Promise<void> {
+  if ((await disk().get(VAULT_KEY)) !== undefined) {
+    throw new Error('Cannot enable Agent Mode in a browser that holds a personal Passhold vault.');
+  }
+  await disk().set(AGENT_MACHINE_KEY, machine);
+}
+
+export async function loadAgentBrowserMarks(): Promise<MachineMarks | null> {
+  const value = await disk().get(AGENT_MARKS_KEY);
+  if (!value || typeof value !== 'object') return null;
+  return value as MachineMarks;
+}
+
+export async function saveAgentBrowserMarks(marks: MachineMarks): Promise<void> {
+  await disk().set(AGENT_MARKS_KEY, marks);
+}
+
+export async function clearAgentBrowserMachine(): Promise<void> {
+  await disk().remove([AGENT_MACHINE_KEY, AGENT_MARKS_KEY]);
 }
 
 /** The device's copy of the data key. It may stay across restarts: there is nothing in it to guess. */

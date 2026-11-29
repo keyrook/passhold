@@ -57,6 +57,7 @@ import {
   runMachine,
 } from './machine.js';
 import { installBrowserHost, startNativeHost, type NativeBrowser } from './mcp/native-host.js';
+import { runMcpHttpServer } from './mcp/http-server.js';
 import { runMcpServer } from './mcp/server.js';
 import { runProxy } from './proxy.js';
 import { runScan } from './scan.js';
@@ -148,7 +149,7 @@ const USAGE = `passhold ${VERSION}
   passhold proxy [--item <item>] [--target <origin>] [--port <n>] [--read-only | --methods <list>] [--paths <list>] [--expires <1h|24h|7d>] [--require-token]
   passhold approve [--recovery-key | --with-browser] [--machine <id>]
   passhold machine <enroll|status|pull|config|init|list|invite|confirm|token|grant|withdraw|rekey|remove|stop-all|resume|renew|forget|exposed|audit|inbox|move|send-back|reset|vault> …
-  passhold mcp [--install-browser [chrome|edge|firefox]] [--native-host]
+  passhold mcp [--http [--port <n>] [--token <t>] [--allowed-host <list>] [--allowed-origin <list>] [--expires <1h|24h|7d>]] [--install-browser [chrome|edge|firefox]] [--native-host]
 
 A reference is passhold://vault/item/field. The vault's own is "${OWN_VAULT}",
 a family's shared vault is its name; an item is its id or its name; a field
@@ -178,7 +179,7 @@ const LIFETIMES: Record<string, number> = { '1h': HOUR, '1d': 24 * HOUR, '7d': 7
 /** A copy's field names, as the extension writes them in English. */
 const COPY_LABELS = { username: 'Username', password: 'Password', website: 'Website', notes: 'Notes' };
 
-interface Args {
+export interface Args {
   positional: string[];
   flags: Map<string, string | true>;
   /** What came after `--`: for `run`, the command. */
@@ -186,7 +187,7 @@ interface Args {
 }
 
 /** Flags that take no value; any other takes the word after it, or what follows `=`. */
-const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
+const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'http', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
 
 function parse(argv: string[]): Args {
   const args: Args = { positional: [], flags: new Map(), rest: [] };
@@ -810,6 +811,9 @@ async function command(context: Context): Promise<number> {
       return runMachine(context, args.positional, { store, account, now, say, flags: args.flags });
 
     case 'mcp': {
+      if (args.flags.has('http')) {
+        return runMcpHttpServer(context, args, { store, account, now, say });
+      }
       if (args.flags.has('native-host')) {
         const handle = await startNativeHost({ home: store.home, signal: context.signal });
         await handle.done;

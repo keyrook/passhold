@@ -92,6 +92,20 @@ export const MCP_TOOLS = [
     },
   },
   {
+    name: 'get_totp',
+    description:
+      'Generate a short-lived RFC 6238 two-factor code for a granted login item without exposing its underlying TOTP secret or otpauth:// URI. Verifies the target host when hosts are pinned and respects human approval gates.',
+    inputSchema: {
+      type: 'object',
+      required: ['item'],
+      properties: {
+        item: { type: 'string', description: 'Granted login item id (`vault:item`), reference, or title.' },
+        url: { type: 'string', description: 'Target website URL (required when the login has allowed hosts).' },
+        reason: { type: 'string', description: 'Short explanation shown to the human owner if approval is required.' },
+      },
+    },
+  },
+  {
     name: 'reveal',
     description: 'Request one-time human approval to reveal a single secret field value.',
     inputSchema: {
@@ -163,16 +177,19 @@ export async function handleMcpMessage(runtime: MachineRuntime | null, msg: Json
 
   try {
     switch (msg.method) {
-      case 'initialize':
+      case 'initialize': {
+        const requested = typeof msg.params?.protocolVersion === 'string' ? msg.params.protocolVersion : '';
+        const protocolVersion = requested === '2024-11-05' ? '2024-11-05' : '2025-03-26';
         return {
           jsonrpc: '2.0',
           id,
           result: {
-            protocolVersion: '2024-11-05',
+            protocolVersion,
             capabilities: { tools: {} },
             serverInfo: { name: 'passhold-mcp', version: VERSION },
           },
         };
+      }
 
       case 'ping':
         return { jsonrpc: '2.0', id, result: {} };
@@ -228,6 +245,13 @@ export async function handleMcpMessage(runtime: MachineRuntime | null, msg: Json
             payload = await runtime.fillLogin({
               item: String(args.item ?? ''),
               url: String(args.url ?? ''),
+              ...(typeof args.reason === 'string' ? { reason: args.reason } : {}),
+            });
+            break;
+          case 'get_totp':
+            payload = await runtime.getTotp({
+              item: String(args.item ?? ''),
+              ...(typeof args.url === 'string' ? { url: args.url } : {}),
               ...(typeof args.reason === 'string' ? { reason: args.reason } : {}),
             });
             break;

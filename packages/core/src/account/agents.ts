@@ -57,6 +57,8 @@ export interface AgentLoginValue {
   username: string;
   password: string;
   urls: string[];
+  /** Optional RFC 6238 TOTP setup key or `otpauth://totp/...` URI (never exposed raw to agents). */
+  totp?: string;
   notes: string;
   fields?: CustomField[];
 }
@@ -139,6 +141,10 @@ export function agentItemFromLogin(item: LoginItem): AgentLoginValue {
 /** Extracts a single named field value from an agent vault item (for per-use release or reveal). */
 export function extractAgentField(value: AgentItemValue, field: string): string | null {
   const name = field.trim().toLowerCase();
+  const findCustom = (aliases: readonly string[]): string | null => {
+    const hit = value.fields?.find((f) => aliases.includes(f.name.trim().toLowerCase()));
+    return hit && hit.value ? hit.value : null;
+  };
   if (value.kind === 'apikey') {
     if (name === 'key' || name === 'secret' || name === 'token') return value.key;
     if (name === 'key_id' || name === 'keyid' || name === 'id') return value.keyId;
@@ -146,6 +152,10 @@ export function extractAgentField(value: AgentItemValue, field: string): string 
   } else if (value.kind === 'login') {
     if (name === 'password') return value.password;
     if (name === 'username' || name === 'user') return value.username;
+    if (name === 'totp' || name === 'otp' || name === '2fa') {
+      if (typeof value.totp === 'string' && value.totp.trim()) return value.totp.trim();
+      return findCustom(['totp', 'otp', '2fa', 'totp_secret', 'otpauth']);
+    }
     if (name === 'notes') return value.notes;
   } else if (value.kind === 'note') {
     if (name === 'text' || name === 'notes' || name === 'value') return value.text;
@@ -154,6 +164,9 @@ export function extractAgentField(value: AgentItemValue, field: string): string 
     if (name === 'public_key' || name === 'publickey') return value.publicKey;
     if (name === 'fingerprint') return value.fingerprint;
     if (name === 'notes') return value.notes;
+  }
+  if (name === 'totp' || name === 'otp' || name === '2fa') {
+    return findCustom(['totp', 'otp', '2fa', 'totp_secret', 'otpauth']);
   }
   const custom = value.fields?.find((f) => f.name.trim().toLowerCase() === name);
   return custom ? custom.value : null;
@@ -539,7 +552,15 @@ export function agentApiKeyFromInbox(entry: AgentInboxApiKey): AgentApiKeyValue 
   };
 }
 
-export type McpClientKind = 'standard' | 'cursor' | 'vscode' | 'raw';
+export type McpClientKind =
+  | 'standard'
+  | 'cursor'
+  | 'vscode'
+  | 'openclaw'
+  | 'hermes'
+  | 'http'
+  | 'cloud'
+  | 'raw';
 
 /**
  * Generates a ready-to-paste MCP client configuration snippet for `passhold mcp`.
@@ -547,13 +568,73 @@ export type McpClientKind = 'standard' | 'cursor' | 'vscode' | 'raw';
  */
 export function buildMcpConfigSnippet(
   client: McpClientKind = 'standard',
-  options: { command?: string; apiUrl?: string } = {},
+  options: { command?: string; apiUrl?: string; httpUrl?: string } = {},
 ): string {
   const command = options.command?.trim() || 'passhold';
   const apiUrl = options.apiUrl?.trim();
   const env = apiUrl && apiUrl !== 'https://api.keyrook.com' ? { PASSHOLD_API: apiUrl } : undefined;
+  const httpUrl = options.httpUrl?.trim() || '${PASSHOLD_MCP_HTTP_URL}';
   if (client === 'raw') {
     return env ? `PASSHOLD_API=${env.PASSHOLD_API} ${command} mcp\n` : `${command} mcp\n`;
+  }
+  if (client === 'openclaw') {
+    return `${JSON.stringify(
+      {
+        mcp: {
+          servers: {
+            passhold: {
+              command,
+              args: ['mcp'],
+              ...(env ? { env } : {}),
+            },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  if (client === 'hermes') {
+    const lines = [
+      'mcp_servers:',
+      '  passhold:',
+      `    command: ${JSON.stringify(command)}`,
+      '    args:',
+      '      - mcp',
+    ];
+    if (env) {
+      lines.push('    env:');
+      lines.push(`      PASSHOLD_API: ${JSON.stringify(env.PASSHOLD_API)}`);
+    }
+    return `${lines.join('\n')}\n`;
+  }
+  if (client === 'http') {
+    return `${JSON.stringify(
+      {
+        mcpServers: {
+          passhold: {
+            type: 'http',
+            url: httpUrl,
+            headers: {
+              Authorization: 'Bearer ${PASSHOLD_MCP_HTTP_TOKEN}',
+            },
+          },
+        },
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  if (client === 'cloud') {
+    const apiLine = env ? `export PASSHOLD_API=${JSON.stringify(env.PASSHOLD_API)}\n` : '';
+    return [
+      '# Cloud VM / container / autonomous bot setup (zero access to personal vault):',
+      'npm install -g @keyrook/passhold-cli',
+      `${apiLine}export PASSHOLD_MACHINE_TOKEN="pht_..."`,
+      `${command} machine status`,
+      `# Local stdio MCP inside the VM:  ${command} mcp`,
+      `# Remote Streamable HTTP MCP:     ${command} mcp --http --port 3847`,
+    ].join('\n') + '\n';
   }
   if (client === 'vscode') {
     return `${JSON.stringify(

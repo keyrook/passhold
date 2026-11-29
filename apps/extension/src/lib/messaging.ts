@@ -25,7 +25,15 @@ import type {
 } from '@passhold/core';
 import type { Values } from '../i18n/format.js';
 import type { MessageKey } from '../i18n/locales/en.js';
+import type {
+  AgentBrowserFillResult,
+  AgentBrowserItemView,
+  AgentBrowserStatusView,
+  AgentBrowserTotpResult,
+} from '../background/agentBrowser.js';
 import { askAccountData, STARTS_ACCOUNT } from './platform.js';
+
+export type { AgentBrowserFillResult, AgentBrowserItemView, AgentBrowserStatusView, AgentBrowserTotpResult };
 
 /**
  * Two kinds of caller talk to the service worker, and they are told apart by
@@ -44,6 +52,11 @@ import { askAccountData, STARTS_ACCOUNT } from './platform.js';
 /** What an extension page knows about the vault. */
 export type VaultStatus =
   | { state: 'uninitialized' }
+  /**
+   * Isolated Agent Browser Mode: enrolled as a machine with zero access to any
+   * personal or family vault. Only granted items may be filled on allowed sites.
+   */
+  | { state: 'agent'; machine: AgentBrowserStatusView }
   /**
    * `pin`: the PIN can unlock it, for as long as this browser stays open.
    * `device`: what to ask the device's authenticator for, when it can unlock it.
@@ -573,7 +586,13 @@ export type Request =
   | { type: 'agents/audit'; since?: number }
   | { type: 'agents/move' }
   | { type: 'agents/sendBack' }
-  | { type: 'agents/reset'; password: string };
+  | { type: 'agents/reset'; password: string }
+  // --- Isolated Agent Browser Mode (no personal vault) ---
+  | { type: 'agentBrowser/enroll'; input: string }
+  | { type: 'agentBrowser/sync' }
+  | { type: 'agentBrowser/fill'; vault: string; item: string; reason?: string }
+  | { type: 'agentBrowser/totp'; vault: string; item: string; reason?: string }
+  | { type: 'agentBrowser/disconnect' };
 
 export interface AgentVaultItemSummary {
   id: string;
@@ -837,7 +856,13 @@ export type ResponseFor<R extends Request> = R extends {
                                                 ? { count: number }
                                                 : R extends { type: 'agents/browserFillStatus' | 'agents/browserFillSet' }
                                                   ? AgentBrowserFillStatus
-                                                  : void;
+                                                  : R extends { type: 'agentBrowser/enroll' | 'agentBrowser/sync' }
+                                                    ? AgentBrowserStatusView
+                                                    : R extends { type: 'agentBrowser/fill' }
+                                                      ? AgentBrowserFillResult
+                                                      : R extends { type: 'agentBrowser/totp' }
+                                                        ? AgentBrowserTotpResult
+                                                        : void;
 
 // --- the content script's side ------------------------------------------------
 

@@ -242,6 +242,7 @@ import {
   type SecondStepProof,
   type SecondStepRequest,
   type HttpSyncAdapter,
+  MachineClient,
   type OpenedProductKey,
   type ProductKey,
   type SendCreated,
@@ -297,8 +298,11 @@ import {
   saveEmergency,
   saveLinked,
   type HeldCodes,
+  clearAgentBrowserMachine,
   clearUnlocks,
   clearVaultFile,
+  loadAgentBrowserMachine,
+  loadAgentBrowserMarks,
   loadDevice,
   loadKeys,
   loadPin,
@@ -306,6 +310,8 @@ import {
   loadSession,
   loadVaultFile,
   markActive,
+  saveAgentBrowserMachine,
+  saveAgentBrowserMarks,
   saveDevice,
   saveKeys,
   savePin,
@@ -319,6 +325,7 @@ import {
   type Prefs,
 } from '../lib/storage.js';
 import { CLIPBOARD_ALARM, clearClipboardLater, clearClipboardNow } from './clipboard.js';
+import { createAgentBrowserController } from './agentBrowser.js';
 import { createNativeFillController } from './nativeFill.js';
 import { accountFailure } from '../lib/failure.js';
 import {
@@ -465,7 +472,11 @@ async function requireUnlocked(): Promise<UnlockedVault> {
 
 async function status(): Promise<VaultStatus> {
   const file = await loadVaultFile();
-  if (!file) return { state: 'uninitialized' };
+  if (!file) {
+    const machine = await agentBrowser.status();
+    if (machine) return { state: 'agent', machine };
+    return { state: 'uninitialized' };
+  }
   const vault = await current();
   const unlock = await loadDevice();
   const device = unlock && credentialOf(unlock);
@@ -4566,6 +4577,17 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
       return withAgents((ctx) => agentsSendBack(ctx));
     case 'agents/reset':
       return withAgents(async (ctx) => agentsStartAfresh(ctx, await ownerProofFromPassword(request.password)));
+
+    case 'agentBrowser/enroll':
+      return agentBrowser.enroll(request.input);
+    case 'agentBrowser/sync':
+      return agentBrowser.sync();
+    case 'agentBrowser/fill':
+      return agentBrowser.fill(request.vault, request.item, request.reason);
+    case 'agentBrowser/totp':
+      return agentBrowser.totp(request.vault, request.item, request.reason);
+    case 'agentBrowser/disconnect':
+      return agentBrowser.disconnect();
   }
 }
 
@@ -4922,6 +4944,36 @@ chrome.idle.onStateChanged.addListener((state) => {
     const { key, policy } = await loadSession();
     if (key && policy?.lockWithSystem !== false) await lock();
   })();
+});
+
+const agentBrowser = createAgentBrowserController({
+  storage: {
+    loadMachine: loadAgentBrowserMachine,
+    saveMachine: saveAgentBrowserMachine,
+    loadMarks: loadAgentBrowserMarks,
+    saveMarks: saveAgentBrowserMarks,
+    clear: clearAgentBrowserMachine,
+  },
+  client: () => new MachineClient({ baseUrl: SERVER.baseUrl, fetcher: SERVER.fetcher }),
+  hasPersonalVault: async () => (await loadVaultFile()) !== null,
+  blockedOrigins: () => [KEYROOK_ORIGIN, VAULT_PAGE_ORIGIN, 'https://account.keyrook.com', 'https://vault.keyrook.com'],
+  inspectActiveTab: async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab?.id === undefined) return null;
+    const frame = await topFrame(tab.id);
+    if (!frame) return null;
+    return { tabId: tab.id, url: frame.url, documentId: frame.documentId };
+  },
+  deliver: async (tabId, documentId, payload) => {
+    await deliverFill(tabId, { documentId }, {
+      type: 'ph/fill',
+      origin: payload.origin,
+      username: payload.username,
+      password: payload.password,
+      field: 'login',
+    });
+  },
+  onChanged: broadcast,
 });
 
 const nativeFill = createNativeFillController({

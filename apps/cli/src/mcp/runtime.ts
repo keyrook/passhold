@@ -39,6 +39,8 @@ import {
   operationsEqual,
   parseAgentInboxApiKey,
   primaryAgentSecret,
+  readTotpSetup,
+  totpCode,
   type AgentItemValue,
   type SecretEntry,
 } from '@passhold/core';
@@ -223,9 +225,25 @@ export class MachineRuntime {
           ...(primary.keyId ? { keyId: primary.keyId } : {}),
         });
       }
+      if (entry.value.kind === 'login' && entry.value.totp) {
+        const label = entry.listing.title || entry.item;
+        out.push({ label, field: 'totp', value: entry.value.totp });
+        const parsed = readTotpSetup(entry.value.totp);
+        if (parsed && parsed.secret !== entry.value.totp) {
+          out.push({ label, field: 'totp', value: parsed.secret });
+        }
+      }
       for (const field of entry.value.fields ?? []) {
-        if (field.hidden && field.value) {
-          out.push({ label: entry.listing.title || entry.item, field: field.name, value: field.value });
+        const isTotpField = /^(totp|otp|2fa|totp_secret|otpauth)$/i.test(field.name.trim());
+        if ((field.hidden || isTotpField) && field.value) {
+          const label = entry.listing.title || entry.item;
+          out.push({ label, field: field.name, value: field.value });
+          if (isTotpField) {
+            const parsed = readTotpSetup(field.value);
+            if (parsed && parsed.secret !== field.value) {
+              out.push({ label, field: field.name, value: parsed.secret });
+            }
+          }
         }
       }
     }
@@ -641,6 +659,76 @@ export class MachineRuntime {
       mode: obtained.mode,
     });
     return { status: 'filled', url: targetUrl, title };
+  }
+
+  /**
+   * `get_totp`: computes a short-lived RFC 6238 TOTP code for a granted login
+   * item without ever exposing the underlying setup secret or `otpauth://` URI.
+   * Requires `fill` permission, enforces allowed host checks when hosts are set,
+   * and respects `each` / `session` human approval gates.
+   */
+  async getTotp(input: {
+    item: string;
+    url?: string;
+    reason?: string;
+  }): Promise<{
+    code: string;
+    digits: number;
+    period: number;
+    expiresAt: number;
+    secondsRemaining: number;
+    title: string;
+  }> {
+    const cache = await this.sync();
+    const entry = this.findItem(cache, input.item);
+    const title = entry.listing.title || entry.item;
+    if (!entry.grant.uses.includes('fill')) {
+      throw new Error(`Item "${title}" is not granted for get_totp (requires "fill" use).`);
+    }
+    const rawUrl = input.url?.trim() || '';
+    let normalized: ReturnType<typeof normalizeRequestUrl> | null = null;
+    if (rawUrl) {
+      normalized = normalizeRequestUrl(rawUrl, { allowInsecureLoopback: this.allowInsecureLoopback });
+      if (entry.delivery.hosts.length > 0 && !hostAllowed(normalized, entry.delivery.hosts)) {
+        this.recordLog({ tool: 'get_totp', item: `${entry.vault}:${entry.item}`, host: normalized.host, outcome: 'blocked_host' });
+        throw new Error(`Host "${normalized.host}" is not in the allowed hosts for "${title}".`);
+      }
+    } else if (entry.delivery.hosts.length > 0) {
+      throw new Error(`get_totp requires "url" matching an allowed host for "${title}".`);
+    }
+    const targetUrl = normalized
+      ? `${normalized.protocol}//${normalized.host}${normalized.pathname}`
+      : `https://totp.local/${encodeURIComponent(entry.item)}`;
+    const operation: MachineOperation = { use: 'fill', url: targetUrl };
+    const obtained = await this.obtainSecretForUse(
+      cache,
+      entry,
+      'totp',
+      operation,
+      input.reason?.trim() || 'Generate 2FA code',
+    );
+    const setup = readTotpSetup(obtained.value);
+    if (!setup) {
+      throw new Error(`Item "${title}" does not hold a valid TOTP setup key or otpauth://totp/ URI.`);
+    }
+    const nowMs = this.now();
+    const { code, expiresAt } = await totpCode(setup, nowMs);
+    const secondsRemaining = Math.max(1, Math.ceil((expiresAt - nowMs) / 1000));
+    this.recordLog({
+      tool: 'get_totp',
+      item: `${entry.vault}:${entry.item}`,
+      ...(normalized ? { host: normalized.host } : {}),
+      outcome: 'generated',
+      mode: obtained.mode,
+    });
+    return {
+      code,
+      digits: setup.digits,
+      period: setup.period,
+      expiresAt,
+      secondsRemaining,
+      title,
+    };
   }
 
   /** `reveal`: requests explicit one-time human approval to disclose a single field value. */

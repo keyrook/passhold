@@ -389,13 +389,18 @@ export async function runMachine(
   // --- Machine-side subcommands (free on EVERY plan, no owner session) -------------------
   if (sub === 'config') {
     const clientRaw = (flagText(flags, 'client') ?? 'standard').toLowerCase();
-    const allowed: readonly McpClientKind[] = ['standard', 'cursor', 'vscode', 'raw'];
+    const allowed: readonly McpClientKind[] = ['standard', 'cursor', 'vscode', 'openclaw', 'hermes', 'http', 'cloud', 'raw'];
     if (!allowed.includes(clientRaw as McpClientKind)) {
       throw new CliError(`--client must be one of: ${allowed.join(', ')}`);
     }
     const command = flagText(flags, 'command') ?? 'passhold';
+    const httpUrl = flagText(flags, 'url');
     const apiUrl = account.api !== 'https://api.keyrook.com' ? account.api : undefined;
-    const snippet = buildMcpConfigSnippet(clientRaw as McpClientKind, { command, ...(apiUrl ? { apiUrl } : {}) });
+    const snippet = buildMcpConfigSnippet(clientRaw as McpClientKind, {
+      command,
+      ...(apiUrl ? { apiUrl } : {}),
+      ...(httpUrl ? { httpUrl } : {}),
+    });
     context.out(snippet);
     return 0;
   }

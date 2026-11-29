@@ -1,5 +1,24 @@
 # Passhold CLI: changes
 
+## 0.6.0
+
+- **`get_totp` MCP tool (tool #9):** Computes short-lived RFC 6238 2FA codes
+  for granted login items without ever exposing the underlying base32 seed or
+  `otpauth://` URI. Enforces `fill` permission, allowed host checks when hosts
+  are pinned, and `standing` / `session` / `each` human approval gates; redacts
+  both raw TOTP URIs and parsed base32 secrets everywhere.
+- **Streamable HTTP MCP transport (`passhold mcp --http`):** Hardened
+  `2025-03-26` Streamable HTTP server bound strictly to `127.0.0.1` for
+  bridging remote cloud VM and autonomous agents over HTTPS while keeping
+  decryption keys strictly on the owner's device. Enforces `PASSHOLD_SESSION`
+  blocking, constant-time Bearer token auth, DNS-rebinding `Host` allowlist
+  (`--allowed-host`), CSRF `Origin` checks (`--allowed-origin`), body and batch
+  caps, `Mcp-Session-Id` lifecycle, and `--expires` auto-shutdown.
+- **Multi-agent presets & `SKILL.md`:** Expanded `passhold machine config
+  --client` with `openclaw`, `hermes`, `http`, and `cloud` alongside
+  `standard`, `cursor`, `vscode`, and `raw`, and shipped
+  `skills/passhold-agents/SKILL.md` in the public repository.
+
 ## 0.5.1
 
 - Lazy enrollment for `passhold mcp`: the stdio MCP server now starts and
