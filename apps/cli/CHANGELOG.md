@@ -1,5 +1,16 @@
 # Passhold CLI: changes
 
+## 0.5.1
+
+- Lazy enrollment for `passhold mcp`: the stdio MCP server now starts and
+  answers `initialize`, `ping`, `tools/list`, and `status` (`enrolled: false`)
+  before a machine is enrolled, and automatically activates on the next tool
+  call once `passhold machine enroll` completes. The `PASSHOLD_SESSION`
+  environment guard remains enforced at startup.
+- Added `mcpName` (`io.github.keyrook/passhold`) to the published npm manifest
+  for Official MCP Registry verification, plus a multi-stage `Dockerfile` and
+  `server.json` in the public repository.
+
 ## 0.5.0
 
 - Local secret leak scanner and Git pre-commit hook (`passhold scan [<path>…]`,

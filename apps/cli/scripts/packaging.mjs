@@ -10,6 +10,7 @@
  */
 
 export const PACKAGE = '@keyrook/passhold-cli';
+export const MCP_NAME = 'io.github.keyrook/passhold';
 export const REPOSITORY = 'https://github.com/keyrook/passhold';
 export const HOMEPAGE = 'https://keyrook.com/passhold/';
 export const WINGET_ID = 'Keyrook.Passhold.CLI';
@@ -49,6 +50,7 @@ export function npmManifest(version) {
   return {
     name: PACKAGE,
     version,
+    mcpName: MCP_NAME,
     description: SUMMARY,
     license: 'GPL-3.0-or-later',
     author: 'BRICK IT ALL LLC',
@@ -59,7 +61,7 @@ export function npmManifest(version) {
     bin: { passhold: 'passhold.mjs' },
     files: ['passhold.mjs', 'README.md', 'LICENSE'],
     engines: { node: '>=22' },
-    keywords: ['passhold', 'keyrook', 'password-manager', 'secrets', 'ssh-agent', 'cli'],
+    keywords: ['passhold', 'keyrook', 'password-manager', 'secrets', 'ssh-agent', 'mcp', 'cli'],
     publishConfig: { access: 'public' },
   };
 }

@@ -67,7 +67,7 @@ describe('a release of the command line', () => {
 
   it('goes to npm as one file, its readme and its licence, and nothing else', async () => {
     const manifest = npmManifest(VERSION);
-    expect(manifest).toMatchObject({ name: '@keyrook/passhold-cli', version: VERSION, license: 'GPL-3.0-or-later', bin: { passhold: 'passhold.mjs' }, files: ['passhold.mjs', 'README.md', 'LICENSE'], engines: { node: '>=22' } });
+    expect(manifest).toMatchObject({ name: '@keyrook/passhold-cli', version: VERSION, mcpName: 'io.github.keyrook/passhold', license: 'GPL-3.0-or-later', bin: { passhold: 'passhold.mjs' }, files: ['passhold.mjs', 'README.md', 'LICENSE'], engines: { node: '>=22' } });
     expect(await markerIn(JSON.stringify(manifest))).toBeNull();
   });
 

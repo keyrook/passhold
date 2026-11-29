@@ -152,8 +152,10 @@ export const MCP_TOOLS = [
   },
 ] as const;
 
-/** Handles one JSON-RPC 2.0 MCP message against `runtime`. Returns null for notifications. */
-export async function handleMcpMessage(runtime: MachineRuntime, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {
+const NOT_ENROLLED_MESSAGE = 'No machine enrolled and PASSHOLD_MACHINE_TOKEN is not set. Run: passhold machine enroll <phi_...>';
+
+/** Handles one JSON-RPC 2.0 MCP message against `runtime` (or null before enrollment). Returns null for notifications. */
+export async function handleMcpMessage(runtime: MachineRuntime | null, msg: JsonRpcRequest): Promise<JsonRpcResponse | null> {
   const id = msg.id ?? null;
   if (msg.method === 'notifications/initialized' || msg.method.startsWith('notifications/')) {
     return null;
@@ -181,6 +183,21 @@ export async function handleMcpMessage(runtime: MachineRuntime, msg: JsonRpcRequ
       case 'tools/call': {
         const name = typeof msg.params?.name === 'string' ? msg.params.name : '';
         const args = (msg.params?.arguments ?? {}) as Record<string, unknown>;
+        if (!runtime) {
+          if (name === 'status') {
+            return {
+              jsonrpc: '2.0',
+              id,
+              result: {
+                content: [{ type: 'text', text: JSON.stringify({ enrolled: false, message: NOT_ENROLLED_MESSAGE }) }],
+              },
+            };
+          }
+          if (!MCP_TOOLS.some((tool) => tool.name === name)) {
+            return { jsonrpc: '2.0', id, error: { code: -32601, message: `Unknown tool: ${name}` } };
+          }
+          throw new CliError(NOT_ENROLLED_MESSAGE);
+        }
         let payload: unknown;
         switch (name) {
           case 'list_items':
@@ -287,21 +304,25 @@ export async function runMcpServer(
     throw new CliError('Refusing to start passhold mcp while PASSHOLD_SESSION is set in the environment. Unset PASSHOLD_SESSION first.');
   }
 
-  const loaded = await loadMachineIdentity(deps.store, context.env);
-  if (!loaded) {
-    throw new CliError('No machine enrolled and PASSHOLD_MACHINE_TOKEN is not set. Run: passhold machine enroll <phi_...>');
-  }
+  const state: { runtime: MachineRuntime | null } = { runtime: null };
+  const ensureRuntime = async (): Promise<MachineRuntime | null> => {
+    if (state.runtime) return state.runtime;
+    const loaded = await loadMachineIdentity(deps.store, context.env);
+    if (!loaded) return null;
+    const next = new MachineRuntime({
+      client: deps.account.machineClient(),
+      store: deps.store,
+      env: context.env,
+      loaded,
+      now: deps.now,
+    });
+    await next.sync();
+    state.runtime = next;
+    return state.runtime;
+  };
 
-  const runtime = new MachineRuntime({
-    client: deps.account.machineClient(),
-    store: deps.store,
-    env: context.env,
-    loaded,
-    now: deps.now,
-  });
-
-  // Initial sync to validate machine status and warm the sealed cache.
-  await runtime.sync();
+  // Warm the sealed cache when already enrolled; otherwise stay up for initialize / tools/list.
+  await ensureRuntime();
 
   const processLine = async (rawLine: string) => {
     const trimmed = rawLine.trim();
@@ -313,7 +334,16 @@ export async function runMcpServer(
       context.out(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`);
       return;
     }
-    const response = await handleMcpMessage(runtime, parsed);
+    if (parsed.method === 'tools/call' && !state.runtime) {
+      try {
+        await ensureRuntime();
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        context.out(`${JSON.stringify({ jsonrpc: '2.0', id: parsed.id ?? null, result: { isError: true, content: [{ type: 'text', text: message }] } })}\n`);
+        return;
+      }
+    }
+    const response = await handleMcpMessage(state.runtime, parsed);
     if (response) context.out(`${JSON.stringify(response)}\n`);
   };
 
@@ -322,13 +352,13 @@ export async function runMcpServer(
     for await (const line of context.mcpStream) {
       await processLine(line);
     }
-    await runtime.flushLogs(true).catch(() => undefined);
+    await state.runtime?.flushLogs(true).catch(() => undefined);
     return 0;
   }
 
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   const flushTimer = setInterval(() => {
-    void runtime.flushLogs(false).catch(() => undefined);
+    void state.runtime?.flushLogs(false).catch(() => undefined);
   }, 60_000);
   flushTimer.unref?.();
 
@@ -340,7 +370,7 @@ export async function runMcpServer(
   } finally {
     clearInterval(flushTimer);
     rl.close();
-    await runtime.flushLogs(true).catch(() => undefined);
+    await state.runtime?.flushLogs(true).catch(() => undefined);
   }
   return 0;
 }

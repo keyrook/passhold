@@ -4,6 +4,7 @@ export interface Target {
   node: string;
 }
 export const PACKAGE: string;
+export const MCP_NAME: string;
 export const REPOSITORY: string;
 export const HOMEPAGE: string;
 export const WINGET_ID: string;

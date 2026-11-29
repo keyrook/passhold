@@ -37,7 +37,7 @@ Passhold combines two things in one zero-knowledge architecture:
 
 ---
 
-## Passhold Agents & CLI (`0.5.0`)
+## Passhold Agents & CLI (`0.5.1`)
 
 Install standalone binaries (no runtime dependencies) or via package manager:
 
