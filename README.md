@@ -24,6 +24,10 @@
   </a>
 </p>
 
+<p align="center">
+  <img src="demo.svg" width="880" alt="Passhold Agents demo: offline secret scanning, zero-secret HTTP proxy, and local MCP with human approval">
+</p>
+
 ---
 
 ## Why Passhold

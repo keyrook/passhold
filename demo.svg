@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 510" width="960" height="510" role="img" aria-label="Passhold Agents interactive demo: offline secret scan, zero-secret HTTP proxy, and local MCP with human approval">
+  <defs>
+    <style>
+      .bg { fill: #161513; }
+      .bar { fill: #1F1D1A; }
+      .frame { fill: #161513; stroke: #3D3933; stroke-width: 1.5; }
+      .mono { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+      .sans { font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+      .title { fill: #A59E91; font-size: 12px; font-weight: 600; letter-spacing: 0.02em; }
+      .prompt { fill: #6B94E6; font-weight: 700; }
+      .cmd { fill: #FAF7F0; }
+      .muted { fill: #A59E91; }
+      .ok { fill: #5DB87E; font-weight: 600; }
+      .warn { fill: #F3C14C; font-weight: 600; }
+      .err { fill: #E77468; font-weight: 600; }
+      .pill-text { font-size: 11px; font-weight: 600; }
+
+      .card { fill: #FAF7F0; stroke: #CFC8B9; stroke-width: 1.5; }
+      .card-ink { fill: #1E1C19; }
+      .card-muted { fill: #5A554C; }
+      .card-box { fill: #F2EDE3; stroke: #E5DFD3; stroke-width: 1; }
+      .btn-approve { fill: #2E9D57; }
+      .btn-deny { fill: #F2EDE3; stroke: #CFC8B9; stroke-width: 1; }
+
+      /* 24s seamless cycle across 3 scenes */
+      @keyframes s1 {
+        0%, 2%   { opacity: 0; }
+        5%, 29%  { opacity: 1; }
+        32%, 100%{ opacity: 0; }
+      }
+      @keyframes s1b {
+        0%, 10%  { opacity: 0; }
+        13%, 29% { opacity: 1; }
+        32%, 100%{ opacity: 0; }
+      }
+      @keyframes s2 {
+        0%, 31%  { opacity: 0; }
+        34%, 61% { opacity: 1; }
+        64%, 100%{ opacity: 0; }
+      }
+      @keyframes s2b {
+        0%, 42%  { opacity: 0; }
+        45%, 61% { opacity: 1; }
+        64%, 100%{ opacity: 0; }
+      }
+      @keyframes s2c {
+        0%, 50%  { opacity: 0; }
+        53%, 61% { opacity: 1; }
+        64%, 100%{ opacity: 0; }
+      }
+      @keyframes s3 {
+        0%, 63%  { opacity: 0; }
+        66%, 97% { opacity: 1; }
+        100%     { opacity: 0; }
+      }
+      @keyframes popup {
+        0%, 70%  { opacity: 0; transform: translateY(10px); }
+        74%, 97% { opacity: 1; transform: translateY(0); }
+        100%     { opacity: 0; transform: translateY(0); }
+      }
+      @keyframes approved {
+        0%, 82%  { opacity: 0; }
+        85%, 97% { opacity: 1; }
+        100%     { opacity: 0; }
+      }
+      @keyframes pendingBtn {
+        0%, 82%  { opacity: 1; }
+        84%, 100%{ opacity: 0; }
+      }
+      @keyframes tab1 {
+        0%, 31%  { fill: #3465CE; }
+        32%, 100%{ fill: #2A2723; }
+      }
+      @keyframes tab2 {
+        0%, 31%  { fill: #2A2723; }
+        32%, 63% { fill: #3465CE; }
+        64%, 100%{ fill: #2A2723; }
+      }
+      @keyframes tab3 {
+        0%, 63%  { fill: #2A2723; }
+        64%, 100%{ fill: #3465CE; }
+      }
+
+      .a-s1  { animation: s1  24s infinite; }
+      .a-s1b { animation: s1b 24s infinite; }
+      .a-s2  { animation: s2  24s infinite; }
+      .a-s2b { animation: s2b 24s infinite; }
+      .a-s2c { animation: s2c 24s infinite; }
+      .a-s3  { animation: s3  24s infinite; }
+      .a-pop { animation: popup 24s infinite; }
+      .a-ok  { animation: approved 24s infinite; }
+      .a-pen { animation: pendingBtn 24s infinite; }
+      .a-t1  { animation: tab1 24s infinite; }
+      .a-t2  { animation: tab2 24s infinite; }
+      .a-t3  { animation: tab3 24s infinite; }
+    </style>
+  </defs>
+
+  <!-- Outer frame -->
+  <rect x="1" y="1" width="958" height="508" rx="14" class="frame"/>
+
+  <!-- Window title bar -->
+  <path d="M2 15 Q2 2 15 2 H945 Q958 2 958 15 V46 H2 Z" class="bar"/>
+  <line x1="2" y1="46" x2="958" y2="46" stroke="#3D3933" stroke-width="1"/>
+  <circle cx="24" cy="24" r="6" fill="#E77468"/>
+  <circle cx="44" cy="24" r="6" fill="#F3C14C"/>
+  <circle cx="64" cy="24" r="6" fill="#5DB87E"/>
+  <text x="92" y="28" class="sans title">passhold 0.5.1 — give your agent the job, never the key</text>
+
+  <!-- Step indicator pills -->
+  <g transform="translate(558, 12)">
+    <rect x="0" y="0" width="118" height="24" rx="12" class="a-t1"/>
+    <text x="59" y="16" text-anchor="middle" fill="#FAF7F0" class="sans pill-text">1. passhold scan</text>
+    <rect x="126" y="0" width="124" height="24" rx="12" class="a-t2"/>
+    <text x="188" y="16" text-anchor="middle" fill="#FAF7F0" class="sans pill-text">2. passhold proxy</text>
+    <rect x="258" y="0" width="124" height="24" rx="12" class="a-t3"/>
+    <text x="320" y="16" text-anchor="middle" fill="#FAF7F0" class="sans pill-text">3. passhold mcp</text>
+  </g>
+
+  <!-- SCENE 1: OFFLINE SECRET SCANNER -->
+  <g class="a-s1" transform="translate(30, 84)">
+    <text x="0" y="0" class="sans" fill="#6B94E6" font-size="12" font-weight="700" letter-spacing="0.06em">STEP 1 · OFFLINE GIT SECRET SCANNER (FREE ON EVERY PLAN)</text>
+
+    <text x="0" y="38" class="mono"><tspan class="prompt">$</tspan> <tspan class="cmd">passhold scan --install-hook</tspan></text>
+    <text x="0" y="64" class="mono ok">✓ Installed Passhold pre-commit hook at .git/hooks/pre-commit</text>
+
+    <text x="0" y="106" class="mono"><tspan class="prompt">$</tspan> <tspan class="cmd">git commit -m "wire payments client"</tspan></text>
+    <g class="a-s1b">
+      <rect x="0" y="124" width="900" height="170" rx="10" fill="#231917" stroke="#7D2A22" stroke-width="1.2"/>
+      <text x="20" y="156" class="mono err">✗ Passhold scan blocked commit: 2 exposed secrets in staged changes</text>
+      <text x="20" y="190" class="mono"><tspan class="warn">  src/billing.ts:14</tspan>   <tspan class="muted">api-key:stripe</tspan>       <tspan class="cmd">sk_test_9xK2••••••4mPq</tspan></text>
+      <text x="20" y="218" class="mono"><tspan class="warn">  .env.local:3</tspan>        <tspan class="muted">database-url</tspan>         <tspan class="cmd">postgres://app:••••@db.internal:5432</tspan></text>
+      <text x="20" y="254" class="mono muted">  Tip: move keys into an agent vault (`passhold import --env .env --agent-vault Dev`)</text>
+      <text x="20" y="278" class="mono ok">  0 network calls · 100% local · secrets always masked</text>
+    </g>
+  </g>
+
+  <!-- SCENE 2: ZERO-SECRET HTTP PROXY -->
+  <g class="a-s2" transform="translate(30, 84)">
+    <text x="0" y="0" class="sans" fill="#6B94E6" font-size="12" font-weight="700" letter-spacing="0.06em">STEP 2 · ZERO-SECRET LOOPBACK HTTP PROXY (127.0.0.1 ONLY)</text>
+
+    <text x="0" y="38" class="mono"><tspan class="prompt">$</tspan> <tspan class="cmd">passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only --expires 1h</tspan></text>
+    <text x="0" y="64" class="mono ok">✓ Proxy listening on http://127.0.0.1:48921</text>
+    <text x="0" y="88" class="mono muted">  host-locked: api.stripe.com · methods: GET, HEAD · redirects: blocked · TTL: 60m</text>
+
+    <g class="a-s2b">
+      <text x="0" y="132" class="mono"><tspan class="prompt">$</tspan> <tspan class="cmd">curl -s -H "Authorization: Bearer dummy" http://127.0.0.1:48921/v1/charges</tspan></text>
+      <rect x="0" y="148" width="900" height="96" rx="10" fill="#18221C" stroke="#237140" stroke-width="1.2"/>
+      <text x="20" y="178" class="mono ok">HTTP/1.1 200 OK   (real key injected on api.stripe.com · dummy header stripped)</text>
+      <text x="20" y="206" class="mono cmd">{"object":"list","data":[{"id":"ch_3Q9a...","amount":2400}],"echo":"[passhold:Stripe test/key]"}</text>
+      <text x="20" y="230" class="mono muted">  response headers &amp; body scrubbed before reaching the caller</text>
+    </g>
+
+    <g class="a-s2c">
+      <text x="0" y="280" class="mono"><tspan class="prompt">$</tspan> <tspan class="cmd">curl -s -X POST http://127.0.0.1:48921/v1/refunds</tspan></text>
+      <text x="0" y="306" class="mono err">HTTP/1.1 403 Forbidden · method POST denied by --read-only policy</text>
+    </g>
+  </g>
+
+  <!-- SCENE 3: LOCAL MCP + HUMAN APPROVAL -->
+  <g class="a-s3" transform="translate(30, 84)">
+    <text x="0" y="0" class="sans" fill="#6B94E6" font-size="12" font-weight="700" letter-spacing="0.06em">STEP 3 · LOCAL STDIO MCP (io.github.keyrook/passhold) + HUMAN APPROVAL</text>
+
+    <!-- Left terminal column -->
+    <text x="0" y="38" class="mono"><tspan class="prompt">mcp</tspan> <tspan class="cmd">→ tools/call  http_request</tspan></text>
+    <text x="0" y="64" class="mono muted">  item:   "Stripe test"  (Agent Vault: Dev)</text>
+    <text x="0" y="88" class="mono muted">  url:    GET https://api.stripe.com/v1/balance</text>
+    <text x="0" y="112" class="mono muted">  reason: "Verify sandbox balance after webhook test"</text>
+
+    <text x="0" y="152" class="mono warn">⏳ Waiting for human approval (Chrome / Firefox / Android / CLI)…</text>
+
+    <g class="a-ok">
+      <rect x="0" y="176" width="510" height="148" rx="10" fill="#18221C" stroke="#237140" stroke-width="1.2"/>
+      <text x="18" y="206" class="mono ok">✓ Approved once by owner · signed audit entry recorded</text>
+      <text x="18" y="236" class="mono cmd">{"status":200,"body":{"available":[{"amount":48200,"currency":"usd"}]}}</text>
+      <text x="18" y="264" class="mono muted">  Redacted matches: [passhold:Stripe test/key]</text>
+      <text x="18" y="290" class="mono muted">  Personal vault keys held by this machine: 0</text>
+      <text x="18" y="312" class="mono ok">  Plaintext secrets seen by agent: 0</text>
+    </g>
+
+    <!-- Right Passhold Extension Approval Card -->
+    <g class="a-pop" transform="translate(540, 26)">
+      <rect x="0" y="0" width="360" height="304" rx="12" class="card"/>
+      <rect x="0" y="0" width="360" height="44" rx="12" fill="#F2EDE3"/>
+      <rect x="0" y="32" width="360" height="12" fill="#F2EDE3"/>
+      <line x1="0" y1="44" x2="360" y2="44" stroke="#E5DFD3" stroke-width="1"/>
+      <circle cx="22" cy="22" r="9" fill="#3465CE"/>
+      <text x="22" y="26" text-anchor="middle" fill="#FAF7F0" class="sans" font-size="11" font-weight="700">P</text>
+      <text x="40" y="26" class="sans card-ink" font-size="13" font-weight="700">Passhold · Approval request</text>
+
+      <text x="18" y="72" class="sans card-muted" font-size="11" font-weight="600">MACHINE &amp; AGENT VAULT</text>
+      <text x="18" y="92" class="sans card-ink" font-size="13" font-weight="600">Workstation  ·  Dev / Stripe test</text>
+
+      <text x="18" y="122" class="sans card-muted" font-size="11" font-weight="600">REQUESTED OPERATION</text>
+      <rect x="18" y="130" width="324" height="32" rx="6" class="card-box"/>
+      <text x="28" y="150" class="mono" fill="#1E1C19" font-size="11.5">HTTP GET https://api.stripe.com/v1/balance</text>
+
+      <text x="18" y="186" class="sans card-muted" font-size="11" font-weight="600">QUOTED REASON</text>
+      <rect x="18" y="194" width="324" height="34" rx="6" class="card-box"/>
+      <text x="28" y="215" class="sans card-ink" font-size="12">"Verify sandbox balance after webhook test"</text>
+
+      <!-- Pending buttons -->
+      <g class="a-pen" transform="translate(18, 246)">
+        <rect x="0" y="0" width="156" height="38" rx="8" class="btn-approve"/>
+        <text x="78" y="24" text-anchor="middle" fill="#FAF7F0" class="sans" font-size="13" font-weight="700">Approve once</text>
+        <rect x="168" y="0" width="74" height="38" rx="8" class="btn-deny"/>
+        <text x="205" y="24" text-anchor="middle" class="sans card-ink" font-size="12" font-weight="600">15m</text>
+        <rect x="250" y="0" width="74" height="38" rx="8" class="btn-deny"/>
+        <text x="287" y="24" text-anchor="middle" fill="#BD3B2E" class="sans" font-size="12" font-weight="600">Deny</text>
+      </g>
+
+      <!-- Approved confirmation state -->
+      <g class="a-ok" transform="translate(18, 246)">
+        <rect x="0" y="0" width="324" height="38" rx="8" fill="#EEF7F1" stroke="#2E9D57" stroke-width="1.5"/>
+        <text x="162" y="24" text-anchor="middle" fill="#1E5B35" class="sans" font-size="13" font-weight="700">✓ Approved once · key released sealed</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- Footer bar -->
+  <line x1="2" y1="466" x2="958" y2="466" stroke="#2A2723" stroke-width="1"/>
+  <text x="30" y="490" class="mono muted">brew install keyrook/tap/passhold-cli   ·   npm i -g @keyrook/passhold-cli</text>
+  <text x="930" y="490" text-anchor="end" class="sans" fill="#6B94E6" font-size="12" font-weight="600">keyrook.com/agents</text>
+</svg>
