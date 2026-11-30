@@ -634,7 +634,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Inloggad med {provider} som {name} ({email})',
   'provider.newTitle': 'Skapa ditt Keyrook-konto',
   'provider.newBody':
-    'Du loggar in med {provider} som {email}. Kontot har inget lösenord: {provider} loggar in dig. På en annan dator släpper en webbläsare som redan är inloggad in den – eller gör det återställningsnyckeln du får härnäst.',
+    'Du loggade in med {provider} som {email}, vilket bekräftar att det är du. Välj nu kontots lösenord: på en annan dator är det det som öppnar Passhold, som för ett konto skapat med en e-postadress.',
   'provider.joinTitle': 'Släpp in den här webbläsaren',
   'provider.joinBody':
     '{email} är inloggad här, men nyckeln som öppnar dina inloggningar finns på dina andra datorer. Öppna Passhold på en av dem – Inställningar, Konto och synkronisering – och släpp in den här webbläsaren.',
@@ -647,6 +647,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} skapades i Keyrook Authenticator innan varje Keyrook-app hade en egen nyckel. Passhold kan ge den en nu, när du bekräftar med {provider} igen; inget i Authenticator ändras.',
   'provider.confirmWith': 'Bekräfta med {provider}',
+  'provider.noneOpen': 'Ingen annan webbläsare är inloggad på Passhold som {email} just nu, så ingen kan släppa in den här. Kontots återställningsnyckel öppnar det.',
   'provider.noKeyYet':
     'Passhold har ännu inte varit inloggad på {email} någonstans, så ingen annan webbläsare kan släppa in den här. Kontots återställningsnyckel öppnar det.',
   'passkey.onLabel': 'Nya datorer öppnas med din åtkomstnyckel',

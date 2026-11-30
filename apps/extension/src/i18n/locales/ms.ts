@@ -629,7 +629,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Log masuk dengan {provider} sebagai {name} ({email})',
   'provider.newTitle': 'Cipta akaun Keyrook anda',
   'provider.newBody':
-    'Anda log masuk dengan {provider} sebagai {email}. Akaun ini tiada kata laluan: {provider} yang log masuk anda. Pada komputer lain, pelayar yang sudah log masuk membenarkannya masuk — atau kunci pemulihan yang anda dapat seterusnya berbuat demikian.',
+    'Anda log masuk dengan {provider} sebagai {email}, dan ini mengesahkan bahawa ini memang anda. Sekarang pilih kata laluan akaun: pada komputer lain, kata laluan inilah yang membuka Passhold, seperti akaun yang dibuat dengan alamat e-mel.',
   'provider.joinTitle': 'Benarkan pelayar ini masuk',
   'provider.joinBody':
     '{email} sudah log masuk di sini, tetapi kunci yang membuka log masuk anda berada pada komputer anda yang lain. Buka Passhold pada salah satunya — Tetapan, Akaun & penyegerakan — dan benarkan pelayar ini masuk.',
@@ -642,6 +642,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} dibuat dalam Keyrook Authenticator sebelum setiap aplikasi Keyrook mempunyai kuncinya sendiri. Passhold boleh memberinya satu sekarang, sebaik anda mengesahkan sekali lagi dengan {provider}; tiada apa dalam Authenticator berubah.',
   'provider.confirmWith': 'Sahkan dengan {provider}',
+  'provider.noneOpen': 'Tiada pelayar lain yang log masuk ke Passhold sebagai {email} sekarang, jadi tiada yang boleh membenarkan pelayar ini masuk. Kunci pemulihan akaun membukanya.',
   'provider.noKeyYet':
     'Passhold belum pernah log masuk ke {email} di mana-mana lagi, jadi tiada pelayar lain boleh membenarkan pelayar ini masuk. Kunci pemulihan akaun membukanya.',
   'passkey.onLabel': 'Komputer baharu dibuka dengan kunci laluan anda',

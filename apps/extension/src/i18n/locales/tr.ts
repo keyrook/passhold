@@ -632,7 +632,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': '{name} ({email}) olarak {provider} ile oturum açıldı',
   'provider.newTitle': 'Keyrook hesabınızı oluşturun',
   'provider.newBody':
-    '{provider} ile {email} olarak oturum açıyorsunuz. Hesabın parolası yok: {provider} sizi oturum açtırır. Başka bir bilgisayarda, zaten oturum açık bir tarayıcı sizi içeri alır — ya da sonra alacağınız kurtarma anahtarı.',
+    '{email} olarak {provider} ile oturum açtınız; bu, siz olduğunuzu doğrular. Şimdi hesabın parolasını seçin: başka bir bilgisayarda Passhold’u açan odur, e-posta adresiyle oluşturulan bir hesapta olduğu gibi.',
   'provider.joinTitle': 'Bu tarayıcının girmesine izin verin',
   'provider.joinBody':
     '{email} burada oturum açık, ama giriş bilgilerinizi açan anahtar diğer bilgisayarlarınızda. Bunlardan birinde Passhold’u açın — Ayarlar, Hesap ve eşitleme — ve bu tarayıcının girmesine izin verin.',
@@ -645,6 +645,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} hesabı, her Keyrook uygulamasının kendi anahtarı olmadan önce Keyrook Authenticator’da oluşturuldu. Passhold ona şimdi bir tane verebilir, {provider} ile bir kez daha onayladığınızda; Authenticator’da hiçbir şey değişmez.',
   'provider.confirmWith': '{provider} ile onayla',
+  'provider.noneOpen': 'Şu anda Passhold’da {email} olarak oturum açmış başka bir tarayıcı yok, bu yüzden hiçbiri bu tarayıcının girmesine izin veremez. Hesabın kurtarma anahtarı onu açar.',
   'provider.noKeyYet':
     'Passhold henüz hiçbir yerde {email} olarak oturum açmadı, bu yüzden başka hiçbir tarayıcı bu tarayıcının girmesine izin veremez. Hesabın kurtarma anahtarı onu açar.',
   'passkey.onLabel': 'Yeni bilgisayarlar geçiş anahtarınızla açılır',

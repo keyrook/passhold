@@ -1,5 +1,17 @@
 # Passhold CLI: changes
 
+## 0.6.1
+
+- **Writes wait while Passhold's key is being replaced:** when the Keyrook
+  account asks for a new key (after an emergency contact's access is
+  withdrawn, or a recovery key that may have been seen), `create`, `edit`,
+  `delete` and every other change stop with a message saying why, so nothing
+  new is sealed under the key being retired. Reading keeps working. Open
+  Passhold in the browser to let it replace the key, then sign in here again.
+- **`passhold send` asks first:** it reads whether Keyrook offers Send, and
+  files in one (`/providers`), and says so before a copy's password is typed
+  or anything is sealed, rather than after the server refuses.
+
 ## 0.6.0
 
 - **`get_totp` MCP tool (tool #9):** Computes short-lived RFC 6238 2FA codes

@@ -44,16 +44,22 @@ export function EditScreen({
   const [folder, setFolder] = useState(item?.folder ?? defaultFolder);
   const [generating, setGenerating] = useState(false);
   const [generator, setGenerator] = useState<GeneratorOptions>(settings.generator);
+  const [drawn, setDrawn] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
   const change = useChange();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim() && !username.trim() && !password) {
+    // Saved with the generator open and the field as it was: the password on
+    // screen is the one meant. Without this, a person who saw a strong password
+    // and pressed Save got a login with none, or the old one, and set the
+    // drawn one on the site. A password typed into the field is theirs and wins.
+    const kept = generating && drawn !== null && password === (item?.password ?? '') ? drawn : password;
+    if (!title.trim() && !username.trim() && !kept) {
       setError(t('edit.empty'));
       return;
     }
-    const draft = { title, username, password, urls: urls.split('\n'), notes, favorite: item?.favorite ?? false, folder, fields };
+    const draft = { title, username, password: kept, urls: urls.split('\n'), notes, favorite: item?.favorite ?? false, folder, fields };
     void run(async () => {
       if (generator !== settings.generator) {
         await send({ type: 'vault/mutate', mutation: { op: 'settings/update', patch: { generator } } });
@@ -95,6 +101,7 @@ export function EditScreen({
             <Generator
               options={generator}
               onOptions={setGenerator}
+              onShown={setDrawn}
               onUse={(next) => {
                 setPassword(next);
                 setGenerating(false);

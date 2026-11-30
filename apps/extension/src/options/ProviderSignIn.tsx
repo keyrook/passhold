@@ -13,6 +13,7 @@ import { BRAND_ICONS } from '../ui/brand-icons.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
 import { SecondStepForm } from './SecondStep.js';
 import { StartOver, type StartedOver } from './StartOver.js';
+import { Recover } from './AccountPanel.js';
 
 export const PROVIDER_NAME: Record<SignInProvider, MessageKey> = { google: 'provider.google', github: 'provider.github' };
 
@@ -581,6 +582,30 @@ function LetMeIn({
 
   if (over) return <StartOver email={view.email} fixed method="provider" onDone={onStartedOver} onBack={() => setOver(false)} />;
 
+  // An account with a password takes its recovery key as "Forgot the password?" does: with the emailed code
+  // and a new password, which the vault here then opens with. Let in by the key alone, this browser would be
+  // left to open with a code made up for it — a second password for one account.
+  if (view.password && withKey) {
+    return (
+      <div className="flex flex-col gap-3" data-testid="provider-recover">
+        <h2 className="text-[17px] font-semibold">{t('account.forgot')}</h2>
+        <Recover
+          email={view.email}
+          fixed
+          bare
+          onBack={() => setWithKey(false)}
+          submit={async (email, code, recoveryKey, next) => {
+            const { joined } = await send({ type: 'account/recover', email, code, recoveryKey, password: next });
+            // Signed in anew with the new password: the session Google gave is not needed any more.
+            await send({ type: 'provider/cancel' }).catch(() => undefined);
+            onIn(joined, next);
+          }}
+          onStartedOver={onStartedOver}
+        />
+      </div>
+    );
+  }
+
   if (view.password && !withKey) {
     return (
       <form onSubmit={submitPassword} className="flex flex-col gap-3" data-testid="provider-password">
@@ -620,7 +645,12 @@ function LetMeIn({
     <div className="flex flex-col gap-3">
       <h2 className="text-[17px] font-semibold">{t('provider.joinTitle')}</h2>
       <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
-        {canPair ? t('provider.joinBody', { email: view.email }) : t('provider.noKeyYet', { email: view.email })}
+        {canPair
+          ? t('provider.joinBody', { email: view.email })
+          : // Some Passhold has the key, but none is signed in now to let this one in.
+            view.keyed
+            ? t('provider.noneOpen', { email: view.email })
+            : t('provider.noKeyYet', { email: view.email })}
       </p>
       {withKey ? (
         <form onSubmit={submitKey} className="flex flex-col gap-3">

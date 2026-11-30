@@ -646,7 +646,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Conectat cu {provider} ca {name} ({email})',
   'provider.newTitle': 'Creați-vă contul Keyrook',
   'provider.newBody':
-    'Vă conectați cu {provider} ca {email}. Contul nu are parolă: {provider} vă conectează. Pe alt computer, un browser deja conectat vă lasă înăuntru – sau cheia de recuperare pe care o primiți acum.',
+    'V-ați conectat cu {provider} ca {email}, ceea ce confirmă că sunteți dumneavoastră. Acum alegeți parola contului: pe alt computer, ea deschide Passhold, ca la un cont creat cu o adresă de e-mail.',
   'provider.joinTitle': 'Lăsați acest browser înăuntru',
   'provider.joinBody':
     '{email} este conectat aici, dar cheia care deschide autentificările dvs. se află pe celelalte computere. Deschideți Passhold pe unul dintre ele – Setări, Cont și sincronizare – și lăsați acest browser înăuntru.',
@@ -659,6 +659,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} a fost creat în Keyrook Authenticator înainte ca fiecare aplicație Keyrook să aibă o cheie proprie. Passhold îi poate da una acum, odată ce confirmați din nou cu {provider}; nimic din Authenticator nu se schimbă.',
   'provider.confirmWith': 'Confirmați cu {provider}',
+  'provider.noneOpen': 'Acum niciun alt browser nu este conectat la Passhold ca {email}, așa că niciunul nu poate lăsa acest browser înăuntru. Cheia de recuperare a contului îl deschide.',
   'provider.noKeyYet':
     'Passhold nu a fost încă conectat la {email} nicăieri, așa că niciun alt browser nu poate să vă lase pe acesta înăuntru. Cheia de recuperare a contului îl deschide.',
   'passkey.onLabel': 'Computerele noi se deschid cu cheia dvs. de acces',

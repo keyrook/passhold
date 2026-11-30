@@ -28,6 +28,8 @@ export interface WebSession {
 export interface Ways {
   password: boolean;
   recoveryKey: boolean;
+  /** Whether the account has a passkey of its own: with none, a locked tab offers no passkey at all. */
+  passkey: boolean;
 }
 
 export type WebRequest =

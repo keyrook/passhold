@@ -651,7 +651,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Prihlásený cez {provider} ako {name} ({email})',
   'provider.newTitle': 'Vytvorte si účet Keyrook',
   'provider.newBody':
-    'Prihlasujete sa cez {provider} ako {email}. Účet nemá heslo: prihlási vás {provider}. Na inom počítači ho pustí prehliadač, ktorý je už prihlásený – alebo obnovovací kľúč, ktorý dostanete ďalej.',
+    'Prihlásili ste sa cez {provider} ako {email}, čo potvrdzuje, že ste to vy. Teraz zvoľte heslo účtu: na inom počítači otvára Passhold, rovnako ako pri účte založenom s e-mailovou adresou.',
   'provider.joinTitle': 'Pustiť tento prehliadač dnu',
   'provider.joinBody':
     '{email} je tu prihlásený, ale kľúč, ktorý otvára vaše prihlásenia, je na vašich ďalších počítačoch. Otvorte Passhold na jednom z nich – Nastavenia, Účet a synchronizácia – a pustite tento prehliadač dnu.',
@@ -664,6 +664,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} bol vytvorený v Keyrook Authenticator ešte predtým, než mala každá aplikácia Keyrook vlastný kľúč. Passhold mu teraz môže dať jeden, keď znova potvrdíte cez {provider}; v Authenticatore sa nič nemení.',
   'provider.confirmWith': 'Potvrdiť cez {provider}',
+  'provider.noneOpen': 'Teraz nie je žiadny iný prehliadač prihlásený do Passhold ako {email}, takže tento nemá kto pustiť dnu. Otvorí ho obnovovací kľúč účtu.',
   'provider.noKeyYet':
     'Passhold ešte nebol prihlásený do {email} nikde, takže žiadny iný prehliadač nemôže tento pustiť dnu. Otvorí ho obnovovací kľúč účtu.',
   'passkey.onLabel': 'Nové počítače sa otvárajú vaším prístupovým kľúčom',

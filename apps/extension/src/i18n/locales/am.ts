@@ -674,7 +674,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'በ{provider} እንደ {name} ({email}) ገብተዋል',
   'provider.newTitle': 'የKeyrook መለያዎን ይፍጠሩ',
   'provider.newBody':
-    'በ{provider} እንደ {email} እየገቡ ነው። መለያው የይለፍ ቃል የለውም፦ {provider} ይገባዎታል። በሌላ ኮምፒውተር ቀድሞ የገባ አሳሽ ያስገባዎታል – ወይም ቀጥሎ የሚያገኙት የመልሶ ማግኛ ቁልፍ ያስገባዎታል።',
+    'በ{provider} እንደ {email} ገብተዋል፤ ይህም እርስዎ መሆንዎን ያረጋግጣል። አሁን የመለያውን የይለፍ ቃል ይምረጡ፦ በሌላ ኮምፒውተር ላይ Passholdን የሚከፍተው እሱ ነው፣ በኢሜይል አድራሻ ለተሰራ መለያ እንደሚሆነው።',
   'provider.joinTitle': 'ይህ አሳሽ እንዲገባ ይፍቀዱ',
   'provider.joinBody':
     '{email} እዚህ ገብቷል፣ ግን የመግቢያ መረጃዎችዎን የሚከፍተው ቁልፍ በሌሎች ኮምፒውተሮችዎ ላይ ነው። ከእነሱ በአንዱ Passholdን ይክፈቱ – ቅንብሮች፣ መለያ እና ማመሳሰል – እና ይህ አሳሽ እንዲገባ ይፍቀዱ።',
@@ -687,6 +687,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} እያንዳንዱ የKeyrook መተግበሪያ የራሱ ቁልፍ ከመያዙ በፊት በKeyrook Authenticator ተፈጥሯል። Passhold አሁን ቁልፍ ሊሰጠው ይችላል፣ {provider}ን እንደገና ካረጋገጡ በኋላ፤ በAuthenticator ምንም አይለወጥም።',
   'provider.confirmWith': 'በ{provider} ያረጋግጡ',
+  'provider.noneOpen': 'አሁን Passholdን እንደ {email} የገባ ሌላ አሳሽ የለም፣ ስለዚህ ይህን ሊያስገባ የሚችል የለም። የመለያው መልሶ ማግኛ ቁልፍ ይከፍታል።',
   'provider.noKeyYet':
     'Passhold በ{email} ቦታ ገና ያልገባ ስለሆነ ሌላ አሳሽ ይህን ሊያስገባ አይችልም። የመለያው መልሶ ማግኛ ቁልፍ ይከፍታል።',
   'passkey.onLabel': 'አዲስ ኮምፒውተሮች በይለፍ ቁልፍዎ ይከፈታሉ',

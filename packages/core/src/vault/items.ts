@@ -273,6 +273,8 @@ function cleanAccount(value: unknown): AccountLink | null {
     passkey: short(raw.passkey, 512),
     ...(keyed && raw.plan !== undefined ? { plan: readPlan(raw.plan) } : {}),
     ...(keyed && typeof raw.plansOffered === 'boolean' ? { plansOffered: raw.plansOffered } : {}),
+    ...(keyed && typeof raw.sendOffered === 'boolean' ? { sendOffered: raw.sendOffered } : {}),
+    ...(keyed && typeof raw.sendFilesOffered === 'boolean' ? { sendFilesOffered: raw.sendFilesOffered } : {}),
     ...(keyed ? filesToDeleteOf(raw.filesToDelete) : {}),
   };
 }

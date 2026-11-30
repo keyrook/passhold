@@ -450,6 +450,13 @@ export interface AccountLink {
    */
   plansOffered?: boolean;
   /**
+   * Whether that server made Sends when it last said
+   * (`sendOfferedFromProviders`), and took files in them: until it does, no
+   * Send is shown, on any plan. None before the first answer, which is no.
+   */
+  sendOffered?: boolean;
+  sendFilesOffered?: boolean;
+  /**
    * Files no item names any more — a trash emptied, a file taken off — still
    * to delete in the account, so a delete that could not reach it is tried
    * again at the next sync rather than left taking room. Absent for none.

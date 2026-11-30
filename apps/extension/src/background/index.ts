@@ -189,6 +189,7 @@ import {
   planAllows,
   planFromBilling,
   plansOfferedFromBilling,
+  sendOfferedFromProviders,
   type CopyLabels,
   type LinkedCodes,
   applyMutation as applyChange,
@@ -287,7 +288,7 @@ import {
 } from '../lib/messaging.js';
 import { browserName, deviceLabel, deviceUnsupported, systemOf } from '../lib/name.js';
 import { answered as ratingAnswered, loadRating, recordFill, shouldAsk, snooze as snoozeRating, updateRating } from '../lib/rating.js';
-import { allows, planOf, planView } from '../lib/plan.js';
+import { allows, planOf, planView, sendOffered } from '../lib/plan.js';
 import { createSerialiser } from '../lib/serial.js';
 import {
   clearDevice,
@@ -386,6 +387,7 @@ import {
   recoverRootReset,
   requestPairing,
   secondStepPasskeyOptions,
+  serverOffers,
   logout,
   prelogin,
   pull,
@@ -545,6 +547,19 @@ async function setAgentsBadge(count: number): Promise<void> {
 function noteAgentsOverview<T extends { status: string; requests?: readonly unknown[]; inbox?: readonly unknown[] }>(overview: T): T {
   void setAgentsBadge(overview.status === 'open' ? (overview.requests?.length ?? 0) + (overview.inbox?.length ?? 0) : 0);
   return overview;
+}
+
+/**
+ * Whether agents were turned on for this account somewhere else — the
+ * command line, the web vault — asked at a sync, which talks to the server
+ * anyway, and kept once they are (`withAgents` saves what it opened). Opening
+ * the popup then asks only for an account that has them (`agents/pending`).
+ */
+async function learnAgents(): Promise<void> {
+  const link = (await current())?.data.account;
+  if (!link?.tokens || link.agents) return;
+  const { count } = await withAgents((ctx) => agentsPendingCount(ctx)).catch(() => ({ count: 0 }));
+  if (count) await setAgentsBadge(count);
 }
 
 async function refreshAgentsBadge(): Promise<void> {
@@ -1303,6 +1318,7 @@ function syncNow(): Promise<SyncResult> {
     .then(async (result) => {
       // Inside the sync, not after it: nothing else the person does starts while these still use the session.
       await besideTheVault();
+      await learnAgents();
       return result;
     })
     .finally(() => {
@@ -1335,6 +1351,10 @@ async function besideTheVault(): Promise<void> {
           });
           await keepPlan(productKey.accountId, billing ? planFromBilling(billing) : undefined, billing ? plansOfferedFromBilling(billing) : false);
         })(),
+        // Whether the server makes Sends: production keeps them off, and refuses
+        // every one, so no plan's Send shows until it says yes. One that cannot
+        // be asked leaves the last answer standing.
+        (async () => keepSendOffered(productKey.accountId, sendOfferedFromProviders(await serverOffers())))(),
         // And the link's codes, read now so that opening a login asks the server nothing.
         (async () => keepLinked(productKey.accountId, await readLinkedCodes(api, productKey)))(),
         // Files no item names any more, now that the records that named them have gone up; and uploads a page gave up on.
@@ -3173,6 +3193,17 @@ async function keepPlan(accountId: string, plan: Plan | undefined, offered: bool
   });
 }
 
+/** Whether the server makes Sends, and takes files in them, kept on the account link beside the plan: what the pages offer. */
+async function keepSendOffered(accountId: string, offered: { send: boolean; sendFiles: boolean }): Promise<void> {
+  await serial(async () => {
+    const open = await requireUnlocked();
+    const account = open.data.account;
+    if (!account || account.accountId !== accountId) return;
+    if (account.sendOffered === offered.send && account.sendFilesOffered === offered.sendFiles) return;
+    await commit(open, { ...open.data, account: { ...account, sendOffered: offered.send, sendFilesOffered: offered.sendFiles } }, true);
+  });
+}
+
 /** The link's codes as they were read, kept for the pages to be shown from (`loadLinked`): the secrets never leave this worker. */
 async function keepLinked(accountId: string, codes: LinkedCodes): Promise<HeldCodes> {
   const held: HeldCodes = { accountId, status: codes.status, codes: codes.status === 'open' ? codes.codes : [] };
@@ -3222,11 +3253,13 @@ const SEND_PAGE = __KEYROOK_SEND_PAGE__;
 async function makeSend(request: Extract<Request, { type: 'send/create' }>): Promise<SentView> {
   const vault = await requireUnlocked();
   // Before the proof is asked for and anything is sealed: a plan without Send
-  // is told so here, not after its owner typed a password for nothing.
+  // is told so here, not after its owner typed a password for nothing; and so
+  // is a server that makes none, which would refuse it after.
   if (!allows(vault.data, 'send')) fail('error.notOnPlan');
+  if (!sendOffered(vault.data).send) fail('error.notOffered');
   checkSendTerms(vault.data, request);
   // A login's password leaves the vault in it, readable by whoever has the link: proof first, as for an export.
-  if (!request.proof) fail('error.wrongPassword');
+  if (!request.proof) failWrongSecret(vault.file);
   await prove(vault, request.proof);
   const body = { item: loginCopy(anyLogin(vault.data, String(request.itemId)), copyLabels(request.labels)) };
   const password = typeof request.password === 'string' && request.password ? request.password : undefined;
@@ -3253,10 +3286,13 @@ async function beginSend(request: Extract<Request, { type: 'send/begin' }>): Pro
   const vault = await requireUnlocked();
   // Asked before the server is: Passhold must not learn the plan from a refusal.
   if (!allows(vault.data, 'send')) fail('error.notOnPlan');
+  const offered = sendOffered(vault.data);
+  if (!offered.send) fail('error.notOffered');
   const given = (request.send ?? {}) as Partial<SendRequest>;
   checkSendTerms(vault.data, { opens: given.opens, lifetime: given.lifetime });
   const files = Array.isArray(given.files) ? given.files : [];
   if (files.length > 0 && !allows(vault.data, 'files')) fail('error.notOnPlan');
+  if (files.length > 0 && !offered.sendFiles) fail('error.notOffered');
   if (files.length > SEND_FILES) fail('error.sendFailed');
   for (const file of files) {
     if (typeof file?.id !== 'string' || !FILE_ID.test(file.id) || !Number.isSafeInteger(file.size) || file.size <= 0 || file.size > MAX_SEALED_FILE) fail('error.fileTooLarge');
@@ -3657,6 +3693,7 @@ function removeVault(): Promise<void> {
  * while the server was answering is in the vault, and goes out next round.
  */
 async function runSync(): Promise<SyncResult> {
+  await replaceWhenAsked().catch(() => undefined);
   const start = await current();
   const link = start?.data.account;
   if (!link?.tokens || !link.productKey) return { removed: 0, skipped: 0 };
@@ -3698,6 +3735,73 @@ async function runSync(): Promise<SyncResult> {
       });
     }
     accountFailure(error);
+  }
+}
+
+/**
+ * Passhold's key replaced when the account asks for it (`box.mustReplace`) at
+ * a sync, not only as a sign-in opens the key: the server asks once a contact
+ * who was handed the key has their emergency access withdrawn, and a browser
+ * signed in for weeks would otherwise go on sealing every login under a key
+ * someone else held. The steps are the sign-in's (`settled`): the new key,
+ * the link's key and agents moved to it, each family's member key put under
+ * it by the flow; the key before is kept, and every record goes up again
+ * under the new one before the round lets it go (`syncOwnRecords`).
+ *
+ * The server is not trusted to ask well. Asked of a generation this browser
+ * does not hold, it replaces nothing; and never while a key before is still
+ * held, since records sealed under it may not all have gone up again: a second
+ * replacement would let it go with them. A server that asks again is answered
+ * at a round after. Whatever fails, the sync goes on with the key it has.
+ */
+async function replaceWhenAsked(): Promise<void> {
+  const open = await current();
+  const link = open?.data.account;
+  const productKey = await productKeyOf(link);
+  if (!link?.tokens || !link.productKey || !productKey || link.previousKey) return;
+  const session = connect(link.tokens);
+  let replaced: Awaited<ReturnType<typeof settled>> | null = null;
+  try {
+    const state = await session.api.accountKeys();
+    if (!state.box?.mustReplace || state.box.keyGeneration !== productKey.keyGeneration) return;
+    replaced = await settled(session.api, { status: 'open', productKey, rootChanged: false, mustReplace: true, rootSeen: [] }, link);
+  } finally {
+    // In the same commit as the key: tokens refreshed during the replacement and not kept would be spent
+    // again at the next request, and the server ends a session whose spent token comes back.
+    const tokens = session.tokens();
+    await serial(async () => {
+      const now = await current();
+      const account = now?.data.account;
+      if (!now || !account || account.productKey !== link.productKey) return;
+      if (replaced) {
+        const { product, previousKey, previousKeyGeneration, agentsMovePending, agents } = replaced;
+        const { previousKeyGeneration: _was, agentsMovePending: _pending, ...rest } = account;
+        await commit(
+          now,
+          {
+            ...now.data,
+            account: {
+              ...rest,
+              ...(await keyFields(product)),
+              previousKey: previousKey ? await exportDataKey(previousKey) : null,
+              ...(previousKey && previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+              ...(agentsMovePending ? { agentsMovePending: true } : {}),
+              ...(agents ? { agents } : {}),
+              ...(tokens ? { tokens } : {}),
+              // Every record goes up again, sealed under the new key, as a sign-in that replaced it sends them.
+              known: resendAll(account.known),
+              // A passkey that opened the key before opens nothing now, and is set up again.
+              passkey: null,
+            },
+          },
+          true,
+        );
+        // The key the server now names is this one: what the pages show of the account follows.
+        broadcast();
+      } else if (tokens && tokens.refreshToken !== account.tokens?.refreshToken) {
+        await commit(now, { ...now.data, account: { ...account, tokens } }, true);
+      }
+    });
   }
 }
 
@@ -3810,8 +3914,12 @@ function typed(file: Pick<VaultFile, 'secret'>, input: string): string {
   return secretOf(file) === 'recoveryKey' ? (normaliseRecoveryKey(input) ?? input) : input;
 }
 
-function failWrongSecret(file: Pick<VaultFile, 'secret'>): never {
-  fail(secretOf(file) === 'recoveryKey' ? 'error.wrongRecoveryKey' : 'error.wrongPassword');
+function failWrongSecret(file: Pick<VaultFile, 'secret' | 'passwordIs'>): never {
+  if (secretOf(file) === 'recoveryKey') fail('error.wrongRecoveryKey');
+  // In the words the field used: a vault that opens with the account's
+  // password has no master password, and saying one was wrong sends its
+  // owner looking for a password that does not exist.
+  fail(passwordNameOf(file) === 'account' ? 'error.accountPasswordWrong' : 'error.wrongPassword');
 }
 
 /**
@@ -4490,6 +4598,10 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'agents/view':
       return withAgents((ctx) => agentsView(ctx)).then(noteAgentsOverview);
     case 'agents/pending':
+      // Asked as the popup and Settings open: with agents never seen on for this account, nothing is
+      // asked of the server, which would otherwise learn each time Passhold is opened. A sync learns
+      // when they are turned on elsewhere (`learnAgents`).
+      if (!(await current())?.data.account?.agents) return { count: 0 };
       return withAgents((ctx) => agentsPendingCount(ctx)).then((res) => {
         void setAgentsBadge(res.count);
         return res;

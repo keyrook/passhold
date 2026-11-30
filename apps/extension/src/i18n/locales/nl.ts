@@ -633,7 +633,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Aangemeld met {provider} als {name} ({email})',
   'provider.newTitle': 'Maak je Keyrook-account',
   'provider.newBody':
-    'Je meldt je aan met {provider} als {email}. Het account heeft geen wachtwoord: {provider} meldt je aan. Op een andere computer laat een browser die al is aangemeld je erin — of de herstelsleutel die je hierna krijgt, doet dat.',
+    'Je hebt je aangemeld met {provider} als {email}, en daarmee is bevestigd dat jij het bent. Kies nu het wachtwoord van het account: op een andere computer opent het Passhold, net als bij een account dat met een e-mailadres is gemaakt.',
   'provider.joinTitle': 'Laat deze browser toe',
   'provider.joinBody':
     '{email} is hier aangemeld, maar de sleutel die je inloggegevens opent, staat op je andere computers. Open Passhold op een ervan — Instellingen, Account en synchronisatie — en laat deze browser toe.',
@@ -646,6 +646,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} is gemaakt in Keyrook Authenticator voordat elke Keyrook-app een eigen sleutel had. Passhold kan er nu een geven, zodra je opnieuw bevestigt met {provider}; er verandert niets in Authenticator.',
   'provider.confirmWith': 'Bevestigen met {provider}',
+  'provider.noneOpen': 'Er is nu geen andere browser bij Passhold aangemeld als {email}, dus niemand kan deze toelaten. De herstelsleutel van het account opent het.',
   'provider.noKeyYet':
     'Passhold is nog nergens aangemeld bij {email}, dus geen andere browser kan deze toelaten. De herstelsleutel van het account opent het.',
   'passkey.onLabel': 'Nieuwe computers openen met je toegangssleutel',

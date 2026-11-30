@@ -15,6 +15,7 @@ import { pendingWords } from '../ui/pending.js';
 import { FamilyNotices } from '../ui/FamilyNotices.js';
 import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext, type SharedVault } from '../ui/place.js';
 import { FilesContext } from '../ui/Files.js';
+import { sendShown, usePlan } from '../ui/plan.js';
 import { entriesOf, NONE_OF, walletLine, walletName } from '../ui/wallet.js';
 import { WalletMark } from '../ui/WalletMark.js';
 import { ProviderButtons } from '../options/ProviderSignIn.js';
@@ -92,6 +93,7 @@ function PlaceScreen({
   onPlace: (place: VaultPlace | null, open?: string | null) => void;
 }) {
   const linked = account !== null;
+  const plan = usePlan();
   const t = useT();
   const viewOnly = useContext(ViewOnlyContext);
   const [view, setView] = useState<View>(opening ? { name: 'item', id: opening } : { name: 'list' });
@@ -209,7 +211,8 @@ function PlaceScreen({
         <Brand>{t('vault.count', { count: live })}</Brand>
         <div className="flex items-center gap-0.5">
           {!viewOnly && <AddMenu onAdd={add} />}
-          {linked && (
+          {/* Only where the server makes Sends: production keeps them off, and the tab would hold nothing. */}
+          {linked && sendShown(plan) && (
             <Button size="sm" variant="ghost" aria-label={t('send.title')} title={t('send.title')} onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#send') })}>
               <ShareIcon className="h-[18px] w-[18px]" />
             </Button>

@@ -90,8 +90,16 @@ export interface PlanView {
   files: boolean;
   /** The breach check offered; without it, nothing of a password is sent. */
   breach: boolean;
-  /** Send offered: a text, files, or a copy of a login. */
+  /** Send made here: the server makes Sends and the plan holds them — a text, files, or a copy of a login. */
   send: boolean;
+  /**
+   * The account's server makes Sends (`GET /providers`'s `send`). Without it,
+   * no Send shows at all, nor a word that one could be bought: the server
+   * refuses every Send, whatever the plan.
+   */
+  sendOffered: boolean;
+  /** And takes files in them (`sendFiles`): without it, a Send is text or a login's copy, and no page offers a file for one. */
+  sendFiles: boolean;
   /** 2FA codes added beside logins, through the link with Keyrook Authenticator. */
   codes: boolean;
   /** Emergency access: naming a contact. Being named needs no plan. */

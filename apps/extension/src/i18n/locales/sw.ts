@@ -634,7 +634,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Umeingia kwa {provider} kama {name} ({email})',
   'provider.newTitle': 'Unda akaunti yako ya Keyrook',
   'provider.newBody':
-    'Unaingia kwa {provider} kama {email}. Akaunti haina nenosiri: {provider} inakuingiza. Kwenye kompyuta nyingine, kivinjari kilichoshaingia kinakuruhusu – au ufunguo wa urejeshaji utakaopata baadaye unafanya hivyo.',
+    'Uliingia kwa {provider} kama {email}, jambo linalothibitisha kuwa ni wewe. Sasa chagua nenosiri la akaunti: kwenye kompyuta nyingine, ndilo linalofungua Passhold, kama ilivyo kwa akaunti iliyoundwa kwa anwani ya barua pepe.',
   'provider.joinTitle': 'Ruhusu kivinjari hiki kiingie',
   'provider.joinBody':
     '{email} imeingia hapa, lakini ufunguo unaofungua akaunti zako za kuingia uko kwenye kompyuta zako nyingine. Fungua Passhold kwenye mojawapo – Mipangilio, Akaunti na usawazishaji – kisha uruhusu kivinjari hiki kiingie.',
@@ -647,6 +647,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} ilitengenezwa kwenye Keyrook Authenticator kabla kila programu ya Keyrook haijawa na ufunguo wake. Passhold inaweza kumpa sasa, ukishathibitisha tena na {provider}; hakuna kitu kwenye Authenticator kinachobadilika.',
   'provider.confirmWith': 'Thibitisha kwa {provider}',
+  'provider.noneOpen': 'Hakuna kivinjari kingine kilichoingia kwenye Passhold kama {email} sasa, kwa hiyo hakuna kinachoweza kuruhusu hiki kiingie. Ufunguo wa urejeshaji wa akaunti unaifungua.',
   'provider.noKeyYet':
     'Passhold bado haijaingia kwenye {email} popote, kwa hiyo hakuna kivinjari kingine kinachoweza kuruhusu hiki kiingie. Ufunguo wa urejeshaji wa akaunti unaifungua.',
   'passkey.onLabel': 'Kompyuta mpya hufunguka kwa passkey yako',

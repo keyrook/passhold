@@ -1,4 +1,11 @@
-import { addLogin, diskDump, expect, MASTER, openPopup, setUp, test } from './fixtures.js';
+import type { Page } from '@playwright/test';
+import { addLogin, addNew, diskDump, expect, MASTER, openPopup, setUp, test } from './fixtures.js';
+
+/** The logins as the service worker holds them, by name. */
+async function logins(page: Page): Promise<Record<string, { password: string; history: { password: string }[] }>> {
+  const status = (await page.evaluate(() => chrome.runtime.sendMessage({ type: 'vault/status' }))) as { value: { data: { items: { title: string; password: string; history: { password: string }[] }[] } } };
+  return Object.fromEntries(status.value.data.items.map((item) => [item.title, item]));
+}
 
 test('a new vault, a login in it, and nothing readable on disk', async ({ context, extensionId, worker }) => {
   const popup = await setUp(context, extensionId);
@@ -24,6 +31,45 @@ test('locks, refuses a wrong password, and opens with the right one', async ({ c
   await popup.locator('#master').fill(MASTER);
   await popup.getByRole('button', { name: 'Unlock' }).click();
   await expect(popup.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+});
+
+test('a password drawn in the generator is the one saved, unless the person typed their own', async ({ context, extensionId }) => {
+  const popup = await setUp(context, extensionId);
+
+  // Drawn, drawn again, and saved straight away: the one on screen is kept, not an empty field.
+  await addNew(popup, 'Login');
+  await popup.getByLabel('Name', { exact: true }).fill('Drawn');
+  await popup.getByRole('button', { name: 'Generate' }).click();
+  await popup.getByRole('button', { name: 'Another' }).click();
+  const drawn = (await popup.getByTestId('generated').textContent())!;
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+  expect((await logins(popup)).Drawn!.password).toBe(drawn);
+
+  // Typed into the field, then the generator opened and left: what was typed is what the person chose.
+  await addNew(popup, 'Login');
+  await popup.getByLabel('Name', { exact: true }).fill('Typed');
+  await popup.locator('#password').fill('Typed-By-Hand-7!');
+  await popup.getByRole('button', { name: 'Generate' }).click();
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect(popup.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
+  expect((await logins(popup)).Typed!.password).toBe('Typed-By-Hand-7!');
+
+  // Edited with the generator open over the old password: the new one is saved, the old one kept in its history.
+  await popup.getByRole('button', { name: /^Typed/ }).click();
+  await popup.getByRole('button', { name: 'Edit' }).click();
+  await popup.getByRole('button', { name: 'Generate' }).click();
+  const next = (await popup.getByTestId('generated').textContent())!;
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await logins(popup)).Typed!.password).toBe(next);
+  expect((await logins(popup)).Typed!.history.map((entry) => entry.password)).toContain('Typed-By-Hand-7!');
+
+  // Closed again before Save: the generator says nothing about the password.
+  await popup.getByRole('button', { name: 'Edit' }).click();
+  await popup.getByRole('button', { name: 'Generate' }).click();
+  await popup.getByRole('button', { name: 'Generate' }).click();
+  await popup.getByRole('button', { name: 'Save' }).click();
+  await expect.poll(async () => (await logins(popup)).Typed!.password).toBe(next);
 });
 
 test('the session key never reaches the disk, and locking forgets it', async ({ context, extensionId, worker }) => {

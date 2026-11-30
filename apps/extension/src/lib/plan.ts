@@ -21,6 +21,28 @@ export function plansOffered(data: Pick<VaultData, 'account'>): boolean {
   return data.account?.plansOffered === true;
 }
 
+/**
+ * Whether the account's server made Sends when it last said, and took files
+ * in them (`GET /providers`, read as Passhold syncs): never with no account,
+ * nor before its first answer. A server that makes none refuses every Send,
+ * whatever the plan holds.
+ */
+export function sendOffered(data: Pick<VaultData, 'account'>): { send: boolean; sendFiles: boolean } {
+  const send = data.account?.sendOffered === true;
+  return { send, sendFiles: send && data.account?.sendFilesOffered === true };
+}
+
 export function planView(data: Pick<VaultData, 'account'>): PlanView {
-  return { versions: allows(data, 'versions'), files: allows(data, 'files'), breach: allows(data, 'breach'), send: allows(data, 'send'), codes: allows(data, 'codes'), emergency: allows(data, 'emergency'), offered: plansOffered(data) };
+  const offers = sendOffered(data);
+  return {
+    versions: allows(data, 'versions'),
+    files: allows(data, 'files'),
+    breach: allows(data, 'breach'),
+    send: offers.send && allows(data, 'send'),
+    sendOffered: offers.send,
+    sendFiles: offers.sendFiles,
+    codes: allows(data, 'codes'),
+    emergency: allows(data, 'emergency'),
+    offered: plansOffered(data),
+  };
 }

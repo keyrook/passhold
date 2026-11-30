@@ -665,7 +665,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Sisse logitud teenusega {provider} kui {name} ({email})',
   'provider.newTitle': 'Loo oma Keyrooki konto',
   'provider.newBody':
-    'Logid sisse teenusega {provider} kui {email}. Kontol pole parooli: {provider} logib sind sisse. Teises arvutis laseb sind sisse juba sisselogitud brauser – või seda teeb järgmisena saadav taastevõti.',
+    'Logisid sisse teenusega {provider} kui {email} ja see kinnitab, et see oled sina. Vali nüüd konto parool: teises arvutis avab see Passholdi, nagu e-posti aadressiga loodud konto puhul.',
   'provider.joinTitle': 'Lase see brauser sisse',
   'provider.joinBody':
     '{email} on siin sisse logitud, aga sinu sisselogimisi avav võti asub su teistes arvutites. Ava Passhold ühes neist – Seaded, Konto ja sünkroonimine – ja lase see brauser sisse.',
@@ -678,6 +678,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} tehti Keyrook Authenticatoris enne, kui iga Keyrooki rakendusel oli oma võti. Passhold saab sellele anda ühe kohe, kui kinnitad uuesti teenusega {provider}; Authenticatoris ei muutu midagi.',
   'provider.confirmWith': 'Kinnita teenusega {provider}',
+  'provider.noneOpen': 'Praegu pole ükski teine brauser Passholdi kontole {email} sisse logitud, nii et keegi ei saa seda sisse lasta. Konto taastevõti avab selle.',
   'provider.noKeyYet':
     'Passhold pole veel kuskil kontole {email} sisse logitud, nii et ükski teine brauser ei saa seda sisse lasta. Konto taastevõti avab selle.',
   'passkey.onLabel': 'Uued arvutid avanevad sinu pääsuvõtmega',

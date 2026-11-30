@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from 'react';
 import { checkup } from '@passhold/core';
 import { useT } from '../i18n/react.js';
-import { PlanContext } from '../ui/plan.js';
+import { PlanContext, sendShown } from '../ui/plan.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { APP_NAME } from '../lib/name.js';
 import { send } from '../lib/messaging.js';
@@ -222,7 +222,7 @@ export function App() {
           </div>
 
           <nav aria-label={t('settings.title')} className="flex flex-col gap-1">
-            {TABS.filter(({ id }) => (id !== 'family' || status.data.families.length > 0) && (id !== 'agents' || status.account !== null) && (id !== 'send' || (status.account !== null && (status.plan.send || status.plan.offered)))).map(({ id, label, Icon }) => (
+            {TABS.filter(({ id }) => (id !== 'family' || status.data.families.length > 0) && (id !== 'agents' || status.account !== null) && (id !== 'send' || (status.account !== null && sendShown(status.plan)))).map(({ id, label, Icon }) => (
               <button
                 key={id}
                 type="button"

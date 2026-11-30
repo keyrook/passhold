@@ -638,7 +638,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Sessió iniciada amb {provider} com a {name} ({email})',
   'provider.newTitle': 'Crea el teu compte de Keyrook',
   'provider.newBody':
-    'Inicies la sessió amb {provider} com a {email}. El compte no té contrasenya: {provider} et fa iniciar la sessió. En un altre ordinador, un navegador que ja tingui la sessió iniciada l’hi deixa entrar —o ho fa la clau de recuperació que rebràs a continuació.',
+    'Has iniciat la sessió amb {provider} com a {email}, i això confirma que ets tu. Ara tria la contrasenya del compte: en un altre ordinador és la que obre Passhold, com en un compte creat amb una adreça de correu electrònic.',
   'provider.joinTitle': 'Deixa entrar aquest navegador',
   'provider.joinBody':
     '{email} té la sessió iniciada aquí, però la clau que obre els teus inicis de sessió és als teus altres ordinadors. Obre Passhold en un d’ells —Configuració, Compte i sincronització— i deixa entrar aquest navegador.',
@@ -651,6 +651,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} es va crear a Keyrook Authenticator abans que cada aplicació de Keyrook tingués una clau pròpia. Passhold en pot donar una ara, quan confirmis amb {provider} una altra vegada; a Authenticator no canvia res.',
   'provider.confirmWith': 'Confirma amb {provider}',
+  'provider.noneOpen': 'Ara cap altre navegador no té la sessió iniciada a Passhold com a {email}, així que cap no pot deixar entrar aquest. La clau de recuperació del compte l’obre.',
   'provider.noKeyYet':
     'Passhold encara no ha iniciat la sessió a {email} enlloc, així que cap altre navegador no pot deixar entrar aquest. La clau de recuperació del compte l’obre.',
   'passkey.onLabel': 'Els ordinadors nous s’obren amb la teva clau d’accés',

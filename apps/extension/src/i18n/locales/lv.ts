@@ -635,7 +635,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Pierakstījies ar {provider} kā {name} ({email})',
   'provider.newTitle': 'Izveidojiet savu Keyrook kontu',
   'provider.newBody':
-    'Jūs pierakstāties ar {provider} kā {email}. Kontam nav paroles: pierakstīšanos veic {provider}. Citā datorā jau pierakstīta pārlūkprogramma to ielaiž — vai to dara nākamā saņemtā atkopšanas atslēga.',
+    'Jūs pierakstījāties ar {provider} kā {email}, un tas apliecina, ka tas esat jūs. Tagad izvēlieties konta paroli: citā datorā tā atver Passhold, tāpat kā kontam, kas izveidots ar e-pasta adresi.',
   'provider.joinTitle': 'Ielaidiet šo pārlūkprogrammu',
   'provider.joinBody':
     '{email} šeit ir pierakstīts, bet atslēga, kas atver jūsu pieteikšanās datus, atrodas jūsu citos datoros. Atveriet Passhold kādā no tiem — Iestatījumi, Konts un sinhronizācija — un ielaidiet šo pārlūkprogrammu.',
@@ -648,6 +648,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} tika izveidots Keyrook Authenticator, pirms katrai Keyrook lietotnei bija sava atslēga. Passhold to tagad var iedot, kad vēlreiz apstiprināsiet ar {provider}; Authenticator nekas nemainās.',
   'provider.confirmWith': 'Apstiprināt ar {provider}',
+  'provider.noneOpen': 'Pašlaik neviena cita pārlūkprogramma nav pierakstīta Passhold kā {email}, tādēļ šo neviens nevar ielaist. Konta atkopšanas atslēga to atver.',
   'provider.noKeyYet':
     'Passhold vēl nekur nav pierakstīts {email}, tādēļ neviena cita pārlūkprogramma nevar ielaist šo. Konta atkopšanas atslēga to atver.',
   'passkey.onLabel': 'Jaunie datori atveras ar jūsu piekļuves atslēgu',

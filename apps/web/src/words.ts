@@ -38,6 +38,7 @@ export const WORDS = {
   useRecoveryKey: 'Use the recovery key instead',
   usePassword: 'Use the password instead',
   noPasswordBody: 'Your account has no password. Unlock with one of its passkeys, or with its recovery key.',
+  noPasswordNoPasskeyBody: 'Your account has no password. Unlock with its recovery key.',
   triesLeft: 'Wrong password. {count} more and this tab signs out.',
   signOut: 'Sign out',
   lock: 'Lock',
@@ -94,6 +95,7 @@ export const WORDS = {
     noAccount: 'There is no Keyrook account for that sign-in yet. Make one on account.keyrook.com, then sign in here.',
     signedOutTries: 'Five wrong passwords: this tab signed out. Sign in again.',
     passkeyOnly: 'Sign in with the password, Google or GitHub first, then unlock with a passkey.',
+    noPasskey: 'This account has no passkey. Add one on account.keyrook.com, or unlock another way.',
     notThisSignIn: 'That answer was for another sign-in. Start again.',
   },
 } as const;

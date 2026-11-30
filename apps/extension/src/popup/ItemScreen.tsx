@@ -7,7 +7,7 @@ import { useAction, useCopy } from '../ui/hooks.js';
 import { BackIcon, CheckIcon, CopyIcon, EditIcon, ExternalIcon, EyeIcon, EyeOffIcon, ShareIcon, StarIcon, TrashIcon } from '../ui/icons.js';
 import { Button, Callout, cx } from '../ui/primitives.js';
 import { MoveToFamily, useChange, ViewOnlyContext, type SharedVault } from '../ui/place.js';
-import { usePlan } from '../ui/plan.js';
+import { sendShown, usePlan } from '../ui/plan.js';
 import { Codes } from './Codes.js';
 import { SiteMark } from '../ui/SiteMark.js';
 import { Versions } from '../ui/Versions.js';
@@ -64,8 +64,8 @@ export function ItemScreen({
           <SiteMark title={item.title} urls={item.urls} size={32} />
           <h1 className="truncate text-[15px] font-semibold">{item.title || item.username}</h1>
         </div>
-        {/* Send is a paid plan's: with none sold, not even the button that would say so. */}
-        {linked && currentHost().send && (plan.send || plan.offered) && (
+        {/* With no plan sold, or a server that makes no Sends, not even the button that would say so. */}
+        {linked && currentHost().send && sendShown(plan) && (
           <Button
             size="sm"
             variant="ghost"

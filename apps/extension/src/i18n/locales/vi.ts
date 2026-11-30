@@ -608,7 +608,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Đã đăng nhập bằng {provider}: {name} ({email})',
   'provider.newTitle': 'Tạo tài khoản Keyrook',
   'provider.newBody':
-    'Bạn đang đăng nhập bằng {provider} với {email}. Tài khoản này không có mật khẩu: {provider} đăng nhập giúp bạn. Trên máy khác, một trình duyệt đã đăng nhập sẽ cho máy đó vào — hoặc khoá khôi phục bạn nhận ngay sau đây.',
+    'Bạn đã đăng nhập bằng {provider} với {email}, nên đã rõ đó là bạn. Giờ hãy chọn mật khẩu của tài khoản: trên máy khác, chính mật khẩu này mở Passhold, như với một tài khoản tạo bằng địa chỉ email.',
   'provider.joinTitle': 'Cho trình duyệt này vào',
   'provider.joinBody':
     '{email} đã đăng nhập ở đây, nhưng khoá mở các đăng nhập đang ở những máy khác của bạn. Mở Passhold trên một máy đó — Cài đặt, mục Tài khoản & đồng bộ — rồi cho trình duyệt này vào.',
@@ -621,6 +621,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} được tạo trong Keyrook Authenticator từ trước khi mỗi ứng dụng Keyrook có khoá riêng. Passhold có thể tạo khoá đó ngay bây giờ, sau khi bạn xác nhận lại với {provider}; trong Authenticator không có gì thay đổi.',
   'provider.confirmWith': 'Xác nhận với {provider}',
+  'provider.noneOpen': 'Hiện không trình duyệt nào khác đang đăng nhập Passhold bằng {email}, nên không ai cho máy này vào được. Khoá khôi phục của tài khoản sẽ mở được.',
   'provider.noKeyYet':
     'Passhold chưa được đăng nhập vào {email} ở đâu cả, nên không trình duyệt nào khác cho máy này vào được. Khoá khôi phục của tài khoản sẽ mở được.',
   'passkey.onLabel': 'Máy mới mở bằng passkey',

@@ -666,7 +666,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Angemeldet mit {provider} als {name} ({email})',
   'provider.newTitle': 'Ihr Keyrook-Konto anlegen',
   'provider.newBody':
-    'Sie melden sich mit {provider} als {email} an. Das Konto hat kein Passwort: {provider} meldet Sie an. Auf einem anderen Computer lässt ein bereits angemeldeter Browser Sie hinein – oder der Wiederherstellungsschlüssel, den Sie als Nächstes erhalten.',
+    'Sie haben sich mit {provider} als {email} angemeldet – damit ist bestätigt, dass Sie es sind. Wählen Sie jetzt das Passwort des Kontos: Auf einem anderen Computer öffnet es Passhold, wie bei einem Konto, das mit einer E-Mail-Adresse erstellt wurde.',
   'provider.joinTitle': 'Diesen Browser hereinlassen',
   'provider.joinBody':
     '{email} ist hier angemeldet, aber der Schlüssel, der Ihre Anmeldungen öffnet, liegt auf Ihren anderen Computern. Öffnen Sie Passhold auf einem davon – Einstellungen, Konto und Synchronisierung – und lassen Sie diesen Browser hinein.',
@@ -679,6 +679,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} wurde in Keyrook Authenticator erstellt, bevor jede Keyrook-App einen eigenen Schlüssel hatte. Passhold kann ihm jetzt einen geben, sobald Sie noch einmal mit {provider} bestätigen; in Authenticator ändert sich nichts.',
   'provider.confirmWith': 'Mit {provider} bestätigen',
+  'provider.noneOpen': 'Gerade ist kein anderer Browser bei Passhold als {email} angemeldet, deshalb kann keiner diesen hereinlassen. Der Wiederherstellungsschlüssel des Kontos öffnet es.',
   'provider.noKeyYet':
     'Passhold wurde noch nirgends bei {email} angemeldet, deshalb kann kein anderer Browser diesen hereinlassen. Der Wiederherstellungsschlüssel des Kontos öffnet es.',
   'passkey.onLabel': 'Neue Computer öffnen sich mit Ihrem Passkey',

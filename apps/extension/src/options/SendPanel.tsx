@@ -8,7 +8,7 @@ import { sizeText } from '../ui/attachments.js';
 import { CheckIcon, CloseIcon, CopyIcon, UploadIcon } from '../ui/icons.js';
 import { Button, Callout, Spinner } from '../ui/primitives.js';
 import { useProof } from '../ui/Proof.js';
-import { usePlan } from '../ui/plan.js';
+import { sendShown, usePlan } from '../ui/plan.js';
 import { sendFromPage } from '../ui/send.js';
 import { Choice, Muted, PageHeader, Row, Section } from './Section.js';
 
@@ -61,8 +61,8 @@ export function SendPanel({
   const when = new Intl.DateTimeFormat(t.locale, { dateStyle: 'medium', timeStyle: 'short' });
   const lifetimeLabel = { [LIFETIMES[0]]: t('send.hour'), [LIFETIMES[1]]: t('send.day'), [LIFETIMES[2]]: t('send.week'), [LIFETIMES[3]]: t('send.month') } as Record<number, string>;
 
-  // With no plan sold, Send is not there at all (the tab is hidden too).
-  if (!plan.send && !plan.offered) return null;
+  // With no plan sold, or a server that makes no Sends, Send is not there at all (the tab is hidden too).
+  if (!sendShown(plan)) return null;
   const ready = copyOf ? proof.ready : text.trim().length > 0 || files.length > 0;
   const choose = (list: FileList | null) => {
     const picked = [...(list ?? [])];
@@ -153,7 +153,8 @@ export function SendPanel({
                 </label>
               </div>
             )}
-            {!copyOf && plan.files && (
+            {/* Files only where the server takes them in a Send: one that does not refuses the whole Send. */}
+            {!copyOf && plan.files && plan.sendFiles && (
               <div className="flex flex-col items-start gap-1.5 border-b border-neutral-100 px-4 py-3.5 dark:border-neutral-800/80" data-testid="send-files">
                 <span className="text-[13px] font-medium">{t('files.title')}</span>
                 {files.length > 0 && (
@@ -188,7 +189,7 @@ export function SendPanel({
                 <p className="text-[12px] text-neutral-600 dark:text-neutral-400">{t('files.about')}</p>
               </div>
             )}
-            {!copyOf && !plan.files && plan.offered && <Row label={t('files.title')} description={t('files.premium')} />}
+            {!copyOf && !plan.files && plan.offered && plan.sendFiles && <Row label={t('files.title')} description={t('files.premium')} />}
             <Row label={t('send.opens')} control={<Choice<number> label={t('send.opens')} value={opens} onChange={setOpens} options={OPENS.map((value) => ({ value, label: value.toLocaleString(t.locale) }))} />} />
             <Row label={t('send.expires')} control={<Choice<number> label={t('send.expires')} menu value={lifetime} onChange={setLifetime} options={(plan.files ? LIFETIMES : FREE_LIFETIMES).map((value) => ({ value, label: lifetimeLabel[value]! }))} />} />
             <div className="border-b border-neutral-100 px-4 py-3.5 last:border-b-0 dark:border-neutral-800/80">

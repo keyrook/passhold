@@ -673,7 +673,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Connecté avec {provider} sous {name} ({email})',
   'provider.newTitle': 'Créer votre compte Keyrook',
   'provider.newBody':
-    'Vous vous connectez avec {provider} sous {email}. Le compte n’a pas de mot de passe : {provider} vous connecte. Sur un autre ordinateur, un navigateur déjà connecté vous laisse entrer – ou la clé de récupération que vous recevez ensuite.',
+    'Vous vous êtes connecté avec {provider} sous {email}, ce qui confirme que c’est bien vous. Choisissez maintenant le mot de passe du compte : sur un autre ordinateur, c’est lui qui ouvre Passhold, comme pour un compte créé avec une adresse e-mail.',
   'provider.joinTitle': 'Laisser entrer ce navigateur',
   'provider.joinBody':
     '{email} est connecté ici, mais la clé qui ouvre vos connexions se trouve sur vos autres ordinateurs. Ouvrez Passhold sur l’un d’eux – Paramètres, Compte et synchronisation – et laissez entrer ce navigateur.',
@@ -686,6 +686,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} a été créé dans Keyrook Authenticator avant que chaque application Keyrook ait sa propre clé. Passhold peut lui en donner une maintenant, une fois que vous confirmez à nouveau avec {provider} ; rien ne change dans Authenticator.',
   'provider.confirmWith': 'Confirmer avec {provider}',
+  'provider.noneOpen': 'Aucun autre navigateur n’est connecté à Passhold sous {email} en ce moment, donc aucun ne peut laisser celui-ci entrer. La clé de récupération du compte l’ouvre.',
   'provider.noKeyYet':
     'Passhold ne s’est encore connecté à {email} nulle part, donc aucun autre navigateur ne peut laisser celui-ci entrer. La clé de récupération du compte l’ouvre.',
   'passkey.onLabel': 'Les nouveaux ordinateurs s’ouvrent avec votre clé d’accès',

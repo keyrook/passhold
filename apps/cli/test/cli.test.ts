@@ -369,6 +369,28 @@ describe.skipIf(!existsSync(KIT))('passhold totp and passhold send, on a paid pl
     await running.close();
   });
 
+  it('is refused where the server makes no Sends, before a copy’s password is asked; and takes no file where it makes Sends without them', async () => {
+    // Production keeps Send off (`/providers`: `send: false`), whatever the plan.
+    const off = await alice({ ...paid, send: false });
+    for (const args of [['send', 'hello'], ['send', 'passhold://personal/Bank']]) {
+      const refused = await off.passhold(args, [PASSWORD]);
+      expect([refused.code, refused.out]).toEqual([1, '']);
+      expect(refused.err).toMatch(/does not offer Send yet/);
+    }
+    await off.running.close();
+
+    // Sends made, with no file store behind them (`sendFiles: false`): text goes, a file is refused before it is read.
+    const { running, passhold, env } = await alice({ ...paid, files: false });
+    mkdirSync(env.PASSHOLD_HOME!, { recursive: true });
+    const file = path(env.PASSHOLD_HOME!, 'report.txt');
+    writeFileSync(file, 'quarterly numbers');
+    const withFile = await passhold(['send', '--file', file]);
+    expect([withFile.code, withFile.out]).toEqual([1, '']);
+    expect(withFile.err).toMatch(/does not offer files in a Send yet/);
+    expect((await passhold(['send', 'just', 'text'])).code).toBe(0);
+    await running.close();
+  });
+
   it('keeps a file with an item, sealed here: listed, read back, written out and deleted, and the extension opens it', async () => {
     const { running, from, passhold, connect, made, env } = await alice();
     const written: Uint8Array[] = [];
@@ -464,6 +486,27 @@ describe.skipIf(!existsSync(KIT))('passhold totp and passhold send, on a paid pl
     expect([refused.code, refused.out]).toEqual([1, '']);
     expect(refused.err).toMatch(/part of Premium/);
     expect(await connect(made.session).sends().catch(() => null)).not.toEqual({ sends: [expect.anything()] });
+    await running.close();
+  });
+
+  it('writes nothing under Passhold’s key while the account asks for a new one, says why, and still reads', async () => {
+    const { running, passhold, email } = await alice();
+    const flag = (on: boolean) => running.sql.query("UPDATE product_keys SET must_replace = $2 WHERE product = 'passhold' AND account_id = (SELECT id FROM accounts WHERE email_normalised = $1)", [email, on]);
+    const revisions = () => running.sql.query<{ id: string; rev: number }>("SELECT id, rev FROM records WHERE product = 'passhold' ORDER BY id");
+    // What the server sets once an emergency contact who was handed the key is withdrawn.
+    await flag(true);
+    const before = await revisions();
+    expect((await passhold(['get', 'Bank'])).out).toBe('bank-Secret-2!\n');
+    for (const write of [['edit', 'Bank', 'username=bob'], ['create', 'login', 'title=New', 'username=new'], ['delete', 'Bank']]) {
+      const refused = await passhold(write);
+      expect(refused.code).toBe(1);
+      expect(refused.err).toMatch(/Passhold’s key must be replaced before anything is written here/);
+    }
+    expect(await revisions()).toEqual(before);
+    // Replaced by a browser, the account asks no more, and the terminal writes again.
+    await flag(false);
+    expect((await passhold(['edit', 'Bank', 'username=bob'])).code).toBe(0);
+    expect((await passhold(['get', 'Bank', '--field', 'username'])).out).toBe('bob\n');
     await running.close();
   });
 });

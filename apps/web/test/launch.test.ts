@@ -113,11 +113,11 @@ async function pageSession(email: string) {
   return connect(page.fetcher, answer);
 }
 
-function worker() {
+function worker(fetcher: Fetcher = web) {
   let kept: WebSession | null = null;
   const vault = new WebVault({
     baseUrl: BASE,
-    fetcher: web,
+    fetcher,
     deviceName: 'Passhold on the web · Safari on iOS',
     emit: (message) => {
       if ('event' in message && message.event === 'session') kept = message.session;
@@ -199,7 +199,9 @@ describe.skipIf(!existsSync(KIT))('the ways into the web vault', () => {
     const tab = worker();
     const { ticket, verifier } = await google(email);
     expect(await tab.ask<SignInStep>({ type: 'web/provider', provider: 'google', ticket, verifier })).toEqual({ step: 'locked' });
-    expect(await tab.ask({ type: 'web/ways' })).toEqual({ password: false, recoveryKey: true });
+    expect(await tab.ask({ type: 'web/ways' })).toEqual({ password: false, recoveryKey: true, passkey: false });
+    // An account with no passkey is asked for none: asked for any, the browser would offer another account's.
+    expect(await tab.refused({ type: 'account/passkeyChallenge' })).toBe('web.noPasskey');
     expect((await tab.status()).state).toBe('locked');
     expect(await tab.ask<SignInStep>({ type: 'web/unlockRecoveryKey', recoveryKey })).toEqual({ step: 'open' });
     expect(unlocked(await tab.status()).account).toMatchObject({ email, passwordless: true });
@@ -250,6 +252,60 @@ describe.skipIf(!existsSync(KIT))('the ways into the web vault', () => {
     const other = worker();
     const bent = { ...(await touch(other)), prf: toBase64(new Uint8Array(32)) };
     expect(await other.refused({ type: 'web/passkey', touch: bent })).toMatch(/^error\./);
+  });
+
+  it.skipIf(!PAGE_SESSIONS)('asks a locked tab for its own account’s passkeys alone, and ends at once a session another account’s passkey began', async () => {
+    const withPasskey = async (email: string) => {
+      const owner = await passholdAccount(email);
+      let made: SoftPasskey | null = null;
+      await consoleAddPasskey(await pageSession(email), page, {
+        proof: { email, password: PASSWORD },
+        name: 'Laptop',
+        make: async (options) => {
+          made = kit.softPasskey(options.publicKey, { origin: PAGE, rpId: 'localhost', prf: true });
+          return { answer: made.registration() as never, prf: made.prf(PASSKEY_PRF_INPUT) };
+        },
+      });
+      return { ...owner, passkey: made! as SoftPasskey };
+    };
+    const ann = await withPasskey('ann@example.test');
+    const bob = await withPasskey('bob@example.test');
+    type Options = { challengeId: string; publicKey: { challenge: string; allowCredentials: { type: string; id: string }[] } };
+
+    // Before any sign-in, any passkey here may answer: the account is the one it names.
+    expect((await worker().ask<Options>({ type: 'account/passkeyChallenge' })).publicKey.allowCredentials).toEqual([]);
+
+    // Ann's tab, locked: her passkey alone is asked for.
+    const signedIn = worker();
+    await signedIn.ask({ type: 'web/signIn', email: ann.email, password: PASSWORD });
+    const kept = signedIn.kept()!;
+    const issued: string[] = [];
+    const loggedOut: string[] = [];
+    const watched: Fetcher = async (input, init) => {
+      const path = String(input).replace(BASE, '').split('?')[0];
+      if (path === '/auth/logout') loggedOut.push((JSON.parse(String(init?.body)) as { refreshToken: string }).refreshToken);
+      const response = await web(input, init);
+      if (path === '/auth/passkey/signin' && response.ok) issued.push(((await response.clone().json()) as { refreshToken: string }).refreshToken);
+      return response;
+    };
+    const locked = worker(watched);
+    await locked.ask({ type: 'web/start', session: kept });
+    expect(await locked.ask({ type: 'web/ways' })).toEqual({ password: true, recoveryKey: true, passkey: true });
+    const options = await locked.ask<Options>({ type: 'account/passkeyChallenge' });
+    expect(options.publicKey.allowCredentials).toEqual([{ type: 'public-key', id: ann.passkey.credentialId }]);
+
+    // A browser that offers Bob's passkey anyway, and he touches it: the server signs Bob in, and that session is ended at once.
+    const bobs = { challengeId: options.challengeId, answer: bob.passkey.assertion(options.publicKey.challenge, { clientData: { origin: WEB } }) as never, prf: toBase64(bob.passkey.prf(PASSKEY_PRF_INPUT)!) };
+    expect(await locked.refused({ type: 'web/passkey', touch: bobs })).toBe('error.passkeyWrong');
+    expect(issued).toHaveLength(1);
+    expect(loggedOut).toEqual(issued);
+    const held = (accountId: string) => running.sql.query<{ count: string }>('SELECT count(*) FROM sessions WHERE account_id = $1 AND device_id = $2', [accountId, kept.deviceId]);
+    expect(Number((await held(bob.id))[0]!.count)).toBe(0);
+    // The tab's own session is as it was: not turned over, not ended, and it still opens Ann's vault.
+    expect(locked.kept()).toBeNull();
+    expect(Number((await held(ann.id))[0]!.count)).toBe(1);
+    expect(await locked.ask<SignInStep>({ type: 'web/unlock', password: PASSWORD })).toEqual({ step: 'open' });
+    expect(unlocked(await locked.status()).account).toMatchObject({ email: ann.email });
   });
 });
 

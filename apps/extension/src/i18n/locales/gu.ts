@@ -668,7 +668,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': '{name} ({email}) તરીકે {provider} વડે સાઇન ઇન',
   'provider.newTitle': 'તમારું Keyrook ખાતું બનાવો',
   'provider.newBody':
-    'તમે {email} તરીકે {provider} વડે સાઇન ઇન કરી રહ્યા છો. ખાતામાં પાસવર્ડ નથી: {provider} તમને સાઇન ઇન કરે છે. બીજા કમ્પ્યુટર પર, પહેલેથી સાઇન ઇન થયેલું બ્રાઉઝર તમને અંદર આવવા દે છે – અથવા તમને આગળ મળનારી રિકવરી કી તે કરે છે.',
+    'તમે {email} તરીકે {provider} વડે સાઇન ઇન કર્યું, જે ખાતરી કરે છે કે આ તમે જ છો. હવે ખાતાનો પાસવર્ડ પસંદ કરો: બીજા કમ્પ્યુટર પર તે Passhold ખોલે છે, જેમ ઈમેલ સરનામાથી બનાવેલા ખાતામાં થાય છે.',
   'provider.joinTitle': 'આ બ્રાઉઝરને અંદર આવવા દો',
   'provider.joinBody':
     '{email} અહીં સાઇન ઇન છે, પરંતુ તમારા લૉગિન ખોલતી કી તમારા બીજા કમ્પ્યુટર્સ પર છે. તેમાંથી એક પર Passhold ખોલો – સેટિંગ્સ, ખાતું અને સિંક – અને આ બ્રાઉઝરને અંદર આવવા દો.',
@@ -681,6 +681,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} Keyrook Authenticator માં બનાવેલું હતું, તે પહેલાં કે દરેક Keyrook એપની પોતાની કી હતી. Passhold હવે તેને એક આપી શકે છે, એક વાર તમે {provider} વડે ફરી પુષ્ટિ કરો; Authenticator માં કંઈ બદલાતું નથી.',
   'provider.confirmWith': '{provider} વડે પુષ્ટિ કરો',
+  'provider.noneOpen': 'હાલમાં બીજું કોઈ બ્રાઉઝર {email} તરીકે Passhold માં સાઇન ઇન નથી, તેથી કોઈ આને અંદર આવવા દઈ શકતું નથી. ખાતાની રિકવરી કી તેને ખોલે છે.',
   'provider.noKeyYet':
     'Passhold {email} માં હજી ક્યાંય સાઇન ઇન થયું નથી, તેથી બીજું કોઈ બ્રાઉઝર આને અંદર આવવા દઈ શકતું નથી. ખાતાની રિકવરી કી તેને ખોલે છે.',
   'passkey.onLabel': 'નવા કમ્પ્યુટર તમારી પાસકી વડે ખુલે છે',

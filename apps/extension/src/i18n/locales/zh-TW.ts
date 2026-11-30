@@ -621,7 +621,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': '已以 {name}（{email}）透過 {provider} 登入',
   'provider.newTitle': '建立您的 Keyrook 帳戶',
   'provider.newBody':
-    '您正以 {email} 透過 {provider} 登入。此帳戶沒有密碼：由 {provider} 為您登入。在另一部電腦上，已登入的瀏覽器可讓您進入——或您接下來取得的復原金鑰也可以。',
+    '您以 {email} 透過 {provider} 登入，這確認了是您本人。現在請設定帳戶密碼：在另一部電腦上，就用它開啟 Passhold，與以電子郵件地址建立的帳戶相同。',
   'provider.joinTitle': '讓此瀏覽器加入',
   'provider.joinBody':
     '{email} 已在此登入，但開啟您登入資料的金鑰在您的其他電腦上。請在其中一部開啟 Passhold——設定、帳戶與同步——並讓此瀏覽器加入。',
@@ -634,6 +634,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} 是在每個 Keyrook 應用程式擁有自己的金鑰之前，於 Keyrook Authenticator 中建立的。待您再次以 {provider} 確認後，Passhold 現在就能為它製作一把；Authenticator 中的內容不會改變。',
   'provider.confirmWith': '以 {provider} 確認',
+  'provider.noneOpen': '目前沒有其他瀏覽器以 {email} 登入 Passhold，因此沒有瀏覽器能讓此瀏覽器加入。帳戶復原金鑰可以開啟它。',
   'provider.noKeyYet': 'Passhold 尚未在任何地方登入 {email}，因此其他瀏覽器無法讓此瀏覽器加入。帳戶的復原金鑰可以開啟它。',
   'passkey.onLabel': '新電腦使用您的通行金鑰開啟',
   'passkey.offLabel': '新電腦不使用通行金鑰',

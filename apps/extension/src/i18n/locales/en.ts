@@ -644,7 +644,7 @@ export const en = {
   'provider.signedInWithNamed': 'Signed in with {provider} as {name} ({email})',
   'provider.newTitle': 'Create your Keyrook account',
   'provider.newBody':
-    'You are signing in with {provider} as {email}. The account has no password: {provider} signs you in. On another computer, a browser already signed in lets it in — or the recovery key you get next does.',
+    'You signed in with {provider} as {email}, which confirms it is you. Now choose the account’s password: on another computer it opens Passhold, as for an account made with an email address.',
   'provider.joinTitle': 'Let this browser in',
   'provider.joinBody':
     '{email} is signed in here, but the key that opens your logins is on your other computers. Open Passhold on one of them — Settings, Account & sync — and let this browser in.',
@@ -657,6 +657,8 @@ export const en = {
   'provider.needsRoot':
     '{email} was made in Keyrook Authenticator before each Keyrook app had a key of its own. Passhold can give it one now, once you confirm with {provider} again; nothing in Authenticator changes.',
   'provider.confirmWith': 'Confirm with {provider}',
+  'provider.noneOpen':
+    'No other browser is signed in to Passhold as {email} now, so none can let this one in. The account’s recovery key opens it.',
   'provider.noKeyYet':
     'Passhold has not been signed in to {email} anywhere yet, so no other browser can let this one in. The account’s recovery key opens it.',
   'passkey.onLabel': 'New computers open with your passkey',

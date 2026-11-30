@@ -646,7 +646,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Prisijungta su {provider} kaip {name} ({email})',
   'provider.newTitle': 'Sukurkite savo Keyrook paskyrą',
   'provider.newBody':
-    'Prisijungiate su {provider} kaip {email}. Paskyra neturi slaptažodžio: prisijungiama per {provider}. Kitame kompiuteryje jau prisijungusi naršyklė jus įleis — arba jus įleis gautas atkūrimo raktas.',
+    'Prisijungėte su {provider} kaip {email}, o tai patvirtina, kad tai jūs. Dabar pasirinkite paskyros slaptažodį: kitame kompiuteryje jis atveria Passhold, kaip ir paskyroje, sukurtoje su el. pašto adresu.',
   'provider.joinTitle': 'Įleiskite šią naršyklę',
   'provider.joinBody':
     '{email} šioje naršyklėje prisijungta, bet raktas, atveriantis jūsų prisijungimus, yra kituose jūsų kompiuteriuose. Atverkite Passhold viename iš jų — Nustatymai, Paskyra ir sinchronizavimas — ir įleiskite šią naršyklę.',
@@ -659,6 +659,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} sukurta Keyrook Authenticator, dar kol kiekviena Keyrook programa neturėjo savo rakto. Passhold dabar gali jam suteikti, kai dar kartą patvirtinsite su {provider}; Authenticator nieko nepasikeičia.',
   'provider.confirmWith': 'Patvirtinti su {provider}',
+  'provider.noneOpen': 'Šiuo metu jokia kita naršyklė nėra prisijungusi prie Passhold kaip {email}, todėl šios niekas negali įleisti. Ją atveria paskyros atkūrimo raktas.',
   'provider.noKeyYet':
     'Passhold dar niekur nebuvo prisijungęs prie {email}, todėl jokia kita naršyklė negali įleisti šios. Ją atveria paskyros atkūrimo raktas.',
   'passkey.onLabel': 'Nauji kompiuteriai atsidaro su jūsų prieigos raktu',

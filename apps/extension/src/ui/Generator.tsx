@@ -18,20 +18,27 @@ export function Generator({
   options,
   onOptions,
   onUse,
+  onShown,
 }: {
   options: GeneratorOptions;
   onOptions: (next: GeneratorOptions) => void;
   onUse: (password: string) => void;
+  /** The password on screen, each time it changes: a form saved with the generator still open takes it. */
+  onShown?: (password: string) => void;
 }) {
   const t = useT();
   const [settings, setSettings] = useState(options);
   const [password, setPassword] = useState(() => generatePassword(options));
 
-  useEffect(() => setPassword(generatePassword(settings)), [settings]);
+  useEffect(() => onShown?.(password), [password]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Drawn here, on a change of a knob, not in an effect on the settings: that
+  // effect also ran as the generator opened, so the first password showed for
+  // a frame and was replaced by another before anyone could use it.
   const update = (patch: Partial<GeneratorOptions>) => {
     const next = { ...settings, ...patch };
     setSettings(next);
+    setPassword(generatePassword(next));
     onOptions(next);
   };
 

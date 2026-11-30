@@ -130,6 +130,15 @@ async function call<T>(path: string, init: { method: 'GET' | 'POST' | 'PUT' | 'D
   return (await response.json()) as T;
 }
 
+/**
+ * What the server says it offers (`GET /providers`), for what @keyrook/account's
+ * `signInOptions` does not carry: whether it makes Sends, and takes files in
+ * them. No session: every client may ask.
+ */
+export function serverOffers(): Promise<{ send?: unknown; sendFiles?: unknown }> {
+  return call('/providers', { method: 'GET' });
+}
+
 export interface Tokens {
   accessToken: string;
   refreshToken: string;

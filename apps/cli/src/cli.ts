@@ -761,6 +761,10 @@ async function command(context: Context): Promise<number> {
       const path = text(args, 'file');
       const target = args.positional.join(' ');
       const { data, unlocked } = await open(isReference(target) && reachesShared([target]));
+      // Before a copy's proof is typed or anything is sealed: a server that makes no Sends would refuse it after.
+      const offered = await account.sendOffered();
+      if (!offered.send) throw new CliError('Keyrook does not offer Send yet.');
+      if (path && !offered.sendFiles) throw new CliError('Keyrook does not offer files in a Send yet. Send text, or a copy of a login.');
       let body: { text?: string; item?: ReturnType<typeof loginCopy> } = {};
       if (isReference(target)) {
         const item = itemNamed(data, target);

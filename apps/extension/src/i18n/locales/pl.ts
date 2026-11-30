@@ -662,7 +662,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Zalogowano przez {provider} jako {name} ({email})',
   'provider.newTitle': 'Utwórz swoje konto Keyrook',
   'provider.newBody':
-    'Logujesz się przez {provider} jako {email}. Konto nie ma hasła: {provider} cię loguje. Na innym komputerze wpuści cię przeglądarka, która już jest zalogowana – albo klucz odzyskiwania, który dostaniesz następnie.',
+    'Zalogowałeś się przez {provider} jako {email}, co potwierdza, że to ty. Teraz wybierz hasło do konta: na innym komputerze to ono otwiera Passhold, tak jak w koncie założonym z adresem e-mail.',
   'provider.joinTitle': 'Wpuść tę przeglądarkę',
   'provider.joinBody':
     '{email} jest tutaj zalogowany, ale klucz, który otwiera twoje logowania, jest na twoich pozostałych komputerach. Otwórz Passhold na jednym z nich – Ustawienia, Konto i synchronizacja – i wpuść tę przeglądarkę.',
@@ -675,6 +675,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} został utworzony w Keyrook Authenticator, zanim każda aplikacja Keyrook miała własny klucz. Passhold może mu teraz taki dać, gdy potwierdzisz ponownie przez {provider}; nic w Authenticatorze się nie zmienia.',
   'provider.confirmWith': 'Potwierdź przez {provider}',
+  'provider.noneOpen': 'Żadna inna przeglądarka nie jest teraz zalogowana do Passhold jako {email}, więc nikt nie może wpuścić tej. Klucz odzyskiwania konta je otwiera.',
   'provider.noKeyYet':
     'Passhold nie był jeszcze zalogowany na {email} nigdzie, więc żadna inna przeglądarka nie może wpuścić tej. Klucz odzyskiwania konta je otwiera.',
   'passkey.onLabel': 'Nowe komputery otwierają się kluczem dostępu',

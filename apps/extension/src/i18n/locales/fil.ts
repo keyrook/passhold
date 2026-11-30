@@ -673,7 +673,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Naka-sign in gamit ang {provider} bilang {name} ({email})',
   'provider.newTitle': 'Gumawa ng iyong Keyrook account',
   'provider.newBody':
-    'Nagsa-sign in ka gamit ang {provider} bilang {email}. Walang password ang account: pinapasok ka ng {provider}. Sa ibang computer, papapasukin ka ng browser na naka-sign in na — o ng recovery key na makukuha mo susunod.',
+    'Nag-sign in ka gamit ang {provider} bilang {email}, na nagpapatunay na ikaw ito. Ngayon, pumili ng password ng account: sa ibang computer, ito ang nagbubukas ng Passhold, gaya ng account na ginawa gamit ang email address.',
   'provider.joinTitle': 'Papasukin ang browser na ito',
   'provider.joinBody':
     'Naka-sign in dito ang {email}, pero nasa iba mong computer ang key na nagbubukas ng iyong mga login. Buksan ang Passhold sa isa sa mga iyon — Settings, Account at sync — at papasukin ang browser na ito.',
@@ -686,6 +686,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     'Ginawa ang {email} sa Keyrook Authenticator bago magkaroon ng sariling key ang bawat app ng Keyrook. Maaaring bigyan ito ng Passhold ngayon, kapag kinumpirma mo muli gamit ang {provider}; walang mababago sa Authenticator.',
   'provider.confirmWith': 'Kumpirmahin gamit ang {provider}',
+  'provider.noneOpen': 'Walang ibang browser na naka-sign in ngayon sa Passhold bilang {email}, kaya walang makapagpapapasok sa isang ito. Ang recovery key ng account ang magbubukas nito.',
   'provider.noKeyYet':
     'Hindi pa naka-sign in ang Passhold sa {email} kahit saan, kaya walang ibang browser na makapapasok sa isang ito. Ang recovery key ng account ang magbubukas nito.',
   'passkey.onLabel': 'Bumubukas ang mga bagong computer gamit ang iyong passkey',

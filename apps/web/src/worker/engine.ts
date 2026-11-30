@@ -40,6 +40,7 @@ import {
   type Fetcher,
   type LoginResponse,
   type OwnerProofFields,
+  type PasskeySignInOptions,
   type ProductKey,
   type SecondStepRequest,
   type Tokens,
@@ -78,6 +79,7 @@ import {
   readLinkedCodes,
   readTotpSetup,
   recordsKey,
+  resendAll,
   showCode,
   syncFamilies,
   syncOwnRecords,
@@ -176,6 +178,9 @@ interface Upload {
   done: boolean;
 }
 
+/** What the account's keys say opens it: read once per sign-in, as opening the vault asks it too. */
+type KeyWays = Omit<Ways, 'passkey'>;
+
 /** A second step left this long is given up: its password's keys go with it. */
 const STEP_TTL = 5 * 60_000;
 /** As the account names a file. */
@@ -209,7 +214,7 @@ export class WebVault {
   private session: WebSession | null = null;
   private waiting: Waiting | null = null;
   private open: Open | null = null;
-  private ways: Ways | null = null;
+  private ways: KeyWays | null = null;
   private api: HttpSyncAdapter | null = null;
   private readonly turnQueue = createSerialiser();
   private syncRun: Promise<SyncResult> | null = null;
@@ -238,7 +243,7 @@ export class WebVault {
       case 'web/start':
         return this.start(request.session);
       case 'web/ways':
-        return this.waysIn();
+        return this.unlockWays();
       case 'web/signIn':
         return this.signIn(String(request.email), String(request.password));
       case 'web/secondStep':
@@ -257,7 +262,7 @@ export class WebVault {
       case 'web/unlockRecoveryKey':
         return this.unlockWithRecoveryKey(String(request.recoveryKey));
       case 'account/passkeyChallenge':
-        return passkeySignInOptions(this.options.baseUrl, this.options.fetcher);
+        return this.passkeyChallenge();
       case 'web/passkey':
         return this.withPasskey(request.touch);
       case 'web/signOut':
@@ -453,11 +458,44 @@ export class WebVault {
     this.options.emit({ event: 'session', session: this.session });
   }
 
-  private async waysIn(): Promise<Ways> {
+  private async waysIn(): Promise<KeyWays> {
     if (this.ways) return this.ways;
     const held = await this.signedApi().accountKeys();
     this.ways = { password: Boolean(held.root?.passwordWrap), recoveryKey: Boolean(held.root?.recoveryWrap) };
     return this.ways;
+  }
+
+  /**
+   * How the locked tab may open: the account's keys, and whether it has a
+   * passkey to offer. A list the server would not give leaves the button
+   * shown, and its click says what went wrong.
+   */
+  private async unlockWays(): Promise<Ways> {
+    const [keys, passkey] = await Promise.all([this.waysIn(), this.ownPasskeys().then((ids) => ids.length > 0, () => true)]);
+    return { ...keys, passkey };
+  }
+
+  /** The signed-in account's passkeys, by credential id, read with the tab's own session. */
+  private async ownPasskeys(): Promise<string[]> {
+    const { passkeys } = await this.signedApi().passkeys();
+    return passkeys.map((passkey) => passkey.id);
+  }
+
+  /**
+   * A challenge for one of the account's passkeys. Before any sign-in, any
+   * passkey here may answer, and the account it signs in to is the one it
+   * names. A locked tab asks for its own account's alone (`allowCredentials`):
+   * asked for any, the browser offers another account's beside them, and
+   * touching one signs that account in on the server — a session, a line in
+   * its activity, a sign-in email — before the worker can see it is not this
+   * tab's. An account with no passkey is asked for none, never for any.
+   */
+  private async passkeyChallenge(): Promise<PasskeySignInOptions> {
+    if (!this.session) return passkeySignInOptions(this.options.baseUrl, this.options.fetcher);
+    const own = await this.ownPasskeys();
+    if (own.length === 0) webFail('noPasskey');
+    const options = await passkeySignInOptions(this.options.baseUrl, this.options.fetcher);
+    return { ...options, publicKey: { ...options.publicKey, allowCredentials: own.map((id) => ({ type: 'public-key' as const, id })) } };
   }
 
   private async signIn(email: string, password: string): Promise<SignInStep> {
@@ -541,8 +579,13 @@ export class WebVault {
       { challengeId: String(touch.challengeId), answer: touch.answer, prf },
       { deviceId, deviceName: this.options.deviceName },
     );
-    // Locked under one account, a passkey of another opens nothing here.
-    if (before && before.accountId !== session.account.id) fail('error.passkeyWrong');
+    // Locked under one account, a passkey of another opens nothing here, and the session the server
+    // just gave that account is ended now: dropped, it would live on with no tab to end it. The tab's
+    // own session is left as it was.
+    if (before && before.accountId !== session.account.id) {
+      await logout(this.options.baseUrl, session.refreshToken, this.options.fetcher).catch(() => undefined);
+      fail('error.passkeyWrong');
+    }
     this.signedIn(session, deviceId, before?.provider ?? null);
     if (before && before.refreshToken !== session.refreshToken) await logout(this.options.baseUrl, before.refreshToken, this.options.fetcher).catch(() => undefined);
     if (!root) fail('error.passkeyNoUnlock');
@@ -693,6 +736,8 @@ export class WebVault {
   private async runSync(): Promise<SyncResult> {
     const open = this.requireOpen();
     const api = this.signedApi();
+    // Before the round's turn is made: it is bound to the key the round seals with.
+    await this.replaceWhenAsked(open, api).catch(() => undefined);
     const turn = this.turn(open.productKey);
     const upTo = this.changesMade;
     this.syncing = true;
@@ -710,6 +755,42 @@ export class WebVault {
       this.tellUnsent();
       this.options.emit({ event: 'changed' });
     }
+  }
+
+  /**
+   * Passhold's key replaced when the account asks for it at a round, not only
+   * as a sitting opens it (`openWith`): the server asks once an emergency
+   * contact who was handed the key is withdrawn, and this page may be open
+   * then. As the extension does it (`replaceWhenAsked` there): never of a
+   * generation this page does not hold, never while a key before is still held
+   * — records sealed under it may not all have gone up again — and the key
+   * before is kept until every record is sealed again under the new one.
+   */
+  private async replaceWhenAsked(open: Open, api: HttpSyncAdapter): Promise<void> {
+    if (open.previous || !open.data.account) return;
+    const state = await api.accountKeys();
+    if (!state.box?.mustReplace || state.box.keyGeneration !== open.productKey.keyGeneration) return;
+    const priorGen = open.productKey.keyGeneration;
+    const replaced = await replaceProductKey(api, open.productKey);
+    // The link's key, sealed again under the new key while the one before still opens it.
+    await openLink(api, replaced.productKey, AUTHENTICATOR, replaced.previousKey).catch(() => undefined);
+    const previous = { key: replaced.previousKey, records: await recordsKey(replaced.previousKey), keyGeneration: priorGen };
+    const records = await recordsKey(replaced.productKey.key);
+    const productKey = await exportDataKey(replaced.productKey.key);
+    const previousKey = await exportDataKey(replaced.previousKey);
+    await this.turnQueue(async () => {
+      const account = open.data.account;
+      if (this.open !== open || !account) return;
+      open.productKey = replaced.productKey;
+      open.records = records;
+      open.previous = previous;
+      open.data = {
+        ...open.data,
+        account: { ...account, productKey, previousKey, keyGeneration: replaced.productKey.keyGeneration, rootGeneration: replaced.productKey.rootGeneration, known: resendAll(account.known) },
+      };
+    });
+    // Every record goes up again: counted as a change, so a lock sends it first (`flush`), as it sends one typed here.
+    this.changesMade++;
   }
 
   /** How many changes made here the account has not taken yet, told to the page: it asks before the tab is closed on them. */

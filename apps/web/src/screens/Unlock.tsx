@@ -60,7 +60,7 @@ export function UnlockScreen({ email, onOpen, onSignedOut }: { email: string; on
         if (!answer.password) setWay('recoveryKey');
       })
       // Unreachable: the password is the likeliest way in, and its answer says what went wrong.
-      .catch(() => setWays({ password: true, recoveryKey: true }));
+      .catch(() => setWays({ password: true, recoveryKey: true, passkey: true }));
   }, []);
 
   const signOut = async (said?: string) => {
@@ -110,6 +110,8 @@ export function UnlockScreen({ email, onOpen, onSignedOut }: { email: string; on
   };
 
   if (!ways || passkeys === null) return null;
+  // Only the account's own passkeys are asked for (the worker's `passkeyChallenge`): with none, no button.
+  const withPasskey = passkeys && ways.passkey;
   return (
     <Card>
       <div className="flex flex-col gap-1">
@@ -126,9 +128,9 @@ export function UnlockScreen({ email, onOpen, onSignedOut }: { email: string; on
           <Callout tone="warning">{WORDS.lostAtLock}</Callout>
         </div>
       )}
-      {!ways.password && <p className="text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{WORDS.noPasswordBody}</p>}
+      {!ways.password && <p className="text-[14px] leading-relaxed text-neutral-700 dark:text-neutral-300">{ways.passkey ? WORDS.noPasswordBody : WORDS.noPasswordNoPasskeyBody}</p>}
       {error && <Callout tone="danger">{error}</Callout>}
-      {passkeys && (
+      {withPasskey && (
         <Button variant={ways.password ? 'secondary' : 'primary'} className="w-full" disabled={busy !== null} onClick={passkey} data-testid="unlock-passkey">
           {busy === 'passkey' ? <Spinner /> : <FingerprintIcon className="h-[18px] w-[18px]" />}
           {WORDS.unlockPasskey}
@@ -146,10 +148,10 @@ export function UnlockScreen({ email, onOpen, onSignedOut }: { email: string; on
             autoComplete={way === 'password' ? 'current-password' : 'off'}
             autoCapitalize="off"
             className={way === 'recoveryKey' ? 'font-mono' : undefined}
-            autoFocus={!passkeys || ways.password}
+            autoFocus={!withPasskey || ways.password}
           />
         </label>
-        <Button type="submit" variant={ways.password || !passkeys ? 'primary' : 'secondary'} className="w-full" disabled={busy !== null}>
+        <Button type="submit" variant={ways.password || !withPasskey ? 'primary' : 'secondary'} className="w-full" disabled={busy !== null}>
           {busy === 'typed' ? (
             <>
               <Spinner /> {WORDS.opening}

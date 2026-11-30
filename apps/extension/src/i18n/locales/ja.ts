@@ -668,7 +668,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': '{provider} で {name}（{email}）としてログイン中',
   'provider.newTitle': 'Keyrook アカウントを作成',
   'provider.newBody':
-    '{provider} で {email} としてログインしています。このアカウントにはパスワードがありません。ログインは {provider} が行います。別のコンピューターでは、ログイン済みのブラウザーが承認するか、次に発行されるリカバリーキーを使います。',
+    '{provider} で {email} としてログインしたことで、ご本人であることが確認されました。次にアカウントのパスワードを決めてください。別のコンピューターでは、メールアドレスで作成したアカウントと同じく、このパスワードで Passhold を開きます。',
   'provider.joinTitle': 'このブラウザーの参加を承認',
   'provider.joinBody':
     '{email} はここでログインしていますが、ログイン情報を開くキーは、ほかのコンピューターにあります。そのどれかで Passhold を開き、「設定」→「アカウントと同期」から、このブラウザーの参加を承認してください。',
@@ -681,6 +681,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} は、各 Keyrook アプリが独自のキーを持つ前に Keyrook Authenticator で作成されました。Passhold は、{provider} で再度確認すると、いま独自のキーを作成できます。Authenticator の内容は変わりません。',
   'provider.confirmWith': '{provider} で確認',
+  'provider.noneOpen': '現在、{email} として Passhold にログインしているほかのブラウザーがないため、このブラウザーを承認できるものはありません。アカウントのリカバリーキーで開けます。',
   'provider.noKeyYet':
     'Passhold はまだどこでも {email} にログインしていないため、ほかのブラウザーはこのブラウザーを承認できません。アカウントのリカバリーキーで開けます。',
   'passkey.onLabel': '新しいコンピューターではパスキーで開く',

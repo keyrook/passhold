@@ -673,7 +673,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Kirjauduttu sisään: {provider}, tilinä {name} ({email})',
   'provider.newTitle': 'Luo Keyrook-tilisi',
   'provider.newBody':
-    'Kirjaudut sisään: {provider}, tilinä {email}. Tilillä ei ole salasanaa: {provider} kirjaa sinut sisään. Toisella tietokoneella jo kirjautunut selain päästää sinut sisään — tai sen tekee seuraavaksi saamasi palautusavain.',
+    'Kirjauduit sisään käyttäen: {provider}, tilinä {email}. Se vahvistaa, että kyse on sinusta. Valitse nyt tilin salasana: toisella tietokoneella se avaa Passholdin, kuten sähköpostiosoitteella luodulla tilillä.',
   'provider.joinTitle': 'Päästä tämä selain sisään',
   'provider.joinBody':
     '{email} on kirjautunut tänne, mutta avain, joka avaa kirjautumistietosi, on muilla tietokoneillasi. Avaa Passhold yhdellä niistä — Asetukset, Tili ja synkronointi — ja päästä tämä selain sisään.',
@@ -686,6 +686,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} luotiin Keyrook Authenticatorissa, ennen kuin jokaisella Keyrook-sovelluksella oli oma avain. Passhold voi antaa sille sellaisen nyt, kun vahvistat {provider}-tunnuksella vielä kerran; Authenticatorissa ei muutu mitään.',
   'provider.confirmWith': 'Vahvista: {provider}',
+  'provider.noneOpen': 'Mikään toinen selain ei ole nyt kirjautunut Passholdiin tilillä {email}, joten mikään ei voi päästää tätä sisään. Tilin palautusavain avaa sen.',
   'provider.noKeyYet':
     'Passhold ei ole vielä kirjautunut tilille {email} missään, joten mikään toinen selain ei voi päästää tätä sisään. Tilin palautusavain avaa sen.',
   'passkey.onLabel': 'Uudet tietokoneet avautuvat passkeylläsi',

@@ -677,7 +677,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'מחובר עם {provider} בתור {name} ({email})',
   'provider.newTitle': 'יצירת חשבון Keyrook שלך',
   'provider.newBody':
-    'אתה נכנס עם {provider} בתור {email}. לחשבון אין סיסמה: {provider} מכניס אותך. במחשב אחר, דפדפן שכבר מחובר מכניס אותך – או מפתח השחזור שתקבל אחר כך.',
+    'נכנסת עם {provider} בתור {email}, וזה מאשר שזה אתה. עכשיו בחר את סיסמת החשבון: במחשב אחר היא מה שפותח את Passhold, כמו בחשבון שנוצר עם כתובת אימייל.',
   'provider.joinTitle': 'הכנסה של הדפדפן הזה',
   'provider.joinBody':
     '{email} מחובר כאן, אבל המפתח שפותח את פרטי הכניסה שלך נמצא במחשבים האחרים שלך. פתח את Passhold באחד מהם – הגדרות, חשבון וסנכרון – והכנס את הדפדפן הזה.',
@@ -690,6 +690,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} נוצר ב־Keyrook Authenticator לפני שלכל אפליקציית Keyrook היה מפתח משלה. Passhold יכול לתת לו אחד עכשיו, אחרי שתאשר שוב עם {provider}; שום דבר ב־Authenticator לא משתנה.',
   'provider.confirmWith': 'אישור עם {provider}',
+  'provider.noneOpen': 'כרגע אין דפדפן אחר שמחובר ל־Passhold בתור {email}, ולכן אף אחד לא יכול להכניס את הדפדפן הזה. מפתח השחזור של החשבון פותח אותו.',
   'provider.noKeyYet':
     'Passhold עדיין לא נכנס ל־{email} בשום מקום, ולכן אף דפדפן אחר לא יכול להכניס את הדפדפן הזה. מפתח השחזור של החשבון פותח אותו.',
   'passkey.onLabel': 'מחשבים חדשים נפתחים עם מפתח הגישה שלך',

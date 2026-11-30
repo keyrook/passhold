@@ -651,7 +651,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Sessão iniciada com {provider} como {name} ({email})',
   'provider.newTitle': 'Crie a sua conta Keyrook',
   'provider.newBody':
-    'Está a iniciar sessão com {provider} como {email}. A conta não tem palavra-passe: o {provider} inicia a sessão por si. Noutro computador, um navegador já com sessão iniciada deixa-o entrar – ou a chave de recuperação que receberá a seguir.',
+    'Iniciou sessão com {provider} como {email}, o que confirma a sua identidade. Agora escolha a palavra-passe da conta: noutro computador, é ela que abre o Passhold, como numa conta criada com um endereço de e-mail.',
   'provider.joinTitle': 'Deixar entrar este navegador',
   'provider.joinBody':
     '{email} tem sessão iniciada aqui, mas a chave que abre as suas credenciais está nos seus outros computadores. Abra o Passhold num deles – Definições, Conta e sincronização – e deixe entrar este navegador.',
@@ -664,6 +664,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} foi criado no Keyrook Authenticator antes de cada aplicação Keyrook ter uma chave própria. O Passhold pode dar-lhe uma agora, quando confirmar outra vez com {provider}; nada no Authenticator muda.',
   'provider.confirmWith': 'Confirmar com {provider}',
+  'provider.noneOpen': 'Neste momento nenhum outro navegador tem sessão iniciada no Passhold como {email}, por isso nenhum consegue deixar este entrar. A chave de recuperação da conta abre-a.',
   'provider.noKeyYet':
     'O Passhold ainda não teve sessão iniciada em {email} em lado nenhum, por isso nenhum outro navegador consegue deixar este entrar. A chave de recuperação da conta abre-a.',
   'passkey.onLabel': 'Os computadores novos abrem-se com a sua chave de acesso',

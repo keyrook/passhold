@@ -75,6 +75,18 @@ export function plansOfferedFromBilling(view: { offered?: unknown }): boolean {
 }
 
 /**
+ * Whether the account's server makes Sends, and takes files in them
+ * (`GET /providers`'s `send` and `sendFiles`). A server that keeps Send off
+ * answers every call to `/sends` with "not offered", whatever the plan, so
+ * Passhold shows no Send at all until it says yes. Anything but a plain yes
+ * is no: a server from before the flags, or one that cannot say, offers none.
+ */
+export function sendOfferedFromProviders(view: { send?: unknown; sendFiles?: unknown }): { send: boolean; sendFiles: boolean } {
+  const send = view.send === true;
+  return { send, sendFiles: send && view.sendFiles === true };
+}
+
+/**
  * A plan as the server named it, or the free one for anything else: a plan
  * Passhold does not know of opens nothing, rather than everything.
  */

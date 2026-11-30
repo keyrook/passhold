@@ -365,6 +365,29 @@ export async function addLogin(popup: Page, login: { title?: string; username: s
   await expect(popup.getByRole('button', { name: 'Add', exact: true })).toBeVisible();
 }
 
+/** The password a new account made with Google or GitHub is given: since 0.6.1 every account has one. */
+export const PROVIDER_PASSWORD = 'Provider-Made-Pass-4!';
+
+/** On "Create your Keyrook account" after Google or GitHub: the account's password, twice, then the account. */
+export async function createWithProvider(page: Page, password = PROVIDER_PASSWORD): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Create your Keyrook account' })).toBeVisible();
+  await page.getByLabel('Keyrook account password').fill(password);
+  await page.getByLabel('Type the new one again').fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+/**
+ * On "Let this browser in", for an account with no password: its recovery
+ * key, which opens the account's root here, up to the vault to make.
+ */
+export async function joinWithRecoveryKey(page: Page, key: string, email: string): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Let this browser in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Use the recovery key instead' }).click();
+  await page.getByLabel('Account recovery key').fill(key);
+  await page.getByRole('button', { name: 'Use this key' }).click();
+  await expect(page.getByRole('heading', { name: `Signed in as ${email}` })).toBeVisible();
+}
+
 /**
  * A vault just made to open with a password or a code offers a PIN before
  * anything else; a test that is about something else goes on without one.

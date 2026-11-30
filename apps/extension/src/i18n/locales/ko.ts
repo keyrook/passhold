@@ -660,7 +660,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': '{provider}로 {name}({email}) 계정에 로그인됨',
   'provider.newTitle': 'Keyrook 계정 만들기',
   'provider.newBody':
-    '{provider}로 {email} 계정에 로그인하고 있습니다. 이 계정에는 비밀번호가 없습니다. 로그인은 {provider}에서 처리합니다. 다른 컴퓨터에서는 이미 로그인된 브라우저가 허용하거나, 다음에 받게 될 복구 키를 사용합니다.',
+    '{provider}로 {email} 계정에 로그인했으므로 본인임이 확인되었습니다. 이제 계정 비밀번호를 정하세요. 다른 컴퓨터에서는 이메일 주소로 만든 계정처럼 이 비밀번호로 Passhold를 엽니다.',
   'provider.joinTitle': '이 브라우저의 접속을 허용',
   'provider.joinBody':
     '{email} 계정은 여기에 로그인되어 있지만, 로그인 정보를 여는 키는 다른 컴퓨터에 있습니다. 그중 한 곳에서 Passhold를 열고, 설정 → 계정 및 동기화에서 이 브라우저의 접속을 허용하세요.',
@@ -674,6 +674,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} 계정은 각 Keyrook 앱이 자체 키를 갖기 전에 Keyrook Authenticator에서 만들어졌습니다. {provider}로 다시 확인하면 Passhold가 지금 자체 키를 만들 수 있습니다. Authenticator에는 아무 변화가 없습니다.',
   'provider.confirmWith': '{provider}로 확인',
+  'provider.noneOpen': '지금 {email} 계정으로 Passhold에 로그인된 다른 브라우저가 없어서, 이 브라우저의 접속을 허용할 수 있는 곳이 없습니다. 계정 복구 키로 열 수 있습니다.',
   'provider.noKeyYet':
     'Passhold는 아직 어디에서도 {email} 계정에 로그인된 적이 없어서, 다른 브라우저가 이 브라우저의 접속을 허용할 수 없습니다. 계정 복구 키로 열 수 있습니다.',
   'passkey.onLabel': '새 컴퓨터는 패스키로 열기',

@@ -622,7 +622,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Masuk dengan {provider} sebagai {name} ({email})',
   'provider.newTitle': 'Buat akun Keyrook Anda',
   'provider.newBody':
-    'Anda masuk dengan {provider} sebagai {email}. Akun ini tidak punya sandi: {provider} yang memasukkan Anda. Di komputer lain, browser yang sudah masuk bisa membiarkan Anda masuk — atau kunci pemulihan yang Anda dapat berikutnya.',
+    'Anda masuk dengan {provider} sebagai {email}, yang memastikan bahwa ini memang Anda. Sekarang pilih sandi akun: di komputer lain, sandi inilah yang membuka Passhold, seperti pada akun yang dibuat dengan alamat email.',
   'provider.joinTitle': 'Izinkan browser ini masuk',
   'provider.joinBody': '{email} sudah masuk di sini, tetapi kunci yang membuka login Anda ada di komputer Anda yang lain. Buka Passhold di salah satunya — Setelan, Akun & sinkronisasi — dan izinkan browser ini masuk.',
   'provider.waiting': 'Menunggu browser lain…',
@@ -633,6 +633,7 @@ export const dictionary: Dictionary = {
   'provider.useThisKey': 'Gunakan kunci ini',
   'provider.needsRoot': '{email} dibuat di Keyrook Authenticator sebelum setiap aplikasi Keyrook punya kuncinya sendiri. Passhold kini bisa memberinya satu, setelah Anda mengonfirmasi lagi dengan {provider}; tidak ada yang berubah di Authenticator.',
   'provider.confirmWith': 'Konfirmasi dengan {provider}',
+  'provider.noneOpen': 'Saat ini tidak ada browser lain yang masuk ke Passhold sebagai {email}, jadi tidak ada yang bisa mengizinkan browser ini masuk. Kunci pemulihan akun membukanya.',
   'provider.noKeyYet': 'Passhold belum pernah masuk ke {email} di mana pun, jadi tidak ada browser lain yang bisa mengizinkan browser ini masuk. Kunci pemulihan akun membukanya.',
   'passkey.onLabel': 'Komputer baru dibuka dengan kunci sandi Anda',
   'passkey.offLabel': 'Tidak ada kunci sandi untuk komputer baru',

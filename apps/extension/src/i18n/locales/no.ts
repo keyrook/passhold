@@ -649,7 +649,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Innlogget med {provider} som {name} ({email})',
   'provider.newTitle': 'Lag Keyrook-kontoen din',
   'provider.newBody':
-    'Du logger inn med {provider} som {email}. Kontoen har ikke noe passord: {provider} logger deg inn. På en annen datamaskin slipper en nettleser som allerede er logget inn, deg inn – eller gjenopprettingsnøkkelen du får neste, gjør det.',
+    'Du logget inn med {provider} som {email}, og det bekrefter at det er deg. Velg nå passordet til kontoen: på en annen datamaskin er det det som åpner Passhold, som for en konto laget med en e-postadresse.',
   'provider.joinTitle': 'La denne nettleseren inn',
   'provider.joinBody':
     '{email} er logget inn her, men nøkkelen som åpner innloggingene dine, finnes på de andre datamaskinene dine. Åpne Passhold på en av dem – Innstillinger, Konto og synkronisering – og slipp denne nettleseren inn.',
@@ -662,6 +662,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} ble laget i Keyrook Authenticator før hver Keyrook-app hadde en egen nøkkel. Passhold kan gi den en nå, når du bekrefter med {provider} igjen; ingenting i Authenticator endres.',
   'provider.confirmWith': 'Bekreft med {provider}',
+  'provider.noneOpen': 'Ingen annen nettleser er logget inn på Passhold som {email} nå, så ingen kan slippe denne inn. Gjenopprettingsnøkkelen for kontoen åpner den.',
   'provider.noKeyYet':
     'Passhold har ikke vært logget inn på {email} noen steder ennå, så ingen annen nettleser kan slippe denne inn. Gjenopprettingsnøkkelen for kontoen åpner den.',
   'passkey.onLabel': 'Nye datamaskiner åpnes med tilgangsnøkkelen din',

@@ -52,6 +52,7 @@ import {
   openPairedKey,
   pairingCode,
   planAllows,
+  sendOfferedFromProviders,
   planFamilyPush,
   planFromBilling,
   planPush,
@@ -76,7 +77,7 @@ import {
 import { CliError, type Vault } from './reference.js';
 import { UNLOCK_MINUTES, type Store, type StoredAccount, type StoredFamily, type Unlocked } from './store.js';
 
-export const VERSION = '0.6.0';
+export const VERSION = '0.6.1';
 export const OFFICIAL_API = 'https://api.keyrook.com';
 
 /**
@@ -208,6 +209,23 @@ export class Account {
     const answer = await beginLogin(this.api, { email, authHash: keys.authHash, deviceId: device, deviceName: deviceName() }, this.fetcher);
     const session = 'secondStep' in answer ? await finishSecondStep(this.api, { ticket: answer.secondStep.ticket, code: (await code()).replace(/\s+/g, '') }, this.fetcher) : answer;
     return this.keep(session, device);
+  }
+
+  /**
+   * Whether the server makes Sends, and takes files in them (`GET /providers`'s
+   * `send` and `sendFiles`, which @keyrook/account's `signInOptions` does not
+   * carry). A server that keeps Send off refuses every one, whatever the plan:
+   * asked before a copy's proof is typed or anything is sealed.
+   */
+  async sendOffered(): Promise<{ send: boolean; sendFiles: boolean }> {
+    let answer: Response;
+    try {
+      answer = await this.fetcher(`${this.api}/providers`, { method: 'GET' });
+    } catch {
+      throw new CliError(`Keyrook could not be reached at ${this.api}. Try again later.`);
+    }
+    if (!answer.ok) throw new CliError('Keyrook did not say whether it offers Send. Try again later.');
+    return sendOfferedFromProviders((await answer.json().catch(() => ({}))) as { send?: unknown; sendFiles?: unknown });
   }
 
   /** Which of Google and GitHub the server signs in with, when it can hand the answer back to an app at all. */
@@ -595,6 +613,7 @@ export class Account {
     const account = this.signedIn();
     const productKey = await this.productKeyOf(account, unlocked);
     const api = this.adapter(account);
+    await this.refuseOldKey(api, productKey);
     for (let attempt = 0; attempt < 2; attempt++) {
       const { data, known, serverRev } = await this.read(account, productKey);
       const next = change(data);
@@ -606,6 +625,23 @@ export class Account {
       if (pushed.accepted.some((entry) => entry.id === id)) return next;
     }
     throw new CliError('Another device changed that item at the same moment. Try again.');
+  }
+
+  /**
+   * Nothing more sealed under Passhold's key while the account asks for a new
+   * one (`box.mustReplace`): an emergency contact who was handed it has been
+   * withdrawn, or the recovery key leaked, and whoever held it could open
+   * what is written now. A browser's Passhold replaces the key at its next
+   * sync and seals every record again; replacing it here would have to do the
+   * same with no vault to hold the key before, so the terminal reads, says so,
+   * and leaves the writing to after. The server replacing the key ends this
+   * session, hence signing in again.
+   */
+  private async refuseOldKey(api: HttpSyncAdapter, productKey: ProductKey): Promise<void> {
+    const state = await api.accountKeys();
+    if (state.box?.mustReplace && state.box.keyGeneration === productKey.keyGeneration) {
+      throw new CliError('Passhold’s key must be replaced before anything is written here: someone who held it no longer should. Open Passhold in your browser and let it sync, then sign in here again. Reading still works.');
+    }
   }
 
   /** The families the account is in; none where the server offers none. */
@@ -747,6 +783,7 @@ export class Account {
     const productKey = await this.productKeyOf(account, unlocked);
     const api = this.adapter(account);
     if (vault.orgId === null) {
+      await this.refuseOldKey(api, productKey);
       const { items, id } = change(opened.data);
       const plan = await planPush(items, opened.known, await recordsKey(productKey.key), account.deviceId);
       const records = plan.records.filter((record) => record.id === id);
@@ -782,6 +819,7 @@ export class Account {
     const api = this.adapter(account);
     const ids: string[] = [];
     if (vault.orgId === null) {
+      await this.refuseOldKey(api, productKey);
       let current: VaultData = opened.data;
       for (const change of changes) {
         const applied = change(current);

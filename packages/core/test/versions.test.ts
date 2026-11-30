@@ -12,6 +12,7 @@ import {
   planFromBilling,
   plansOfferedFromBilling,
   readPlan,
+  sendOfferedFromProviders,
   sanitiseData,
   restoreLoginVersion,
   restoreWalletVersion,
@@ -52,6 +53,19 @@ describe('every version of an item', () => {
     expect(sanitiseData({ ...emptyData(), account: { ...link, plansOffered: true } }).account?.plansOffered).toBe(true);
     expect(sanitiseData({ ...emptyData(), account: { ...link, plansOffered: 'yes' } }).account?.plansOffered).toBeUndefined();
     expect(sanitiseData({ ...emptyData(), account: link }).account?.plansOffered).toBeUndefined();
+  });
+
+  it('offers Send only when the server says it makes Sends, and files in one only when it says so too', () => {
+    // Production keeps Send off: `/providers` says `send: false`, and every Send is refused, whatever the plan.
+    expect(sendOfferedFromProviders({ send: false, sendFiles: false })).toEqual({ send: false, sendFiles: false });
+    expect(sendOfferedFromProviders({ send: true, sendFiles: true })).toEqual({ send: true, sendFiles: true });
+    expect(sendOfferedFromProviders({ send: true, sendFiles: false })).toEqual({ send: true, sendFiles: false });
+    // A server from before the flags, or one saying anything but yes, makes none; files never without Send itself.
+    expect([{}, { send: 'true' }, { send: 1 }, { sendFiles: true }].map((view) => sendOfferedFromProviders(view))).toEqual(Array(4).fill({ send: false, sendFiles: false }));
+    const link = { email: 'alice@example.test', deviceId: 'd', accountId: 'a', productKey: 'k', root: 'r' };
+    expect(sanitiseData({ ...emptyData(), account: { ...link, sendOffered: true, sendFilesOffered: false } }).account).toMatchObject({ sendOffered: true, sendFilesOffered: false });
+    expect(sanitiseData({ ...emptyData(), account: { ...link, sendOffered: 'yes' } }).account?.sendOffered).toBeUndefined();
+    expect(sanitiseData({ ...emptyData(), account: link }).account?.sendOffered).toBeUndefined();
   });
 
   it('is not made by an edit that changes nothing a version holds', () => {

@@ -647,7 +647,7 @@ export const dictionary: Dictionary = {
   'provider.signedInWithNamed': 'Prijavljeni z {provider} kot {name} ({email})',
   'provider.newTitle': 'Ustvarite svoj račun Keyrook',
   'provider.newBody':
-    'Prijavljate se z {provider} kot {email}. Račun nima gesla: prijavi vas {provider}. Na drugem računalniku jo spusti brskalnik, ki je že prijavljen – ali pa obnovitveni ključ, ki ga dobite naslednjič.',
+    'Prijavili ste se z {provider} kot {email}, kar potrjuje, da ste to vi. Zdaj izberite geslo računa: na drugem računalniku odpre Passhold, tako kot pri računu, ustvarjenem z e-poštnim naslovom.',
   'provider.joinTitle': 'Pustite ta brskalnik noter',
   'provider.joinBody':
     '{email} je tukaj prijavljen, vendar je ključ, ki odpira vaše prijave, na vaših drugih računalnikih. Odprite Passhold na enem od njih – Nastavitve, Račun in sinhronizacija – in pustite ta brskalnik noter.',
@@ -660,6 +660,7 @@ export const dictionary: Dictionary = {
   'provider.needsRoot':
     '{email} je bil ustvarjen v Keyrook Authenticator, preden je imela vsaka aplikacija Keyrook svoj ključ. Passhold mu lahko zdaj da enega, ko znova potrdite z {provider}; v Authenticatorju se nič ne spremeni.',
   'provider.confirmWith': 'Potrdi z {provider}',
+  'provider.noneOpen': 'Trenutno noben drug brskalnik ni prijavljen v Passhold kot {email}, zato tega nihče ne more spustiti noter. Obnovitveni ključ računa ga odpre.',
   'provider.noKeyYet':
     'Passhold se še nikjer ni prijavil v {email}, zato noben drug brskalnik ne more pustiti tega noter. Obnovitveni ključ računa ga odpre.',
   'passkey.onLabel': 'Novi računalniki se odprejo s svojim ključem za dostop',
