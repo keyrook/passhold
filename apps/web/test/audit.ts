@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { API_SERVICES } from '../../../packages/core/src/brand/apis.js';
+import { ALIAS_PROVIDERS } from '../../../packages/core/src/alias.js';
 import { metaPolicy } from '../headers.mjs';
 
 /**
@@ -39,7 +40,10 @@ export function audit(dist: string, api: string, filesStore: string | null, acco
   // Beside the account's addresses, the pages where each service an API key is for makes a new one: links its
   // owner follows, never reached by the page itself (its policy lets it reach the account's two addresses alone).
   const replaced = API_SERVICES.flatMap((service) => (service.replace ? [service.replace] : []));
-  const allowed = new Set([api, accountPage, ...(filesStore ? [filesStore] : []), ...NAMED, ...replaced].map((url) => url.replace(/\/$/, '')));
+  // The email alias services, named in the table the code asks (alias.ts) with the pages where their keys are
+  // made: which of them the page may reach is its policy's to say, and `page` below holds it to that.
+  const aliases = ALIAS_PROVIDERS.flatMap((provider) => [provider.origin, provider.keyPage]);
+  const allowed = new Set([api, accountPage, ...(filesStore ? [filesStore] : []), ...NAMED, ...replaced, ...aliases].map((url) => url.replace(/\/$/, '')));
   const found: string[] = [];
   for (const path of all) {
     const name = relative(dist, path);

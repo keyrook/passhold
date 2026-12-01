@@ -13,9 +13,11 @@ import {
   assetOf,
   checkBuildNode,
   homebrewFormula,
+  listedSum,
   nodeArchiveOf,
   npmManifest,
   sumsFile,
+  tarballOf,
   TARGETS,
   urlOf,
   wingetManifests,
@@ -101,6 +103,37 @@ describe('a release of the command line', () => {
       expect(read(installer).NestedInstallerFiles[0].RelativeFilePath).toBe(`passhold-${VERSION}-windows-x64\\passhold.exe`);
     }
     expect(sumsFile(sums).split('\n').filter(Boolean)).toHaveLength(TARGETS.length);
+  });
+
+  it('names its npm package in SHA256SUMS beside the programs, and only the programs in the formula and the manifests', () => {
+    const tarball = tarballOf(VERSION);
+    expect(tarball).toBe(`keyrook-passhold-cli-${VERSION}.tgz`);
+    const all = { ...sums, [tarball]: fake(99) };
+    expect(listedSum(sumsFile(all), tarball)).toBe(fake(99));
+    expect(homebrewFormula(VERSION, all)).not.toContain('.tgz');
+    for (const text of Object.values(wingetManifests(VERSION, all, '2026-12-01'))) expect(text).not.toContain('.tgz');
+  });
+
+  it('is given to npm only as the file SHA256SUMS names, once, by its whole name', () => {
+    const tarball = tarballOf(VERSION);
+    const listed = sumsFile({ ...sums, [tarball]: fake(99) });
+    // sha256sum's binary mark is the same name.
+    expect(listedSum(`${fake(99)} *${tarball}\n`, tarball)).toBe(fake(99));
+    // A release from before carried no package: nothing is published, rather than whatever was built.
+    expect(() => listedSum(sumsFile(sums), tarball)).toThrow(/names no keyrook-passhold-cli-/);
+    // A name that merely holds it, before or after, is another file.
+    for (const other of [`evil-${tarball}`, `${tarball}.sig`, `x/${tarball}`, ` ${tarball}`, `${tarball} `]) {
+      expect(() => listedSum(`${fake(98)}  ${other}\n`, tarball)).toThrow(/names no /);
+    }
+    // Two lines for it: which one was read is not known, so neither is taken.
+    expect(() => listedSum(`${listed}${fake(98)}  ${tarball}\n`, tarball)).toThrow(/2 times/);
+    // A line that is not a sum refuses the list, wherever it is: no skipping to a name further on.
+    // (0xab: a sum with letters in it, for capitals to change.)
+    for (const bad of [`${fake(0xab).toUpperCase()}  ${tarball}`, `${fake(99).slice(2)}  ${tarball}`, `${fake(99)}\t${tarball}`, `sha256:${fake(99)}  ${tarball}`, 'garbage']) {
+      expect(() => listedSum(`${bad}\n${listed}`, tarball)).toThrow(/no SHA-256 and file name/);
+    }
+    // Windows line endings are not what sumsFile writes: refused, not trimmed into a match.
+    expect(() => listedSum(listed.replaceAll('\n', '\r\n'), tarball)).toThrow();
   });
 
   it('is made from Node.js archives whose SHA-256 is pinned, or from none', () => {

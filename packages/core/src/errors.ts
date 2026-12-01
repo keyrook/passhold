@@ -35,7 +35,17 @@ export type ErrorCode =
   /** A shared vault this account may only view: every change refused, whatever a page sends. */
   | 'viewOnly'
   /** What the owner's plan does not hold, asked for all the same. */
-  | 'notOnPlan';
+  | 'notOnPlan'
+  /** An email alias service (alias.ts) refused the key, or what was pasted is no key. */
+  | 'aliasKeyWrong'
+  /** The person's plan at their alias service makes no more aliases. */
+  | 'aliasLimit'
+  /** The alias service asked to wait before making another. */
+  | 'aliasTooMany'
+  /** The alias service did not answer: offline, down, or too slow. */
+  | 'aliasUnreachable'
+  /** The alias service refused otherwise, or answered with no address Passhold can use. */
+  | 'aliasRefused';
 
 export class PassholdError extends Error {
   override readonly name = 'PassholdError';

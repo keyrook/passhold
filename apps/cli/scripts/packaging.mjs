@@ -186,6 +186,32 @@ export function sumsFile(sums) {
     .join('');
 }
 
+/** The npm package's file, as `npm pack` names it. */
+export function tarballOf(version) {
+  return `${PACKAGE.replace(/^@/, '').replace('/', '-')}-${version}.tgz`;
+}
+
+/**
+ * The SHA-256 a release's SHA256SUMS gives one file. npm is given the package
+ * only if it is the file this names: the list was read before the release was
+ * published, so a file it does not name, or names twice, is not what was read.
+ * A line that is not a sum and a name refuses the whole list, rather than be
+ * skipped for a name further on to pass.
+ */
+export function listedSum(sumsText, name) {
+  const lines = sumsText.split('\n').filter((line) => line !== '');
+  const found = [];
+  for (const line of lines) {
+    // `sha256sum` writes a space and then a space, or `*` for a file it read as binary.
+    const match = /^([0-9a-f]{64}) [ *](.+)$/.exec(line);
+    if (!match) throw new Error(`SHA256SUMS has a line that is no SHA-256 and file name: ${JSON.stringify(line.slice(0, 120))}.`);
+    if (match[2] === name) found.push(match[1]);
+  }
+  if (found.length === 0) throw new Error(`SHA256SUMS names no ${name}: this release carries no npm package.`);
+  if (found.length > 1) throw new Error(`SHA256SUMS names ${name} ${found.length} times.`);
+  return found[0];
+}
+
 /**
  * A Windows program without the Authenticode signature it was made from:
  * Node.js signs node.exe, and a program made from it with its own script

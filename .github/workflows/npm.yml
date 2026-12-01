@@ -1,0 +1,57 @@
+# The command line's npm package, @keyrook/passhold-cli, once its release
+# (tag cli-v<version>) is published here. It is built again from that tag with
+# the Node.js pinned in apps/cli/packaging/node.json, and npm is given it only
+# if it is the very file the release's SHA256SUMS names. No npm token is kept
+# anywhere: npm trusts this file of this repository (trusted publishing), and
+# shows beside the package the commit and the run it came from.
+name: npm
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish @keyrook/passhold-cli
+    if: startsWith(github.event.release.tag_name, 'cli-v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # Exchanged with npm for one publish of this package, by this run alone.
+      id-token: write
+    env:
+      # The tag reaches the shell as a variable, never as text pasted into a script.
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      # The tag's own commit, under refs/tags/: release.mjs builds from nothing else.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - id: node
+        run: echo "version=$(node -p "require('./apps/cli/packaging/node.json').version")" >> "$GITHUB_OUTPUT"
+      # The package's bytes depend on the zlib of the Node.js that packs it: the one pinned, as for the release's own build.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+      # No cache: what is published is built from what package-lock.json names, fetched afresh.
+      - run: npm ci
+      - run: npm run release -w @passhold/cli -- --ref "$TAG"
+      - run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir .tmp/release
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: check
+        run: node apps/cli/scripts/npm-check.mjs .tmp/release/SHA256SUMS
+      # Trusted publishing takes npm 11.5.1 or later; the package was packed above by the npm of the Node.js pinned.
+      # Run beside the file, away from the workspace's own package.json.
+      - if: steps.check.outputs.publish == 'true'
+        run: cd "$(dirname "$TARBALL")" && npx --yes npm@11.21.2 publish "./$(basename "$TARBALL")" --access public
+        env:
+          TARBALL: ${{ steps.check.outputs.tarball }}

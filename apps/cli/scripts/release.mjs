@@ -16,7 +16,10 @@
  *
  * Nothing is published from here: not to npm, not to the repository's
  * releases, not to a tap or to winget-pkgs. Each of those is outward-facing,
- * and its owner's to do once they have looked at what is here.
+ * and its owner's to do once they have looked at what is here. npm is given
+ * the package by the public repository's own workflow (.github/workflows/npm.yml
+ * there), once its owner publishes the release: built again from the tag, and
+ * only if it is the file this release's SHA256SUMS names.
  *
  * Each program is Node.js's own, from nodejs.org, with the command line put
  * inside it as a single executable application (Node's SEA): nothing to
@@ -41,6 +44,7 @@ import {
   programOf,
   sumsFile,
   tagOf,
+  tarballOf,
   TARGETS,
   wingetManifests,
   withoutSignature,
@@ -128,8 +132,10 @@ copyFileSync(join(CLI, 'README.md'), join(npm, 'README.md'));
 copyFileSync(join(ROOT, 'LICENSE'), join(npm, 'LICENSE'));
 writeFileSync(join(npm, 'package.json'), `${JSON.stringify(npmManifest(version), null, 2)}\n`);
 run('npm', ['pack', '--pack-destination', OUT], { cwd: npm, stdio: ['ignore', 'ignore', 'inherit'] });
-const tarball = readdirSync(OUT).find((name) => name.endsWith('.tgz'));
-say(`npm: ${join(OUT, tarball)} (not published: npm publish ${tarball}, from ${OUT}, once it is time)`);
+const tarball = tarballOf(version);
+// SHA256SUMS and npm-check.mjs know it by this name alone: a pack named otherwise would be checked by nothing.
+if (!existsSync(join(OUT, tarball))) throw new Error(`npm pack made ${readdirSync(OUT).filter((name) => name.endsWith('.tgz')).join(', ') || 'nothing'}, not ${tarball}.`);
+say(`npm: ${join(OUT, tarball)} (not published from here: the public repository's npm workflow builds it again from ${tagOf(version)} once that release is published, and publishes it only if it is this file)`);
 
 if (!args.has('--programs')) {
   say('Programs for macOS, Linux and Windows: run again with --programs.');
@@ -235,6 +241,8 @@ const mine = join(work, 'out', folderOf(version, host), programOf(host));
 if (execFileSync(mine, ['--version'], { encoding: 'utf8' }).trim() !== version) throw new Error(`${mine} does not say ${version}.`);
 if (!/^.{24}$/.test(execFileSync(mine, ['generate', '--length', '24'], { encoding: 'utf8' }).trim())) throw new Error(`${mine} did not make a password.`);
 
+// The npm package is listed too: it goes on the release, and npm is given it only if it is the file listed here.
+sums[tarball] = sha256(readFileSync(join(OUT, tarball)));
 writeFileSync(join(OUT, 'SHA256SUMS'), sumsFile(sums));
 // Which commit and tag these were built from: a release is made only from a tag's build.
 writeFileSync(join(OUT, 'BUILT_FROM'), `${JSON.stringify({ tag: ref ?? null, commit: git('rev-parse', 'HEAD'), epoch }, null, 2)}\n`);

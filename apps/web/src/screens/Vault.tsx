@@ -24,7 +24,7 @@ import { entriesOf, expiryWords, NONE_OF, walletLine, walletName } from '../../.
 import { ApiKeyMark, WalletMark } from '../../../extension/src/ui/WalletMark.js';
 import { ask, onChanged } from '../client.js';
 import type { SyncState, WebCheckupResult } from '../protocol.js';
-import { LOCK_CHOICES, type LockMinutes } from '../session.js';
+import { lockChoices, type LockMinutes } from '../session.js';
 import { useSay } from '../ui.js';
 import { fill, WORDS } from '../words.js';
 import { EmergencyKitScreen } from './EmergencyKit.js';
@@ -310,7 +310,7 @@ function Menu({
       <div className="flex flex-col gap-1.5 px-3 py-2">
         <span className="text-[13px] font-medium">{WORDS.lockAfter}</span>
         <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={WORDS.lockAfter}>
-          {LOCK_CHOICES.map((minutes) => (
+          {lockChoices().map((minutes) => (
             <button
               key={minutes}
               type="button"

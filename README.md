@@ -41,7 +41,7 @@ Passhold combines two things in one zero-knowledge architecture:
 
 ---
 
-## Passhold Agents & CLI (`0.6.1` · Extension `0.7.1`)
+## Passhold Agents & CLI (`0.7.0` · Extension `0.8.0`)
 
 Install standalone binaries (no runtime dependencies), package manager, or the portable Agent Skill:
 
@@ -91,7 +91,7 @@ passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only 
 
 ---
 
-## Password Manager (`0.7.1`)
+## Password Manager (`0.8.0`)
 
 - **Autofill & passkeys:** Fills logins, payment cards (HTTPS only, including split payment frames), and addresses on click — never on page load. Stores and signs websites' passkeys in the isolated service worker (and on Android 14+ Credential Manager).
 - **Rich vault items:** Logins (with password history), payment cards, addresses, secure notes, SSH keys, API keys (with service/host/env detection and expiry reminders), custom hidden fields, folders, and trash.
@@ -101,6 +101,7 @@ passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only 
   - Encrypted backups, CSV export, and a **Printable Recovery Sheet**.
 - **Web Vault (`vault.keyrook.com`):** Full vault management, Agents management & approvals, local Security Checkup inside an isolated Web Worker, and offline Emergency Kit — works on desktop and iPhone Safari with nothing to install.
 - **Unified sign-up & recovery:** Sign up with Google, GitHub, or email and set your vault password in one flow; unlock with Touch ID, Windows Hello, PIN, passkey, or security key; single unified recovery key with instant in-app rotation.
+- **Email aliases:** Makes a new address for a login at your own SimpleLogin, addy.io, or Firefox Relay, with your own API key, called directly from your device — never through Keyrook. The key is kept encrypted in your vault and sent only to its own service; the service is told the login's domain name and nothing else (free on every plan; also `passhold alias`).
 - **End-to-end encrypted Send:** Share self-destructing encrypted text links (free on every plan) or files & login copies via `send.keyrook.com`.
 - **52 languages**, light & dark mode, zero ads, zero trackers, zero external icon requests.
 

@@ -91,6 +91,7 @@ export const WORDS = {
   kitCheck: 'Check it',
   kitDone: 'Your recovery key works.',
   later: 'Later',
+  aliasRelay: 'Firefox Relay does not answer web pages like this one: make its aliases in Passhold’s browser extension or on your phone.',
   error: {
     noAccount: 'There is no Keyrook account for that sign-in yet. Make one on account.keyrook.com, then sign in here.',
     signedOutTries: 'Five wrong passwords: this tab signed out. Sign in again.',
@@ -101,6 +102,18 @@ export const WORDS = {
 } as const;
 
 export type WebError = keyof (typeof WORDS)['error'];
+
+/** A sentence of the web vault's, which a screen it shares may be made to say another way. */
+export type Sentence = Exclude<keyof typeof WORDS, 'error'>;
+
+/**
+ * The few sentences the desktop app says its own way (apps/desktop/src/words.ts)
+ * — it is no tab and no browser — set once, before the first screen is drawn.
+ * The web vault never calls it.
+ */
+export function speakAs(own: Partial<Record<Sentence, string>>): void {
+  Object.assign(WORDS as Record<string, unknown>, own);
+}
 
 /** A refusal in the web vault's own words: it travels as a key, as every refusal does, and the page says it. */
 export function webFail(word: WebError): never {

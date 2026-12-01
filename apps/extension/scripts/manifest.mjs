@@ -12,15 +12,17 @@
  *
  * Nothing else reaches the web: no `host_permissions` at install — one,
  * optional, for the Keyrook account's page, asked for only to sign in with its
- * passkeys — no `scripting`, no `tabs`, and two addresses on the network — the
- * Keyrook account's server, for whoever signs in, and the store its files are
- * sealed into (scripts/api.mjs). That server is also the one web page
+ * passkeys, and one for each email alias service, asked for only when its
+ * owner turns that service on — no `scripting`, no `tabs`, and on the network
+ * the Keyrook account's server, for whoever signs in, the store its files are
+ * sealed into, and the three alias services' APIs, for whoever turns one on
+ * with their own key (scripts/api.mjs). That server is also the one web page
  * that may send Passhold a message: how a sign-in with Google or GitHub,
  * made in Passhold's own tab, comes back to it.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { accountPageFor, accountRpFor, checkApi, filesStoreFor, OFFICIAL_API, vaultPageFor } from './api.mjs';
+import { accountPageFor, accountRpFor, ALIAS_SERVICES, checkApi, filesStoreFor, OFFICIAL_API, vaultPageFor } from './api.mjs';
 
 export const CONTENT_MATCHES = ['http://*/*', 'https://*/*'];
 
@@ -73,6 +75,10 @@ export const CONTENT_EXCLUDES = [
  *   cannot be added by accident. The store learns a file's sealed size, for
  *   the minutes the server's address for it lasts, and nothing else; the
  *   kit's answers on the server's own address, so a test build names none.
+ *   Beside them, the three email alias services' APIs (`ALIAS_SERVICES`),
+ *   which a person turns on with their own key: the service worker sends
+ *   each its own key and the login's site, and only when asked for an alias
+ *   (packages/core/src/alias.ts).
  * - `img-src 'self' data:`: bundled artwork only, for the same reason — and a
  *   picture a file holds, drawn from its bytes here, never fetched.
  * - `style-src 'unsafe-inline'`: React writes inline style attributes. Script
@@ -87,7 +93,7 @@ function contentSecurityPolicy(api) {
     "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self'",
-    `connect-src ${api}${store ? ` ${store}` : ''}`,
+    `connect-src ${[api, ...(store ? [store] : []), ...ALIAS_SERVICES].join(' ')}`,
     "frame-src 'none'",
     "child-src 'none'",
     "form-action 'none'",
@@ -104,6 +110,8 @@ const ICONS = { 16: 'icons/icon-16.png', 32: 'icons/icon-32.png', 48: 'icons/ico
 export function buildManifest({ version, api = OFFICIAL_API, built, test = false }) {
   // The Keyrook account's passkeys: their site, asked for when a passkey is chosen (scripts/api.mjs).
   const accountRp = [`https://${accountRpFor(api)}/*`];
+  // Each email alias service's API: asked for when its owner turns it on (ui/aliases.ts).
+  const aliasServices = ALIAS_SERVICES.map((origin) => `${origin}/*`);
   return {
     manifest_version: 3,
     name: '__MSG_appName__',
@@ -139,8 +147,14 @@ export function buildManifest({ version, api = OFFICIAL_API, built, test = false
     // reach the Keyrook server alone, and Passhold's passkey scripts stay off
     // the page (keyrookAccountPage). A test build has it already: the suite
     // cannot answer Chrome's question.
-    optional_host_permissions: accountRp,
-    ...(test ? { host_permissions: accountRp } : {}),
+    // Beside it, each email alias service's API, asked for on the click that
+    // first asks it for an alias: Chrome then lets the service worker call it
+    // whatever the service's CORS says (Firefox Relay's names no extension),
+    // and until then not one request goes there (background/index.ts). Not
+    // `host_permissions`: nothing on the install prompt, and a person who
+    // never turns one on never grants it.
+    optional_host_permissions: [...accountRp, ...aliasServices],
+    ...(test ? { host_permissions: [...accountRp, ...aliasServices] } : {}),
 
     content_scripts: [
       {

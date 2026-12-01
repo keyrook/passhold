@@ -4,6 +4,9 @@ import { buildManifest, STORE_LOCALES } from '../scripts/manifest.mjs';
 import { ACCOUNT_DATA as ASKED_FOR } from '../src/lib/platform.js';
 
 const manifest = buildManifest({ version: '0.0.0' }) as Record<string, any>;
+/** The email alias services' APIs, by their fixed origins: the only third parties Passhold may reach, and only once their owner turns one on. */
+const ALIASES = ['https://app.simplelogin.io', 'https://app.addy.io', 'https://relay.firefox.com'];
+const ALIAS_MATCHES = ALIASES.map((origin) => `${origin}/*`);
 
 // What the install prompt says, and what Passhold can reach, is decided here.
 // Any widening is a decision to be made on purpose, in this test.
@@ -14,12 +17,12 @@ describe('the manifest', () => {
     expect(manifest.optional_permissions).toEqual(['nativeMessaging']);
   });
 
-  it('asks for the Keyrook account’s page only when a passkey is chosen, and for no other site', () => {
-    expect(manifest.optional_host_permissions).toEqual(['https://account.keyrook.com/*']);
-    // The kit's page is on localhost; the suite cannot answer Chrome, so a test build has it already.
+  it('asks for the Keyrook account’s page only when a passkey is chosen, an alias service only when it is turned on, and for no other site', () => {
+    expect(manifest.optional_host_permissions).toEqual(['https://account.keyrook.com/*', ...ALIAS_MATCHES]);
+    // The kit's page is on localhost; the suite cannot answer Chrome, so a test build has it already — and the alias services, which its suite answers for.
     const test = buildManifest({ version: '0.0.0', api: 'http://127.0.0.1:8799', test: true }) as Record<string, any>;
-    expect(test.optional_host_permissions).toEqual(['https://localhost/*']);
-    expect(test.host_permissions).toEqual(['https://localhost/*']);
+    expect(test.optional_host_permissions).toEqual(['https://localhost/*', ...ALIAS_MATCHES]);
+    expect(test.host_permissions).toEqual(['https://localhost/*', ...ALIAS_MATCHES]);
     const local = buildManifest({ version: '0.0.0', api: 'http://127.0.0.1:8799' }) as Record<string, any>;
     expect(local.host_permissions).toBeUndefined();
   });
@@ -74,11 +77,13 @@ describe('the manifest', () => {
     ]);
   });
 
-  it('talks to the Keyrook server and the store its files are sealed into, and nothing else', () => {
+  it('talks to the Keyrook server, the store its files are sealed into and the three alias services, and nothing else', () => {
     const csp: string = manifest.content_security_policy.extension_pages;
-    expect(csp).toContain('connect-src https://api.keyrook.com https://90e891d707677e65e06f30636b8fea5c.r2.cloudflarestorage.com;');
+    expect(csp).toContain(`connect-src https://api.keyrook.com https://90e891d707677e65e06f30636b8fea5c.r2.cloudflarestorage.com ${ALIASES.join(' ')};`);
     expect(csp).toContain("script-src 'self'");
-    expect(csp.match(/https?:\/\/[^\s;]+/g)).toEqual(['https://api.keyrook.com', 'https://90e891d707677e65e06f30636b8fea5c.r2.cloudflarestorage.com']);
+    expect(csp.match(/https?:\/\/[^\s;]+/g)).toEqual(['https://api.keyrook.com', 'https://90e891d707677e65e06f30636b8fea5c.r2.cloudflarestorage.com', ...ALIASES]);
+    // Each by its origin alone: no wildcard, no path, no scheme on its own that would let a page reach any host.
+    expect(csp).not.toMatch(/\*|https:(?!\/\/)|http:(?!\/\/)/);
     // Pictures a file holds are drawn from its bytes: nothing is fetched to show one.
     expect(csp).toContain("img-src 'self' data:;");
   });
@@ -86,7 +91,7 @@ describe('the manifest', () => {
   it('can be built against a server on this machine for tests, and no other', () => {
     const test = buildManifest({ version: '0.0.0', api: 'http://127.0.0.1:8799' }) as Record<string, any>;
     // The kit's file store answers on its server's own address: a test build names no other.
-    expect(test.content_security_policy.extension_pages).toContain('connect-src http://127.0.0.1:8799;');
+    expect(test.content_security_policy.extension_pages).toContain(`connect-src http://127.0.0.1:8799 ${ALIASES.join(' ')};`);
     for (const api of ['https://evil.test', 'http://api.keyrook.com', 'http://localhost.evil.test:8799', 'https://api.keyrook.com.evil.test']) {
       expect(() => buildManifest({ version: '0.0.0', api }), api).toThrow();
     }
@@ -132,10 +137,10 @@ describe('the manifest for Firefox', () => {
     expect(manifest.permissions).not.toContain('unlimitedStorage');
   });
 
-  it('takes messages from no web page, and asks for no site at all', () => {
+  it('takes messages from no web page, and asks for no site but an alias service its owner turns on', () => {
     expect(firefox.externally_connectable).toBeUndefined();
     expect(firefox.host_permissions).toBeUndefined();
-    expect(firefox.optional_host_permissions).toBeUndefined();
+    expect(firefox.optional_host_permissions).toEqual(ALIAS_MATCHES);
     // Nor a test build's, which Chrome's suite alone needs.
     const test = firefoxManifest(buildManifest({ version: '0.0.0', api: 'http://127.0.0.1:8799', test: true })) as Record<string, any>;
     expect(test.host_permissions).toBeUndefined();

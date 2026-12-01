@@ -1,5 +1,14 @@
 # Passhold CLI: changes
 
+## 0.7.0
+
+- **`passhold alias <simplelogin|addy|relay>`:** a new address at your own
+  email alias service, made with the API key your vault keeps for it, printed
+  for a script to use (`username="$(passhold alias addy --site shop.example.com)"`).
+  `--new-key` asks for a key unseen and keeps it in your vault once the
+  service has taken it. The key goes to its own service's address and nowhere
+  else, and the service is told the site's domain name and nothing more.
+
 ## 0.6.1
 
 - **Writes wait while Passhold's key is being replaced:** when the Keyrook

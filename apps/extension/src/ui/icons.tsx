@@ -52,6 +52,7 @@ export const ImportIcon = icon('import');
 export const ExportIcon = icon('export');
 export const GlobeIcon = icon('globe');
 export const UserIcon = icon('user');
+export const MailIcon = icon('mail');
 export const UsersIcon = icon('users');
 export const KeyIcon = icon('key');
 export const AlertIcon = icon('error');

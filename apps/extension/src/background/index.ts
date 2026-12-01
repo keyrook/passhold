@@ -198,6 +198,12 @@ import {
   syncFamilies as syncFamilyRound,
   toStoredAgentsState,
   type VaultTurn,
+  aliasKeyItem,
+  aliasProvider,
+  aliasSite,
+  aliasView,
+  createAlias,
+  keepAliasKey,
   type Plan,
   type StoredAgentsState,
 } from '@passhold/core';
@@ -328,7 +334,7 @@ import {
 import { CLIPBOARD_ALARM, clearClipboardLater, clearClipboardNow } from './clipboard.js';
 import { createAgentBrowserController } from './agentBrowser.js';
 import { createNativeFillController } from './nativeFill.js';
-import { accountFailure } from '../lib/failure.js';
+import { accountFailure, aliasFailure } from '../lib/failure.js';
 import {
   agentsApproveUse,
   agentsAudit,
@@ -521,6 +527,37 @@ function change(apply: (data: VaultData) => VaultData): Promise<UnlockedVault> {
     const vault = await requireUnlocked();
     return commit(vault, apply(vault.data));
   });
+}
+
+/**
+ * An email alias from the person's own service, asked by this worker alone:
+ * the key stays here, whether it comes from the vault or was just pasted,
+ * and goes to its service's one origin and nowhere else
+ * (packages/core/src/alias.ts). Not before its owner has let this browser
+ * reach that service — the page asks on the click — and not for any page
+ * but Passhold's own (`isTrustedSender`). Free on every plan: no plan is
+ * asked. A pasted key is kept only once the service has taken it.
+ */
+async function makeAlias(request: Extract<Request, { type: 'alias/create' }>): Promise<{ alias: string }> {
+  const provider = aliasProvider(request.provider);
+  if (!provider) fail('error.aliasRefused', { service: '' });
+  const values = { service: provider.name };
+  if (!(await chrome.permissions.contains({ origins: [`${provider.origin}/*`] }))) fail('error.aliasPermission', values);
+  const pasted = typeof request.key === 'string' ? request.key.trim() : null;
+  const { data } = await requireUnlocked();
+  // Asked with no key and none held — trashed on another device meanwhile — it is a key the page must ask for again.
+  const key = pasted ?? aliasKeyItem(data, provider.id)?.key;
+  if (!key) fail('error.aliasKeyWrong', values);
+  const urls = Array.isArray(request.urls) ? request.urls.filter((url): url is string => typeof url === 'string').slice(0, 50) : [];
+  let alias: string;
+  try {
+    alias = await createAlias(provider.id, key, aliasSite(urls), (input, init) => fetch(input, init));
+  } catch (error) {
+    throw aliasFailure(error, provider.name);
+  }
+  // The alias is made at the service by now: a vault locked meanwhile must not lose it, only the note of the key's use.
+  await change((now) => keepAliasKey(now, provider.id, pasted)).catch(() => undefined);
+  return { alias };
 }
 
 /** A page's change, with the plan the server last named for this vault's account: the rules are the core's, shared with the web vault. */
@@ -4320,6 +4357,10 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'send/cancel':
       await withProductKey((api) => api.deleteSend(String(request.id)));
       return;
+    case 'alias/view':
+      return aliasView((await requireUnlocked()).data);
+    case 'alias/create':
+      return makeAlias(request);
     case 'checkup/breach': {
       const { data } = await requireUnlocked();
       // The plan first: on one without it, not a character of a hash goes to

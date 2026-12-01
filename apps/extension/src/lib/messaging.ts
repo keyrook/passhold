@@ -4,6 +4,7 @@ import type {
   AccountPasskeyOptions,
   AgentItemValue,
   AgentMachineSummary,
+  AliasProviderId,
   Attachment,
   CardNetwork,
   DeviceCredential,
@@ -501,6 +502,16 @@ export type Request =
   | { type: 'send/cancel'; id: string }
   /** The breach check: each login whose password was seen in a breach. Only the start of each hash leaves. */
   | { type: 'checkup/breach' }
+  /** Which email alias services this vault holds a key for, and the one used last: no key itself. */
+  | { type: 'alias/view' }
+  /**
+   * A new email alias from the person's own service (packages/core/src/alias.ts),
+   * told the registrable domain of `urls`' first site and nothing else of the
+   * login. `key`: one just pasted, kept in the vault as an API key once the
+   * service has taken it; without it, the vault's own key for that service.
+   * The page asks for the service's host permission on the click first.
+   */
+  | { type: 'alias/create'; provider: AliasProviderId; urls: string[]; key?: string }
   /** Emergency access, either side, with the code to compare where it is not compared yet. */
   | { type: 'emergency/view' }
   /** The code matched, as its owner saw it on both screens. */
@@ -722,6 +733,12 @@ export interface OpenedFile {
  * reaches a page, or the versions and files that would be asked of this
  * account's own vault.
  */
+/** The email alias services a vault holds keys for: which, never the keys. `last`: the one asked for an alias last, to offer first. */
+export interface AliasView {
+  keys: AliasProviderId[];
+  last: AliasProviderId | null;
+}
+
 export type EmergencyRead =
   | { status: 'compare' | 'nothing' }
   | { status: 'open'; items: LoginItem[]; wallet: WalletItem[] };
@@ -760,6 +777,10 @@ export type ResponseFor<R extends Request> = R extends {
                   ? OpenedFile
                 : R extends { type: 'checkup/breach' }
                   ? { exposed: { id: string; count: number }[] }
+                : R extends { type: 'alias/view' }
+                  ? AliasView
+                : R extends { type: 'alias/create' }
+                  ? { alias: string }
                 : R extends { type: 'emergency/view' }
                   ? EmergencyView | { status: 'none' }
                 : R extends { type: 'emergency/read' }

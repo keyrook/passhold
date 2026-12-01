@@ -22,4 +22,6 @@ export function npmManifest(version: string): Record<string, unknown> & { name: 
 export function homebrewFormula(version: string, sums: Record<string, string>): string;
 export function wingetManifests(version: string, sums: Record<string, string>, releasedOn: string): Record<string, string>;
 export function sumsFile(sums: Record<string, string>): string;
+export function tarballOf(version: string): string;
+export function listedSum(sumsText: string, name: string): string;
 export function withoutSignature(bytes: Uint8Array): Buffer;

@@ -8,3 +8,5 @@ export const FILES_STORE: string;
 export function filesStoreFor(url: string): string | null;
 export function sendPageFor(url: string): string;
 export function vaultPageFor(url: string): string;
+export const ALIAS_SERVICES: string[];
+export const ALIAS_PAGE_SERVICES: string[];

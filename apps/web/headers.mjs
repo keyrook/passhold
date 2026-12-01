@@ -4,9 +4,17 @@
  * one from a header alone.
  */
 
-/** The page's policy: its own code and the account's two addresses, nothing else. */
+import { ALIAS_PAGE_SERVICES } from '../extension/scripts/api.mjs';
+
+/**
+ * The page's policy: its own code and the account's two addresses, and
+ * beside them the email alias services whose APIs answer a page —
+ * SimpleLogin's and addy.io's, which its worker asks for an alias with the
+ * person's own key when they press for one (packages/core/src/alias.ts).
+ * Nothing else.
+ */
 export function policy(api, filesStore) {
-  const connect = [api, ...(filesStore && filesStore !== api ? [filesStore] : [])].join(' ');
+  const connect = [api, ...(filesStore && filesStore !== api ? [filesStore] : []), ...ALIAS_PAGE_SERVICES].join(' ');
   return [
     "default-src 'none'",
     "script-src 'self'",

@@ -9,7 +9,8 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, stat
 import { join, relative, resolve } from 'node:path';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { FILES_STORE, OFFICIAL_API } from '../../extension/scripts/api.mjs';
+import { ALIAS_ORIGINS, ALIAS_PROVIDERS } from '@passhold/core';
+import { ALIAS_PAGE_SERVICES, ALIAS_SERVICES, FILES_STORE, OFFICIAL_API, TEST_API } from '../../extension/scripts/api.mjs';
 import { headers, policy } from '../headers.mjs';
 import { audit } from './audit.js';
 
@@ -77,7 +78,7 @@ describe('the built page', () => {
 describe('what the host sends with it', () => {
   it('is the policy of the design, with Trusted Types and the one policy name the page makes', () => {
     expect(policy(OFFICIAL_API, FILES_STORE)).toBe(
-      `default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ${OFFICIAL_API} ${FILES_STORE}; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types passhold-worker`,
+      `default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ${OFFICIAL_API} ${FILES_STORE} https://app.simplelogin.io https://app.addy.io; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'; trusted-types passhold-worker`,
     );
     const sent = headers(OFFICIAL_API, FILES_STORE);
     expect(sent.page).toMatchObject({
@@ -87,6 +88,19 @@ describe('what the host sends with it', () => {
       'Cache-Control': 'no-cache, no-store, no-transform',
     });
     expect(sent.page['Strict-Transport-Security']).toMatch(/max-age=\d+/);
+  });
+});
+
+describe('the email alias services it may reach', () => {
+  it('are those whose API answers a page, by origin alone, and Firefox Relay, which answers none but its partners’, is not one', () => {
+    // The policy the build names and the table the code asks are one list: a service added to one and not the other fails here.
+    expect(ALIAS_SERVICES).toEqual([...ALIAS_ORIGINS]);
+    expect(ALIAS_PAGE_SERVICES).toEqual(ALIAS_PROVIDERS.filter((provider) => provider.pages).map((provider) => provider.origin));
+    const connect = policy(TEST_API, null).match(/connect-src ([^;]+)/)![1]!.split(' ');
+    expect(connect).toEqual([TEST_API, 'https://app.simplelogin.io', 'https://app.addy.io']);
+    expect(connect).not.toContain('https://relay.firefox.com');
+    // No wildcard, no bare scheme: a key could go nowhere else through a gap in the policy.
+    expect(policy(OFFICIAL_API, FILES_STORE)).not.toMatch(/\*|https:(?!\/\/)|http:(?!\/\/)/);
   });
 });
 

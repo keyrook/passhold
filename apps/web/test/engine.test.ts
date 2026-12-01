@@ -9,8 +9,8 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createAccount, HttpSyncAdapter, namedClient, startRegistration, type Fetcher, type LoginResponse, type ProductKey, type Tokens } from '@keyrook/account';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addLogin, addWalletItem, applyPulled, emptyData, planPush, PRODUCT, recordsKey, type LoginItem, type VaultData } from '@passhold/core';
-import type { AgentsOverview, VaultStatus } from '../../extension/src/lib/messaging.js';
+import { addLogin, addWalletItem, aliasKeyDraft, applyPulled, emptyData, planPush, PRODUCT, recordsKey, type AliasFetcher, type ApiKeyItem, type LoginItem, type VaultData } from '@passhold/core';
+import type { AgentsOverview, AliasView, VaultStatus } from '../../extension/src/lib/messaging.js';
 import type { FromWorker, SignInStep, WebCheckupResult, WebSession } from '../src/protocol.js';
 import { WebVault } from '../src/worker/engine.js';
 
@@ -69,12 +69,13 @@ async function account(email: string, contents?: (data: VaultData) => VaultData)
 }
 
 /** A worker as the page starts one: what it said back to the page is kept, as the page keeps it. */
-function worker() {
+function worker(aliasFetcher?: AliasFetcher) {
   const heard: FromWorker[] = [];
   let kept: WebSession | null = null;
   const vault = new WebVault({
     baseUrl: '',
     fetcher: web,
+    ...(aliasFetcher ? { aliasFetcher } : {}),
     deviceName: 'Passhold on the web · Safari on iOS',
     emit: (message) => {
       heard.push(message);
@@ -229,6 +230,70 @@ describe.skipIf(!existsSync(KIT))('the web vault’s worker, on the account’s 
         expect(afterVault.status === 'open' && afterVault.vaults.some((v) => v.name === 'Web Test Vault')).toBe(true);
       }
     }
+  });
+});
+
+describe.skipIf(!existsSync(KIT))('email aliases, from the web vault’s worker', () => {
+  const HELD = 'sl_held_9f8e7d6c5b4a39281706f5e4d3c2b1a0';
+  const PASTED = 'addy_pasted_1|Zq8Wn3Vb6Xc9Lk2Jh5Gf8Dd1Ss4Aa7';
+
+  /** An alias service, as the page's own fetch reaches it: each request kept, the key's header with it. */
+  function services() {
+    const asked: { url: string; headers: Record<string, string>; body: string }[] = [];
+    const fetcher: AliasFetcher = async (input, init) => {
+      asked.push({ url: input, headers: Object.fromEntries(new Headers(init?.headers).entries()), body: String(init?.body ?? '') });
+      const path = new URL(input).pathname;
+      const auth = new Headers(init?.headers);
+      if (auth.get('authorization') === 'Bearer wrong-key-wrong-key-wrong') return new Response('{"message":"Unauthenticated."}', { status: 401 });
+      if (path === '/api/alias/random/new') return Response.json({ alias: 'sun.moon42@aleeas.com' }, { status: 201 });
+      if (path === '/api/v1/domain-options') return Response.json({ data: ['anonaddy.me'], defaultAliasDomain: 'anonaddy.me' });
+      if (path === '/api/v1/aliases') return Response.json({ data: { email: 'quiet.river@anonaddy.me' } }, { status: 201 });
+      return new Response('{}', { status: 404 });
+    };
+    return { asked, fetcher };
+  }
+
+  it('asks the person’s own service with their key, from the worker alone, and keeps a pasted key sealed in the account once taken', async () => {
+    const owner = await account('aliases@example.test', (data) => addWalletItem(data, aliasKeyDraft('simplelogin', HELD)).data);
+    const { asked, fetcher } = services();
+    const tab = worker(fetcher);
+    await tab.ask({ type: 'web/signIn', email: owner.email, password: PASSWORD });
+    const before = sent.length;
+
+    // The page learns which services hold a key, never the key.
+    const view = await tab.ask<AliasView>({ type: 'alias/view' });
+    expect(view).toEqual({ keys: ['simplelogin'], last: 'simplelogin' });
+    expect(JSON.stringify(await tab.ask({ type: 'vault/status' }))).not.toContain(HELD);
+    expect(asked).toEqual([]);
+
+    expect(await tab.ask({ type: 'alias/create', provider: 'simplelogin', urls: ['https://accounts.shop.example.com/join?ref=1'] })).toEqual({ alias: 'sun.moon42@aleeas.com' });
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ url: 'https://app.simplelogin.io/api/alias/random/new?hostname=example.com', headers: { authentication: HELD } });
+    // Not a word of it to the account's server, which names this build: the alias service is told nothing of Keyrook.
+    expect(asked[0]!.headers['x-keyrook-client']).toBeUndefined();
+
+    // Firefox Relay answers no page: nothing is asked of it from here, whatever a page sends.
+    expect(await tab.refused({ type: 'alias/create', provider: 'relay', urls: [], key: 'relay-key-0123456789abcdef0123456789' })).toBe('error.aliasRefused');
+    expect(asked).toHaveLength(1);
+
+    // A key the service refuses is not kept.
+    expect(await tab.refused({ type: 'alias/create', provider: 'addy', urls: [], key: 'wrong-key-wrong-key-wrong' })).toBe('error.aliasKeyWrong');
+    expect((await tab.ask<AliasView>({ type: 'alias/view' })).keys).toEqual(['simplelogin']);
+
+    // One it takes is, in the vault, sealed, and up to the account with everything else.
+    expect(await tab.ask({ type: 'alias/create', provider: 'addy', urls: [], key: PASTED })).toEqual({ alias: 'quiet.river@anonaddy.me' });
+    expect(asked.slice(-2).map((request) => request.url)).toEqual(['https://app.addy.io/api/v1/domain-options', 'https://app.addy.io/api/v1/aliases']);
+    expect((await tab.ask<AliasView>({ type: 'alias/view' })).keys).toEqual(['simplelogin', 'addy']);
+    await tab.ask({ type: 'account/sync' });
+    const pulled = await applyPulled(owner.data, {}, (await owner.api.pull(0)).records, await recordsKey(owner.productKey.key));
+    expect(pulled.data.wallet.find((item): item is ApiKeyItem => item.kind === 'apikey' && item.title === 'addy.io')).toMatchObject({ key: PASTED, hosts: ['app.addy.io'] });
+    // Every key went to its own service's origin and nowhere else; the account's server saw none of these requests.
+    for (const request of asked) {
+      const origin = new URL(request.url).origin;
+      if (JSON.stringify(request).includes(HELD)) expect(origin).toBe('https://app.simplelogin.io');
+      if (JSON.stringify(request).includes(PASTED)) expect(origin).toBe('https://app.addy.io');
+    }
+    expect(sent.slice(before).filter((line) => /alias|simplelogin|addy|relay/.test(line))).toEqual([]);
   });
 });
 

@@ -5,10 +5,11 @@ import { send } from '../lib/messaging.js';
 import type { FolderEntry } from '../ui/Folders.js';
 import { Generator } from '../ui/Generator.js';
 import { useAction } from '../ui/hooks.js';
-import { BackIcon, KeyIcon } from '../ui/icons.js';
+import { BackIcon, KeyIcon, MailIcon } from '../ui/icons.js';
 import { Button, Callout, cx, Field } from '../ui/primitives.js';
 import { useChange } from '../ui/place.js';
 import { Strength } from '../ui/Strength.js';
+import { AliasMaker } from './AliasMaker.js';
 import { FieldsEditor, FolderField } from './Fields.js';
 import { PasswordInput } from './PasswordInput.js';
 
@@ -43,6 +44,7 @@ export function EditScreen({
   const [fields, setFields] = useState<CustomField[]>(item?.fields ?? []);
   const [folder, setFolder] = useState(item?.folder ?? defaultFolder);
   const [generating, setGenerating] = useState(false);
+  const [aliasing, setAliasing] = useState(false);
   const [generator, setGenerator] = useState<GeneratorOptions>(settings.generator);
   const [drawn, setDrawn] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
@@ -85,7 +87,27 @@ export function EditScreen({
 
       <div className="scrollarea flex flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
         <Field label={t('edit.title')} hint={t('edit.titleHint')} value={title} onChange={(event) => setTitle(event.target.value)} autoFocus={!item} />
-        <Field label={t('edit.username')} value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" spellCheck={false} />
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <label htmlFor="username" className="text-[13px] font-medium text-neutral-700 dark:text-neutral-300">
+              {t('edit.username')}
+            </label>
+            <Button size="sm" variant="ghost" aria-expanded={aliasing} onClick={() => setAliasing((value) => !value)}>
+              <MailIcon className="h-4 w-4" /> {t('alias.open')}
+            </Button>
+          </div>
+          <Field id="username" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" spellCheck={false} />
+          {aliasing && (
+            <AliasMaker
+              urls={urls.split('\n')}
+              onAlias={(alias) => {
+                // Made at the service already: in the field at once, saved with the login.
+                setUsername(alias);
+                setAliasing(false);
+              }}
+            />
+          )}
+        </div>
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="password" className="text-[13px] font-medium text-neutral-700 dark:text-neutral-300">

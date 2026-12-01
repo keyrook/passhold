@@ -5,7 +5,7 @@
  * something is typed or touched. The page itself never holds a key.
  */
 import { BackgroundError, type Envelope, type Request, type Transport } from '../../extension/src/lib/messaging.js';
-import type { AnyRequest, FromWorker, SyncState, WebSession } from './protocol.js';
+import type { AnyRequest, FromWorker, RelayAnswer, RelayReply, Relayed, SyncState, WebSession } from './protocol.js';
 import { loadKept, updateKept } from './session.js';
 import workerUrl from './worker/index.ts?worker&url';
 
@@ -25,6 +25,18 @@ const policy = (globalThis as { trustedTypes?: TrustedTypesLike }).trustedTypes?
     return url;
   },
 });
+
+/**
+ * Who makes the calls a worker relays (`Relayed`): set only by the desktop
+ * app, whose worker reaches the network, its file and Windows Hello through
+ * the app. The web vault's worker never relays, and a page with no relay
+ * refuses it.
+ */
+let relay: ((request: Relayed) => Promise<RelayAnswer>) | null = null;
+
+export function setRelay(handler: (request: Relayed) => Promise<RelayAnswer>): void {
+  relay = handler;
+}
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -78,6 +90,15 @@ function startWorker(): Worker {
     if ('id' in message) {
       waiting.get(message.id)?.(message.envelope);
       waiting.delete(message.id);
+    } else if ('relay' in message) {
+      const asked = message.relay;
+      const sent: Promise<RelayAnswer> = relay
+        ? relay(asked).catch((error: unknown) => ({ ok: false as const, error: error instanceof Error ? error.message : String(error) }))
+        : Promise.resolve({ ok: false as const, error: 'This page makes no call for its worker.' });
+      void sent.then((answer) => {
+        // A worker ended since is answered nothing: what it asked for went with it.
+        if (mine === generation) started.postMessage({ relayed: asked.id, answer } satisfies RelayReply);
+      });
     } else if (message.event === 'changed') {
       for (const listener of changeListeners) listener();
     } else if (message.event === 'session') {

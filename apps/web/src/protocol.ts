@@ -91,9 +91,35 @@ export interface ToWorker {
   request: AnyRequest;
 }
 
+/**
+ * A call the worker cannot make itself and hands its page to make: only the
+ * desktop app's worker does, as its window reaches the app and nothing else
+ * (a request to the account's server, the vault's sealed file, Windows
+ * Hello). The page passes it to the app, which allows a few commands and
+ * nothing more. The web vault's worker makes no such call. What travels is
+ * what goes on the wire or to disk, sealed — and Windows Hello's signature on
+ * its way to the worker that turns it into a key.
+ */
+export interface Relayed {
+  id: number;
+  command: string;
+  args: Record<string, unknown>;
+}
+
+/** What came back from the app for a relayed call, or why nothing did. */
+export type RelayAnswer = { ok: true; value: unknown } | { ok: false; error: string };
+
+/** Page to worker, besides a request: the answer to a call it relayed. */
+export interface RelayReply {
+  relayed: number;
+  answer: RelayAnswer;
+}
+
 /** Worker to page: an answer, or news. */
 export type FromWorker =
   | { id: number; envelope: Envelope<unknown> }
+  /** Make this call of the app's for me (the desktop app's worker alone). */
+  | { relay: Relayed }
   /** The vault changed: the screens read it again. */
   | { event: 'changed' }
   /** The tab's sign-in now: tokens turned over, or — null — the server ended it. */

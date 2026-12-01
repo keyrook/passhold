@@ -16,9 +16,12 @@ field marked hidden is kept out of sight in Passhold's pages until asked
 for, and out of search; it is never filled into a web page. Signed out of a Keyrook account, nothing
 leaves the machine; signed in, only sealed records, to Keyrook's server and
 nowhere else (below), and files to the store the account names. No favicon
-service; the breach check only on a paid plan, when pressed (below). The
-extension's `connect-src` is that server and Keyrook's Cloudflare R2 address,
-where files are put sealed, fixed at build time (`test/manifest.test.ts`).
+service; the breach check only on a paid plan, when pressed (below). The one
+other way out is an email alias, asked of the person's own alias service
+with their own key, when they press for one (Email aliases, below). The
+extension's `connect-src` is that server, Keyrook's Cloudflare R2 address,
+where files are put sealed, and the three alias services' APIs, fixed at
+build time (`test/manifest.test.ts`).
 
 ## The Keyrook account and sync
 
@@ -800,6 +803,87 @@ variable a command reads it from, its environment and scopes, its dates.
   for one: those are offered, and come as keys only where their owner ticks
   them. Exported, after proof as logins are, in a CSV of their own.
 
+## Email aliases
+
+An address at the person's own alias service — SimpleLogin, addy.io or
+Firefox Relay — made for one login and forwarding to their inbox, asked for
+from the login's form and put in its username (`packages/core/src/alias.ts`).
+Free on every plan: nothing asks the plan. Passhold calls the service
+itself, with the person's own API key for it: Keyrook runs no mail and its
+server never sees the key, an alias or a message (the owner's decision of 1
+December 2026). That key is the one to guard. An alias receives a site's
+password-reset mail, and whoever holds the key that steers it can point it
+elsewhere and take the site's account over: so it is kept like a password
+and sent to its own service alone.
+
+- **Kept as an API key**, a wallet item like any other (`aliasKeyDraft`):
+  sealed in the vault, synced end to end as a `passhold.wallet` record,
+  hidden in every page until asked for, kept in its history when replaced,
+  in the trash when deleted. A pasted key is kept only once its service has
+  made an alias with it (`keepAliasKey`): a key refused is not saved. It goes
+  out in an export with the other API keys, after proof as any export does:
+  it is its owner's, and an export holds the password of the mailbox it
+  forwards to besides. It is found again by its service's host in the item's
+  hosts, never by what a page says.
+- **One origin per service, and nowhere else.** `https://app.simplelogin.io`,
+  `https://app.addy.io` and `https://relay.firefox.com` are written in the
+  code, not read from the item: the key goes there whatever the item's hosts
+  say, and a redirect is refused rather than followed — SimpleLogin's key
+  rides in a header of its own, `Authentication`, which a browser would carry
+  on to wherever a redirect pointed. No cookie, no referrer, nothing cached.
+  The extension's `connect-src` names those three beside Keyrook's two
+  addresses, the web vault's the two that answer a page, and Passhold for
+  Android's native requests go to the account's server and the three alone
+  (`mayReach`); the tests hold each list to the same table
+  (`test/manifest.test.ts`, `apps/web/test/bundle.test.ts`,
+  `apps/android/test/aliases.test.ts`).
+- **Asked by the worker, never the page.** In the extension and the web
+  vault the page sends `alias/create` with the service and the login's
+  addresses; the service worker (the web vault's worker) reads the key from
+  the vault itself, asks the service and answers with the alias alone. The
+  extension's own pages hold the open vault as they hold every password, the
+  key with them, and show it only when asked, as any API key; the web vault's
+  are handed it hidden (`hideSecrets`), and none of the pages framed into a
+  website holds the vault at all. On Android the page holds the open vault,
+  as it does every password, and asks from native code.
+- **From a terminal too.** `passhold alias <service>` asks with the key the
+  vault keeps, or one typed unseen with `--new-key`, kept as the apps keep
+  it once the service took it; it prints the alias before it writes, so a
+  key that could not be kept never loses an alias made. It runs behind the
+  command line's own plan, as every command does; the apps ask for none.
+  Its requests go out through `fetch` itself, never the client that names
+  the build to Keyrook's server (`apps/cli/test/alias.test.ts`).
+- **Asked for in the extension, service by service.** Each service's API is
+  an optional host permission, asked on the click that first asks it for an
+  alias, and the service worker checks it again before it sends a thing.
+  Chrome then lets the worker reach it whatever the service's CORS says:
+  Firefox Relay lets no page but Bitwarden's web vault call it, so the web
+  vault leaves it out and says so; from Android's native code there is no
+  origin to refuse.
+- **Nothing before the button, and only what it needs.** Nothing goes to a
+  service until its owner presses "Make an alias". It is told the key and the
+  registrable domain of the login's first website (`aliasSite`:
+  `accounts.example.co.uk` gives `example.co.uk`; nothing for an address,
+  `localhost` or a login with no website) — SimpleLogin as `hostname`,
+  addy.io and Relay as the alias's description — so its owner can tell
+  their aliases apart there and turn off the one a site leaked. The service
+  learns that domain anyway from the first mail the site sends the alias.
+  Never a path, a query, a username, a password or anything else of the
+  vault. addy.io is first asked which domain its owner made their default,
+  since it makes an alias only under one they may use.
+- **What comes back is data.** An answer is read as JSON of at most 64 KB,
+  and the alias is taken only if it is one email address a form can hold —
+  letters, digits and `._+-` before one `@`, a domain name after it
+  (`plausibleAlias`) — so no markup, second address, line break or look-alike
+  letter becomes a field's value; React writes it as text besides.
+- **Said plainly, in Passhold's words.** A wrong key (401), a plan's limit
+  at the service (SimpleLogin's 400, Relay's 403 `free_tier_limit`, addy.io's
+  403), too many at once (429) and a service not answering (offline, a 5xx,
+  20 seconds) each have their sentence, named for the service; anything else
+  is "did not make an alias". The service's own words are never shown and no
+  refusal carries the key. The form keeps what was typed and the generator
+  its password; a key refused is asked for again in place.
+
 ## Saving
 
 When a form with a password is sent, the content script reports the
@@ -1093,7 +1177,8 @@ A first build (`apps/android`, Capacitor): the account's logins, read and
 filled, never changed on the phone; and its API keys, read, copied, made and
 changed. It reaches the account's server from
 native code with no origin and names itself `passhold-android/…`; the
-WebView's pages come from the package.
+WebView's pages come from the package. Its native requests go to that server
+and the three email alias services' APIs and nowhere else (`mayReach`).
 
 - **Kept on the phone only behind a fingerprint.** Signed in, the vault is in
   memory and gone with the app. Its owner may keep it (`src/phone.ts`): one
@@ -1201,7 +1286,8 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   when the account has one; Google and GitHub prove who signs in, never what
   opens the data.
 - **The served code.** Its policy: its own scripts and the account's two
-  addresses, nothing else — no framework or font loaded at run time, no
+  addresses, and the two email alias services whose APIs answer a page
+  (Email aliases, above), nothing else — no framework or font loaded at run time, no
   analytics — with Trusted Types required, so no markup is ever written into
   the page (`headers.mjs`). Every script and stylesheet `index.html` loads
   carries its `integrity`. Not minified, and the same bytes from two builds

@@ -3,6 +3,7 @@
  * drift: the same pages, content scripts, policy and commands, with only what
  * Firefox does differently changed. `npm run build:firefox` writes it.
  */
+import { ALIAS_SERVICES } from './api.mjs';
 
 /**
  * The add-on's id on addons.mozilla.org. Firefox names the extension by it
@@ -50,16 +51,19 @@ export function firefoxManifest(manifest) {
     externally_connectable: _noWebPages,
     // The Keyrook account's passkeys, which the account's server takes from
     // no Firefox extension: its pages' origin is drawn at install, so the
-    // server cannot tell Passhold's from another's.
-    optional_host_permissions: _noAccountPasskeys,
+    // server cannot tell Passhold's from another's. The email alias
+    // services' APIs stay, asked for as in Chrome.
+    optional_host_permissions,
     host_permissions: _testOnly,
     background,
     permissions,
     web_accessible_resources,
     ...shared
   } = manifest;
+  const aliasServices = ALIAS_SERVICES.map((origin) => `${origin}/*`);
   return {
     ...shared,
+    optional_host_permissions: optional_host_permissions.filter((match) => aliasServices.includes(match)),
     // Firefox runs no service worker for an extension: the same file runs as
     // an event page, stopped when idle and started by an event, as the worker is.
     background: { scripts: [background.service_worker], type: background.type },

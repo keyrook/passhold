@@ -20,6 +20,20 @@ export const TEST_API = 'http://127.0.0.1:8799';
  * (ui/attachments.ts), so the store learns sizes and nothing else.
  */
 export const FILES_STORE = 'https://90e891d707677e65e06f30636b8fea5c.r2.cloudflarestorage.com';
+/**
+ * The email alias services a person may turn on with their own API key
+ * (packages/core/src/alias.ts, which holds them to this list): each one's
+ * API, by its one fixed origin. No address of a person's own server: the key
+ * that steers their mail goes to these three and nowhere else. Every build
+ * names the same three, a test build too (its suite answers for them).
+ */
+export const ALIAS_SERVICES = ['https://app.simplelogin.io', 'https://app.addy.io', 'https://relay.firefox.com'];
+/**
+ * Those of them a web page may call: Firefox Relay answers Bitwarden's web
+ * vault alone (its CORS list), so the web vault leaves it out, and its
+ * policy names it nowhere.
+ */
+export const ALIAS_PAGE_SERVICES = ['https://app.simplelogin.io', 'https://app.addy.io'];
 /** The kit has no page of its own; this is the origin its server takes for one. */
 const KIT_PAGE = 'http://localhost:5174';
 /** Passhold's web vault, apart from the account's page: on the official server's side, and where the tests serve it. */

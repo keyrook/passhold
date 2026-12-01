@@ -12,8 +12,13 @@ import { readFileSync as readBytes } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { createSend, type Fetcher, type SignInProvider } from '@keyrook/account';
 import {
+  ALIAS_PROVIDERS,
+  aliasKeyItem,
+  aliasProvider,
+  aliasSite,
   attachFile,
   attachmentsOf,
+  createAlias,
   boundsAllowCommand,
   codeFitsLogin,
   deleteStoredFile,
@@ -28,6 +33,7 @@ import {
   loginCopy,
   planAllows,
   readEnvApiKeys,
+  keepAliasKey,
   readLinkedCodes,
   restoreLogin,
   restoreWalletItem,
@@ -35,6 +41,7 @@ import {
   totpCode,
   trashLogin,
   trashWalletItem,
+  type AliasFetcher,
   type Attachment,
   type GeneratorOptions,
   type Items,
@@ -114,6 +121,12 @@ export interface Context {
   /** Optional line stream feeding `passhold mcp` in tests instead of `process.stdin`. */
   mcpStream?: AsyncIterable<string>;
   fetcher?: Fetcher;
+  /**
+   * How `passhold alias` asks an email alias service: `fetch` itself, never
+   * `fetcher`, which names this build to the account's server and has nothing
+   * to tell an alias service. The tests play the services.
+   */
+  aliasFetcher?: AliasFetcher;
   now?(): number;
 }
 
@@ -134,6 +147,7 @@ const USAGE = `passhold ${VERSION}
   passhold restore <passhold://vault/item | item>
   passhold compare <family>
   passhold generate [--length <n>] [--no-lower] [--no-upper] [--no-digits] [--no-symbols] [--ambiguous]
+  passhold alias <simplelogin|addy|relay> [--site <url>] [--new-key]
   passhold run [--env-file <file>] -- <command> [arguments]
   passhold inject [--in <file>] [--out <file>]
   passhold import --env <file> [--vault <vault> | --agent-vault <vault>]
@@ -167,6 +181,8 @@ is asked for, unseen, and @<path> is read from a file.
   passhold create apikey title=Payments key=- expires=2027-06-30     the service, its hosts and variable from the key
   STRIPE_API_KEY=passhold://${OWN_VAULT}/Payments/key passhold run -- npm test
   passhold create login --vault Family title=Netflix username=us@example.com url=https://netflix.com --generate
+  passhold alias simplelogin --site shop.example.com    a new address at your own SimpleLogin, with the API key your vault keeps
+  passhold create login title=Shop username="$(passhold alias addy --site shop.example.com)" url=https://shop.example.com --generate
   passhold edit passhold://Family/Netflix password=-   asks for the new password, unseen
   passhold ssh-agent                                   signs with the vaults' SSH keys; asks each time
   passhold scan --install-hook                         blocks commits with hardcoded API keys or private keys
@@ -187,7 +203,7 @@ export interface Args {
 }
 
 /** Flags that take no value; any other takes the word after it, or what follows `=`. */
-const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'http', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
+const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'new-key', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'http', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
 
 function parse(argv: string[]): Args {
   const args: Args = { positional: [], flags: new Map(), rest: [] };
@@ -253,6 +269,15 @@ function reachesShared(targets: readonly string[]): boolean {
 const placeName = (vault: Vault) => (vault.family ? `${vault.family} / ${vault.name}` : vault.name);
 
 /** What the vault's own refusals mean at a terminal. */
+/** An email alias service's refusal (packages/core/src/alias.ts), named for it: never the service's own words. */
+const ALIAS_SAYS: Record<string, (service: string, id: string) => string> = {
+  aliasKeyWrong: (service, id) => `${service} did not take this API key. Give it the one from your ${service} settings: passhold alias ${id} --new-key`,
+  aliasLimit: (service) => `Your plan at ${service} makes no more aliases. Reuse one there, or change your plan at ${service}.`,
+  aliasTooMany: (service) => `${service} asks you to wait before making another alias. Try again later.`,
+  aliasUnreachable: (service) => `${service} did not answer. Check your connection and try again.`,
+  aliasRefused: (service) => `${service} did not make an alias. Try again, or make one at ${service}.`,
+};
+
 const REFUSALS: Record<string, string> = {
   itemInvalid: 'That is not an item Passhold can keep: a login needs at least a title, a username or a password.',
   itemNotFound: 'That item is not there any more.',
@@ -388,6 +413,41 @@ async function command(context: Context): Promise<number> {
         ...(args.flags.has('ambiguous') ? { avoidAmbiguous: false } : {}),
       };
       context.out(`${generatePassword(options)}\n`);
+      return 0;
+    }
+
+    case 'alias': {
+      // An email alias from the person's own service, with their own key: the
+      // key goes to that service's one origin alone, and the service is told
+      // the site's registrable domain and nothing else (packages/core/src/alias.ts).
+      const provider = aliasProvider(args.positional[0]);
+      if (!provider) throw new CliError(`Say which service: passhold alias <${ALIAS_PROVIDERS.map((entry) => entry.id).join('|')}> [--site <url>] [--new-key]`);
+      const opened = await open(false);
+      // Asked unseen, so the key never stands in the shell's history.
+      const pasted = args.flags.has('new-key') ? (await context.secret(`${provider.name} API key: `)).trim() : null;
+      const key = pasted || aliasKeyItem(opened.data, provider.id)?.key;
+      if (!key) throw new CliError(`No ${provider.name} API key in your vault. Add yours: passhold alias ${provider.id} --new-key`);
+      const site = text(args, 'site');
+      let alias: string;
+      try {
+        alias = await createAlias(provider.id, key, aliasSite(site ? [site] : []), context.aliasFetcher ?? ((input, init) => fetch(input, init)));
+      } catch (error) {
+        const code = isPassholdError(error) ? error.code : 'aliasRefused';
+        throw new CliError((ALIAS_SAYS[code] ?? ALIAS_SAYS.aliasRefused!)(provider.name, provider.id));
+      }
+      // The alias first: it is made at the service already, and must not be lost to a key that could not be kept.
+      context.out(`${alias}\n`);
+      if (pasted) {
+        try {
+          await account.write(opened.unlocked, opened, vaultNamed(opened.data, OWN_VAULT), (items) => {
+            const next = keepAliasKey(items, provider.id, pasted, now());
+            return { items: next, id: aliasKeyItem(next, provider.id)!.id };
+          });
+          say(`Kept your ${provider.name} API key in your vault.`);
+        } catch (error) {
+          say(`The alias is made, but your ${provider.name} API key was not kept: ${error instanceof Error ? error.message : String(error)}`);
+        }
+      }
       return 0;
     }
 

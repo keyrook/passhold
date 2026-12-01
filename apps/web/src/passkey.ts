@@ -27,9 +27,20 @@ export function sameSite(host: string, rpId: string): boolean {
   return host === rpId || host.endsWith(`.${rpId}`);
 }
 
+/**
+ * Whether the account's passkeys are offered at all: the desktop app turns
+ * them off, as its window can ask for no passkey of the account's page's;
+ * the web vault never does.
+ */
+let offered = true;
+
+export function offerAccountPasskeys(offer: boolean): void {
+  offered = offer;
+}
+
 /** Whether this browser may be offered the account's passkeys here. */
 export async function passkeysHere(): Promise<boolean> {
-  if (typeof PublicKeyCredential === 'undefined') return false;
+  if (!offered || typeof PublicKeyCredential === 'undefined') return false;
   const ios = iosVersion(navigator.userAgent);
   if (ios && (ios[0] < 18 || (ios[0] === 18 && ios[1] < 4))) return false;
   if (sameSite(location.hostname, __KEYROOK_ACCOUNT_RP__)) return true;

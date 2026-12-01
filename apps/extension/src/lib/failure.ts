@@ -7,6 +7,7 @@ import { SyncHttpError } from '@keyrook/account';
 import { isPassholdError } from '@passhold/core';
 import { accountSentenceKey, sentenceKey } from '../background/sentences.js';
 import { AppError, fail } from '../i18n/errors.js';
+import type { MessageKey } from '../i18n/locales/en.js';
 
 /**
  * The extension's own calls to the server refuse with a `KeyrookError`
@@ -23,6 +24,18 @@ interface KeyrookRefusal {
 
 function isKeyrookError(error: unknown): error is KeyrookRefusal {
   return error instanceof Error && error.name === 'KeyrookError' && typeof (error as Partial<KeyrookRefusal>).code === 'string';
+}
+
+const ALIAS_REFUSALS = new Set(['aliasKeyWrong', 'aliasLimit', 'aliasTooMany', 'aliasUnreachable', 'aliasRefused']);
+
+/**
+ * An email alias service's refusal (packages/core/src/alias.ts), named for
+ * the service: anything else that went wrong on the way is the service not
+ * making one. Never the service's own words, nor anything with the key in it.
+ */
+export function aliasFailure(error: unknown, service: string): AppError {
+  const code = isPassholdError(error) && ALIAS_REFUSALS.has(error.code) ? error.code : 'aliasRefused';
+  return new AppError(`error.${code}` as MessageKey, { service });
 }
 
 /** A refusal from the server or from the account's code, in a key a page can say. */

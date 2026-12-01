@@ -25,7 +25,20 @@ export function usePasskeys(): boolean | null {
  * one of the account's passkeys. Nothing else: an account is made on the
  * account's page, or in an app.
  */
-export function SignInScreen({ onStep, said }: { onStep: (step: SignInStep) => void; said?: string | null }) {
+export function SignInScreen({
+  onStep,
+  said,
+  elsewhere,
+}: {
+  onStep: (step: SignInStep) => void;
+  said?: string | null;
+  /**
+   * Google or GitHub somewhere other than this page, and what it says while
+   * it waits: the desktop app's, in the person's own browser. The web vault
+   * goes to the provider in this tab.
+   */
+  elsewhere?: { signIn: (provider: SignInProvider) => Promise<SignInStep>; waiting: string };
+}) {
   const t = useT();
   const say = useSay();
   const passkeys = usePasskeys();
@@ -59,6 +72,7 @@ export function SignInScreen({ onStep, said }: { onStep: (step: SignInStep) => v
   /** Google or GitHub, in this tab: the answer comes back to this page's address, and the verifier waits for it here. */
   const provider = (which: SignInProvider) =>
     void run(which, async () => {
+      if (elsewhere) return onStep(await elsewhere.signIn(which));
       const { verifier, challenge, state } = await newProviderFlow();
       holdOAuth({ provider: which, verifier, state, at: Date.now() });
       const query = new URLSearchParams({ client: 'web', origin: location.origin, challenge, state });
@@ -78,6 +92,11 @@ export function SignInScreen({ onStep, said }: { onStep: (step: SignInStep) => v
         <p className="text-[14px] text-neutral-600 dark:text-neutral-400">{WORDS.tagline}</p>
       </div>
       {error && <Callout tone="danger">{error}</Callout>}
+      {elsewhere && (busy === 'google' || busy === 'github') && (
+        <p className="text-[14px] text-neutral-700 dark:text-neutral-300" role="status">
+          {elsewhere.waiting}
+        </p>
+      )}
       <form className="flex flex-col gap-3" onSubmit={submit}>
         <Field
           label={WORDS.email}

@@ -98,6 +98,13 @@ import {
   type VaultPlace,
   type VaultTurn,
   type WalletItem,
+  aliasKeyItem,
+  aliasProvider,
+  aliasSite,
+  aliasView,
+  createAlias,
+  keepAliasKey,
+  type AliasFetcher,
 } from '@passhold/core';
 import {
   agentsApproveUse,
@@ -130,8 +137,8 @@ import {
   type AgentWorkerContext,
 } from '../../../extension/src/background/agents.js';
 import { AppError, describeError, fail } from '../../../extension/src/i18n/errors.js';
-import { accountFailure } from '../../../extension/src/lib/failure.js';
-import type { AccountView, CodesView, Envelope, OpenedFile, SecondStepAnswer, SyncResult, VaultStatus } from '../../../extension/src/lib/messaging.js';
+import { accountFailure, aliasFailure } from '../../../extension/src/lib/failure.js';
+import type { AccountView, CodesView, Envelope, OpenedFile, Request, SecondStepAnswer, SyncResult, VaultStatus } from '../../../extension/src/lib/messaging.js';
 import { planOf, planView } from '../../../extension/src/lib/plan.js';
 import { createSerialiser } from '../../../extension/src/lib/serial.js';
 import type { AnyRequest, FromWorker, SignInStep, SyncState, WebCheckupResult, WebSession, Ways } from '../protocol.js';
@@ -146,6 +153,12 @@ export interface EngineOptions {
   deviceName: string;
   /** News for the page. */
   emit(message: FromWorker): void;
+  /**
+   * How an email alias service is asked (packages/core/src/alias.ts): the
+   * page's own `fetch`, never `fetcher`, which names this build to the
+   * account's server and has no business telling an alias service anything.
+   */
+  aliasFetcher?: AliasFetcher;
 }
 
 /** A sign-in waiting on its second step: the ticket, and what opens the account once it is through. */
@@ -161,7 +174,7 @@ interface Waiting {
 }
 
 /** What only the open vault holds: Passhold's key, the records keys, the vault itself, and what the last sync read beside it. */
-interface Open {
+export interface Open {
   productKey: ProductKey;
   records: CryptoKey;
   /** Passhold's key before a replacement, until every record is sealed again under the new one. */
@@ -210,23 +223,28 @@ const CHANGES: ReadonlySet<Mutation['op']> = new Set([
   'settings/update',
 ]);
 
+/**
+ * The web vault's engine. The desktop app keeps the vault it opens sealed on
+ * its disk (apps/desktop/src/vault.ts), which is why a few members are open
+ * to a subclass; the web vault keeps nothing.
+ */
 export class WebVault {
-  private session: WebSession | null = null;
+  protected session: WebSession | null = null;
   private waiting: Waiting | null = null;
-  private open: Open | null = null;
+  protected open: Open | null = null;
   private ways: KeyWays | null = null;
-  private api: HttpSyncAdapter | null = null;
+  protected api: HttpSyncAdapter | null = null;
   private readonly turnQueue = createSerialiser();
   private syncRun: Promise<SyncResult> | null = null;
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly uploads = new Map<string, Upload>();
   /** Changes made, and how many of them the last round that went through had: the rest wait in this tab. */
-  private changesMade = 0;
-  private changesSent = 0;
+  protected changesMade = 0;
+  protected changesSent = 0;
   private syncing = false;
   private failed: string | null = null;
 
-  constructor(private readonly options: EngineOptions) {}
+  constructor(protected readonly options: EngineOptions) {}
 
   /** A request, answered as an envelope: refusals as message keys, never English. */
   async answer(request: AnyRequest): Promise<Envelope<unknown>> {
@@ -313,6 +331,10 @@ export class WebVault {
         return this.trustMember(String(request.orgId), String(request.accountId), String(request.memberKey));
       case 'family/unlock':
         return this.unlockFamily(String(request.orgId), String(request.password));
+      case 'alias/view':
+        return aliasView(this.requireOpen().data);
+      case 'alias/create':
+        return this.makeAlias(request);
       case 'web/checkup':
         return this.localCheckup();
       case 'checkup/breach':
@@ -418,7 +440,7 @@ export class WebVault {
   }
 
   /** The session's adapter: every call through it turns the tokens over, and the page keeps them. */
-  private adapter(): HttpSyncAdapter {
+  protected adapter(): HttpSyncAdapter {
     return new HttpSyncAdapter({
       baseUrl: this.options.baseUrl,
       fetcher: this.options.fetcher,
@@ -712,6 +734,32 @@ export class WebVault {
     this.scheduleSync(150);
   }
 
+  /**
+   * An email alias, as the extension's service worker makes one
+   * (`makeAlias` there): the key stays in this worker, from the vault or just
+   * pasted, and goes to its service's one origin, which the page's policy
+   * names. Only a service that answers a page: Firefox Relay is asked nothing
+   * from here, whatever a page sends.
+   */
+  private async makeAlias(request: Extract<Request, { type: 'alias/create' }>): Promise<{ alias: string }> {
+    const provider = aliasProvider(request.provider);
+    if (!provider?.pages) fail('error.aliasRefused', { service: provider?.name ?? '' });
+    const values = { service: provider.name };
+    const pasted = typeof request.key === 'string' ? request.key.trim() : null;
+    const key = pasted ?? aliasKeyItem(this.requireOpen().data, provider.id)?.key;
+    if (!key) fail('error.aliasKeyWrong', values);
+    const urls = Array.isArray(request.urls) ? request.urls.filter((url): url is string => typeof url === 'string').slice(0, 50) : [];
+    let alias: string;
+    try {
+      alias = await createAlias(provider.id, key, aliasSite(urls), this.options.aliasFetcher ?? ((input, init) => fetch(input, init)));
+    } catch (error) {
+      throw aliasFailure(error, provider.name);
+    }
+    // Made at the service by now: a lock meanwhile loses only the note of the key's use, never the alias.
+    await this.change((data) => keepAliasKey(data, provider.id, pasted)).catch(() => undefined);
+    return { alias };
+  }
+
   private mutate(mutation: Mutation): Promise<void> {
     if (!mutation || typeof mutation !== 'object' || !CHANGES.has(mutation.op)) fail('error.unknown', { detail: 'not in the web vault' });
     // A file no item names any more after the change is deleted in the account at the next round, as the extension deletes it.
@@ -720,7 +768,7 @@ export class WebVault {
 
   // --- the round with the server -------------------------------------------------------------
 
-  private scheduleSync(delay: number): void {
+  protected scheduleSync(delay: number): void {
     clearTimeout(this.syncTimer);
     this.syncTimer = setTimeout(() => void this.syncNow().catch(() => undefined), delay);
   }

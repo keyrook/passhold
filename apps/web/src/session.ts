@@ -15,7 +15,23 @@ export const OAUTH_KEY = 'passhold.web.oauth';
 
 /** The minutes a person may choose to stay unlocked while idle: there is no "never". */
 export const LOCK_CHOICES = [1, 5, 15, 30, 60] as const;
-export type LockMinutes = (typeof LOCK_CHOICES)[number];
+/** Minutes an idle vault stays open: one of the choices its screens offer. */
+export type LockMinutes = number;
+
+/**
+ * The choices the vault's menu offers: the web vault's, unless the desktop
+ * app offers its own, four hours besides. Set
+ * once, before the first screen is drawn.
+ */
+let offered: readonly LockMinutes[] = LOCK_CHOICES;
+
+export function offerLockChoices(choices: readonly LockMinutes[]): void {
+  offered = choices;
+}
+
+export function lockChoices(): readonly LockMinutes[] {
+  return offered;
+}
 export const DEFAULT_LOCK: LockMinutes = 15;
 /** Wrong passwords at a locked tab before it signs out, so it cannot be tried for long. */
 export const MAX_TRIES = 5;
@@ -66,7 +82,7 @@ function writeOAuth(value: unknown): void {
   }
 }
 
-const isLockMinutes = (value: unknown): value is LockMinutes => LOCK_CHOICES.includes(value as LockMinutes);
+const isLockMinutes = (value: unknown): value is LockMinutes => (LOCK_CHOICES as readonly number[]).includes(value as number);
 
 export function loadKept(): Kept {
   const raw = (readSession() ?? {}) as Partial<Kept>;
