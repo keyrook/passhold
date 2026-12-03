@@ -1,0 +1,7 @@
+{
+  "rustup": "1.29.3",
+  "init": {
+    "aarch64-apple-darwin": "63752a1919a3a4793173ec70f8f212621a7ce38ba6a246095984482f4de20f9f",
+    "x86_64-apple-darwin": "bc107f1fb0228de7fa32413c89c1b305cea9cd256e94b01150cd054128145429"
+  }
+}

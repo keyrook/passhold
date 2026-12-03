@@ -1,0 +1,6 @@
+# The compiler every build of Passhold for desktop is made with (docs/security.md, Passhold for desktop):
+# rustup reads this wherever it builds, on a Mac from the copy kept in .toolchain/ (scripts/toolchain.mjs).
+# The Mac's two targets are added there, not here: a Windows or Linux build has no use for them.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

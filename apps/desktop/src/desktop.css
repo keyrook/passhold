@@ -1,0 +1,6 @@
+/*
+ * The web vault's styles, and the classes of the desktop's own screens beside
+ * them: Tailwind reads only the sources named (`source(none)` in web.css).
+ */
+@import '../../web/src/web.css';
+@source '.';

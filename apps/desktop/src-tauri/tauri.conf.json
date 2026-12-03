@@ -1,0 +1,38 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Passhold",
+  "mainBinaryName": "passhold-desktop",
+  "version": "../package.json",
+  "identifier": "com.keyrook.passhold.desktop",
+  "build": {
+    "frontendDist": "../../../.tmp/desktop-web"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "../../../.tmp/desktop-icons/32x32.png",
+      "../../../.tmp/desktop-icons/128x128.png",
+      "../../../.tmp/desktop-icons/128x128@2x.png",
+      "../../../.tmp/desktop-icons/icon.icns",
+      "../../../.tmp/desktop-icons/icon.ico"
+    ],
+    "publisher": "BRICK IT ALL LLC",
+    "copyright": "© 2026 BRICK IT ALL LLC",
+    "category": "Productivity",
+    "shortDescription": "Passhold, the password manager by Keyrook",
+    "longDescription": "Passhold for desktop: the vault in a window of its own.",
+    "license": "GPL-3.0-or-later",
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    }
+  }
+}

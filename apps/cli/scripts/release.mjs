@@ -13,6 +13,16 @@
  *   npm run release -w @passhold/cli -- --pin-node   the SHA-256 of each Node.js archive, from
  *                                                    nodejs.org's SHASUMS256.txt, into
  *                                                    packaging/node.json, to be read and committed
+ *   … --programs --notarize                          and the Mac programs sent to Apple's notary
+ *                                                    service (scripts/notary.mjs), its owner's
+ *                                                    credentials read from this Mac's Keychain
+ *
+ * The Mac programs are signed with the command line's identifier and the
+ * hardened runtime (packaging/entitlements.plist), so Passhold for desktop can
+ * tell them from any other program: ad hoc, which runs on this Mac alone, or
+ * with the Developer ID named in PASSHOLD_CODESIGN_IDENTITY ("Developer ID
+ * Application: BRICK IT ALL LLC (<team>)"), checked against the requirement
+ * the app holds them to (`macRequirement`).
  *
  * Nothing is published from here: not to npm, not to the repository's
  * releases, not to a tap or to winget-pkgs. Each of those is outward-facing,
@@ -32,12 +42,15 @@ import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { tarGz, zip } from './archive.mjs';
+import { notarize, notaryProfile } from './notary.mjs';
 import {
   assetOf,
   checkBuildNode,
   folderOf,
   FORMULA,
   homebrewFormula,
+  MAC_IDENTIFIER,
+  macRequirement,
   nodeArchiveOf,
   nodeUrlOf,
   npmManifest,
@@ -103,7 +116,13 @@ if (ref) {
 // Every file in an archive is dated at the commit, never at the build: the same tag, the same bytes.
 // SOURCE_DATE_EPOCH is taken only for a try from the working tree; a tag's build has its commit's time and no other.
 const epoch = Number((!ref && process.env.SOURCE_DATE_EPOCH) || git('log', '-1', '--format=%ct', 'HEAD'));
-if (process.env.PASSHOLD_CODESIGN_IDENTITY) say('A Developer ID signature carries the time it was made: the Mac programs will not be the same bytes twice.');
+// The Developer ID the Mac programs are signed with, and its team, named in it as Apple names it.
+const identity = process.env.PASSHOLD_CODESIGN_IDENTITY || null;
+const team = identity ? (process.env.PASSHOLD_APPLE_TEAM ?? /\(([A-Z0-9]{10})\)$/.exec(identity)?.[1]) : null;
+if (identity && !team) throw new Error('PASSHOLD_CODESIGN_IDENTITY names no team: give PASSHOLD_APPLE_TEAM too.');
+if (args.has('--notarize') && !identity) throw new Error('--notarize sends Apple programs signed with the Developer ID: name it in PASSHOLD_CODESIGN_IDENTITY.');
+const ENTITLEMENTS = join(CLI, 'packaging/entitlements.plist');
+if (identity) say('A Developer ID signature carries the time it was made: the Mac programs will not be the same bytes twice.');
 if (!ref) say(`Built from the working tree, not a tag: to try, not to publish. A release is built with --ref ${tagOf(version)}.`);
 
 rmSync(OUT, { recursive: true, force: true });
@@ -191,7 +210,13 @@ const blob = join(work, 'passhold.blob');
 mkdirSync(work, { recursive: true });
 const seaConfig = join(work, 'sea.json');
 // `main` is kept in the blob as written, so it is named from its own folder: a path of this computer's would be in every program, and a build in another folder would differ.
-writeFileSync(seaConfig, JSON.stringify({ main: 'passhold.cjs', output: blob, disableExperimentalSEAWarning: true, useSnapshot: false, useCodeCache: false }));
+// The program runs its own script and no other: NODE_OPTIONS is not read (`execArgvExtension: "none"`, or `--require`
+// would run any script inside a program Passhold for desktop trusts by its signature), and no signal opens the
+// inspector, which would let another program run code in it (`--disable-sigusr1`).
+writeFileSync(
+  seaConfig,
+  JSON.stringify({ main: 'passhold.cjs', output: blob, disableExperimentalSEAWarning: true, useSnapshot: false, useCodeCache: false, execArgv: ['--disable-sigusr1'], execArgvExtension: 'none' }),
+);
 
 // The blob is made by the very Node.js the programs are, run here: this computer's own build where it is one of them.
 const host = TARGETS.find((target) => target.node === `${process.platform === 'win32' ? 'win' : process.platform}-${process.arch}`);
@@ -217,7 +242,17 @@ for (const target of TARGETS) {
   if (target.os === 'macos') {
     if (process.platform !== 'darwin') throw new Error('A Mac program is signed on a Mac: run this there.');
     // Signed ad hoc, which is what an Apple silicon Mac needs to run it at all; a Developer ID signature, if one is named, for everyone else's.
-    run('codesign', ['--sign', process.env.PASSHOLD_CODESIGN_IDENTITY || '-', ...(process.env.PASSHOLD_CODESIGN_IDENTITY ? ['--options', 'runtime', '--timestamp'] : []), program]);
+    // Either way with the identifier the app's door asks for, and the hardened runtime with V8's two exceptions alone.
+    run('codesign', ['--sign', identity || '-', '--identifier', MAC_IDENTIFIER, '--options', 'runtime', '--entitlements', ENTITLEMENTS, ...(identity ? ['--timestamp'] : []), program]);
+    // The very requirement the app holds the program to: a program the app would refuse is not released.
+    if (team) run('codesign', ['--verify', '--strict', `-R=${macRequirement(team)}`, program]);
+    if (args.has('--notarize')) {
+      const zipped = `${program}.zip`;
+      run('ditto', ['-c', '-k', program, zipped]);
+      const answer = notarize(zipped, notaryProfile());
+      rmSync(zipped, { force: true });
+      say(`${programOf(target)} for ${target.arch}: notarized by Apple (${answer.id}). A bare program carries no ticket: Gatekeeper asks Apple for it.`);
+    }
   }
   chmodSync(program, 0o755);
   copyFileSync(join(ROOT, 'LICENSE'), join(folder, 'LICENSE'));
@@ -239,7 +274,23 @@ for (const target of TARGETS) {
 // The program this computer runs, run: it must say what it is, and make a password with no account at all.
 const mine = join(work, 'out', folderOf(version, host), programOf(host));
 if (execFileSync(mine, ['--version'], { encoding: 'utf8' }).trim() !== version) throw new Error(`${mine} does not say ${version}.`);
+// And run nothing NODE_OPTIONS names: a script it would load says so, and the program must not.
+const planted = join(work, 'planted.cjs');
+writeFileSync(planted, 'process.stdout.write("planted ");\n');
+const withOptions = execFileSync(mine, ['--version'], { encoding: 'utf8', env: { ...process.env, NODE_OPTIONS: `--require ${planted}` } }).trim();
+if (withOptions !== version) throw new Error(`${mine} ran the script NODE_OPTIONS named (${withOptions}).`);
 if (!/^.{24}$/.test(execFileSync(mine, ['generate', '--length', '24'], { encoding: 'utf8' }).trim())) throw new Error(`${mine} did not make a password.`);
+// The Intel Mac's program, on an Apple silicon Mac with Rosetta: it must run under its hardened runtime too.
+const intel = join(work, 'out', folderOf(version, TARGETS.find((target) => target.os === 'macos' && target.arch === 'x64')), 'passhold');
+if (process.platform === 'darwin' && process.arch === 'arm64' && existsSync(intel)) {
+  let said = null;
+  try {
+    said = execFileSync('/usr/bin/arch', ['-x86_64', intel, '--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    say('The Intel Mac’s program was not run: no Rosetta on this Mac.');
+  }
+  if (said !== null && said !== version) throw new Error(`${intel}, run through Rosetta, says ${said}, not ${version}.`);
+}
 
 // The npm package is listed too: it goes on the release, and npm is given it only if it is the file listed here.
 sums[tarball] = sha256(readFileSync(join(OUT, tarball)));

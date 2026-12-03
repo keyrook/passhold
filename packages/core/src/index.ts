@@ -21,6 +21,8 @@ export * from './vault/versions.js';
 export * from './vault/mutation.js';
 export * from './plan.js';
 export * from './ssh.js';
+export * from './sshagent.js';
+export * from './crypto/ed25519.js';
 export * from './apikey.js';
 export * from './alias.js';
 export * from './totp.js';

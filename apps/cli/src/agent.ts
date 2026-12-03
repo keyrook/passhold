@@ -5,11 +5,17 @@
  * It listens on a Unix socket only its owner can reach, or on Windows on the
  * named pipe OpenSSH looks for.
  *
- * It lists and signs, nothing else: a key is never handed out, and a key
- * added with `ssh-add` is refused, so what it signs with is always what the
- * vault holds. Each signature is asked for first, where its owner will see
- * it, unless they said not to: whatever runs as them, or a server they
+ * What a request means and how it is answered is the core's
+ * (`AgentConnection`, packages/core/src/sshagent.ts), shared with Passhold for
+ * desktop's agent: this keeps the socket, and says what to list and whether
+ * to sign. It lists and signs, nothing else: a key is never handed out, and a
+ * key added with `ssh-add` is refused, so what it signs with is always what
+ * the vault holds. Each signature is asked for first, where its owner will
+ * see it, unless they said not to: whatever runs as them, or a server they
  * forwarded the agent to, could otherwise sign in as them without a word.
+ *
+ * Passhold for desktop listens where this does, so one `IdentityAgent` line
+ * serves both; while the app's agent is there, this one will not start.
  *
  * It lasts as the unlock does. Once `passhold lock` runs, or the unlock
  * ends, it signs nothing more and stops.
@@ -17,19 +23,12 @@
 import { createConnection, createServer, type Server, type Socket } from 'node:net';
 import { chmodSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve as resolvePath } from 'node:path';
-import { fromUtf8, SshReader, sshSigner, SshWriter, type SshSigner } from '@passhold/core';
+import { agentFrame, AgentConnection, describeSign, printable, sshSigner, takeAgentFrames, type AgentSide, type SshSigner } from '@passhold/core';
 import type { Account } from './account.js';
 import type { Context } from './cli.js';
 import { CliError, nameOf, vaultWord, vaultsOf } from './reference.js';
 import { homeOf, type Store } from './store.js';
 
-const FAILURE = 5;
-const REQUEST_IDENTITIES = 11;
-const IDENTITIES_ANSWER = 12;
-const SIGN_REQUEST = 13;
-const SIGN_RESPONSE = 14;
-/** OpenSSH's own ceiling on a message: anything longer is not one of theirs. */
-const MAX_MESSAGE = 256 * 1024;
 /** How long the keys are taken as read before an identities request reads them again. */
 const FRESH_MS = 60_000;
 
@@ -57,28 +56,8 @@ export interface AgentOptions {
   confirm: boolean;
 }
 
-/** What one request asks to have signed, in words: a sign-in, as whom and where, or what `ssh-keygen -Y sign` signs for. */
-export function describe(data: Uint8Array): string {
-  try {
-    if (fromUtf8(data.subarray(0, 6)) === 'SSHSIG') {
-      const reader = new SshReader(data.subarray(6));
-      return `sign for "${printable(fromUtf8(reader.string()))}"`;
-    }
-    const reader = new SshReader(data);
-    reader.string();
-    // SSH_MSG_USERAUTH_REQUEST: a sign-in to a server.
-    if (reader.byte() !== 50) return 'sign';
-    const user = printable(fromUtf8(reader.string()));
-    reader.string();
-    const method = fromUtf8(reader.string());
-    return method.startsWith('publickey') ? `sign in as "${user}"` : 'sign';
-  } catch {
-    return 'sign';
-  }
-}
-
-/** Nothing a dialog or a terminal would act on, and not too much of it. */
-const printable = (text: string) => text.replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').slice(0, 80);
+/** What one request asks to have signed, in words: the core's, as the desktop app says it too. */
+export const describe = describeSign;
 
 /** Each SSH key in the vaults, ready to sign; what cannot sign is said, once, by name. */
 async function keysOf(context: Context, options: AgentOptions, said: Set<string>): Promise<Offered[]> {
@@ -112,8 +91,6 @@ async function keysOf(context: Context, options: AgentOptions, said: Set<string>
 
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((byte, index) => byte === b[index]);
 
-const frame = (payload: Uint8Array) => new SshWriter().uint32(payload.length).bytes(payload).done();
-
 /** The longest path a Unix socket takes, in bytes: sun_path, less its closing zero. */
 const socketLimit = (platform: NodeJS.Platform) => (platform === 'darwin' ? 103 : 107);
 
@@ -132,7 +109,7 @@ async function listenAt(path: string, platform: NodeJS.Platform, handle: (socket
         });
         probe.once('error', () => done(false));
       });
-      if (alive) throw new CliError(`An agent already listens at ${path}.`);
+      if (alive) throw new CliError(`An agent already listens at ${path}: Passhold for desktop's, or another passhold ssh-agent. Use that one, or pass another --socket.`);
       // Left by an agent that did not stop cleanly: nothing answers there.
       rmSync(path, { force: true });
     }
@@ -142,7 +119,7 @@ async function listenAt(path: string, platform: NodeJS.Platform, handle: (socket
   await new Promise<void>((done, fail) => {
     server.once('error', (error: NodeJS.ErrnoException) => {
       if (error.code === 'EADDRINUSE' && platform === 'win32') {
-        fail(new CliError(`Another agent holds ${path}: most likely Windows' OpenSSH Authentication Agent service. Stop it (Stop-Service ssh-agent, as an administrator), or pass --socket \\\\.\\pipe\\passhold and set SSH_AUTH_SOCK to that.`));
+        fail(new CliError(`Another agent holds ${path}: Passhold for desktop's, or Windows' OpenSSH Authentication Agent service. Use the app's, stop the service (Stop-Service ssh-agent, as an administrator), or pass --socket \\\\.\\pipe\\passhold and set SSH_AUTH_SOCK to that.`));
       } else fail(error);
     });
     server.listen(path, () => done());
@@ -187,80 +164,59 @@ export async function agent(context: Context, options: AgentOptions): Promise<nu
     return next.catch(() => false);
   };
 
-  const answer = async (message: Uint8Array): Promise<Uint8Array> => {
-    const failure = new Uint8Array([FAILURE]);
-    if (!message.length) return failure;
-    const reader = new SshReader(message.subarray(1));
-    switch (message[0]) {
-      case REQUEST_IDENTITIES: {
-        if (!(await stillOpen())) return failure;
-        if (Date.now() - readAt > FRESH_MS) {
-          try {
-            keys = await keysOf(context, options, said);
-            readAt = Date.now();
-          } catch (error) {
-            // A network down takes no key away: the ones read last are offered.
-            say(`The vaults could not be read again (${error instanceof Error ? error.message : String(error)}); the keys read before are offered.`);
-          }
-        }
-        const writer = new SshWriter().byte(IDENTITIES_ANSWER).uint32(keys.length);
-        for (const { signer, name } of keys) writer.string(signer.blob).string(name);
-        return writer.done();
-      }
-      case SIGN_REQUEST: {
-        let blob: Uint8Array;
-        let data: Uint8Array;
-        let flags: number;
+  const side: AgentSide = {
+    identities: async () => {
+      if (!(await stillOpen())) return [];
+      if (Date.now() - readAt > FRESH_MS) {
         try {
-          blob = reader.string();
-          data = reader.string();
-          flags = reader.uint32();
-        } catch {
-          return failure;
+          keys = await keysOf(context, options, said);
+          readAt = Date.now();
+        } catch (error) {
+          // A network down takes no key away: the ones read last are offered.
+          say(`The vaults could not be read again (${error instanceof Error ? error.message : String(error)}); the keys read before are offered.`);
         }
-        const key = keys.find((entry) => same(entry.signer.blob, blob));
-        if (!key || !(await stillOpen())) return failure;
-        const what = describe(data);
-        if (options.confirm) {
-          const question = `Allow "${printable(key.name)}" (${printable(key.vault)}) to ${what}?`;
-          if (!(await ask(question))) {
-            say(`Refused: "${key.name}" to ${what}.`);
-            return failure;
-          }
-        }
-        // Asked, and answered: the unlock may have ended while the question waited.
-        if (!(await stillOpen())) return failure;
-        const signature = await key.signer.sign(data, flags);
-        say(`Signed: "${key.name}" to ${what}.`);
-        return new SshWriter().byte(SIGN_RESPONSE).string(signature).done();
       }
-      default:
-        // Adding, removing, locking, extensions: the agent holds what the vaults hold, and nothing else.
-        return failure;
-    }
+      return keys.map(({ signer, name }) => ({ blob: signer.blob, comment: name }));
+    },
+    sign: async ({ blob, data, flags, what, forwarded, binds }) => {
+      const key = keys.find((entry) => same(entry.signer.blob, blob));
+      if (!key || !(await stillOpen())) return null;
+      // A forwarded agent signs for whoever is on that host: the question says so, and names the host by its key.
+      const through = forwarded ? `, through an agent forwarded to ${binds.find((bind) => bind.forwarding)?.fingerprint ?? 'a host it could not prove'}` : '';
+      if (options.confirm) {
+        const question = `Allow "${printable(key.name)}" (${printable(key.vault)}) to ${what}${through}?`;
+        if (!(await ask(question))) {
+          say(`Refused: "${key.name}" to ${what}${through}.`);
+          return null;
+        }
+      }
+      // Asked, and answered: the unlock may have ended while the question waited.
+      if (!(await stillOpen())) return null;
+      const signature = await key.signer.sign(data, flags);
+      say(`Signed: "${key.name}" to ${what}${through}.`);
+      return signature;
+    },
   };
 
   const connections = new Set<Socket>();
   const handle = (socket: Socket) => {
     connections.add(socket);
-    let buffered = Buffer.alloc(0);
+    // Each connection is its own: what OpenSSH bound it to (session-bind) holds for it alone.
+    const connection = new AgentConnection(side);
+    let buffered: Uint8Array = new Uint8Array(0);
     // One request at a time on a connection: the answers go back in the order asked.
     let turn: Promise<void> = Promise.resolve();
     socket.on('data', (chunk: Buffer) => {
-      buffered = Buffer.concat([buffered, chunk]);
-      for (;;) {
-        if (buffered.length < 4) return;
-        const length = buffered.readUInt32BE(0);
-        if (length > MAX_MESSAGE) {
-          socket.destroy();
-          return;
-        }
-        if (buffered.length < 4 + length) return;
-        const message = new Uint8Array(buffered.subarray(4, 4 + length));
-        buffered = buffered.subarray(4 + length);
+      const read = takeAgentFrames(new Uint8Array([...buffered, ...chunk]));
+      if (!read) {
+        socket.destroy();
+        return;
+      }
+      buffered = read.rest;
+      for (const message of read.messages) {
         turn = turn.then(async () => {
-          const reply = await answer(message).catch(() => new Uint8Array([FAILURE]));
-          if (!socket.destroyed) socket.write(frame(reply));
+          const reply = await connection.answer(message);
+          if (!socket.destroyed) socket.write(agentFrame(reply));
         });
       }
     });

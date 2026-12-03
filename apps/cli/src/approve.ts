@@ -6,7 +6,8 @@
  *    accepts piped stdin or non-TTY execution.
  * 2. ALWAYS unlocks Passhold's `ProductKey` freshly at the terminal (password,
  *    `--recovery-key`, or `--with-browser`). NEVER reads `PASSHOLD_SESSION` or
- *    `session.json`, and NEVER writes a session file.
+ *    `session.json`, NEVER writes a session file, and NEVER takes an unlock
+ *    from Passhold for desktop (app.ts): a yes in the app is not the password.
  * 3. Persists the updated agent directory checkpoint in `deciding.remember`
  *    BEFORE any secret or session key is released.
  * 4. Drops the freshly unlocked key when the command returns.

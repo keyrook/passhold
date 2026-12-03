@@ -7,6 +7,7 @@
  * its fingerprint are read from the file itself and never typed beside it,
  * where the two could disagree.
  */
+import { ed25519Key, ed25519Verify, newEd25519 } from './crypto/ed25519.js';
 import { PassholdError } from './errors.js';
 import { fromBase64, fromUtf8, toBase64, toBase64url, utf8 } from './util/bytes.js';
 
@@ -149,10 +150,7 @@ export async function readSshKey(text: string, comment = ''): Promise<SshKeyInfo
  * as `ssh-keygen -C` gives one.
  */
 export async function generateSshKey(comment = ''): Promise<{ privateKey: string } & SshKeyInfo> {
-  const pair = (await crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify'])) as CryptoKeyPair;
-  const publicBytes = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
-  // PKCS#8 for Ed25519 is a fixed header and then the 32-byte seed.
-  const seed = new Uint8Array(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).slice(-32);
+  const { seed, publicKey: publicBytes } = await newEd25519();
   const named = oneLine(comment);
   const blob = new SshWriter().string('ssh-ed25519').string(publicBytes).done();
   const check = crypto.getRandomValues(new Uint8Array(4));
@@ -266,10 +264,12 @@ async function signerFor(type: string, inner: SshReader): Promise<{ blob: Uint8A
     const publicKey = inner.string();
     const secret = inner.string();
     if (publicKey.length !== 32 || secret.length !== 64 || !same(secret.subarray(32), publicKey)) throw new PassholdError('itemInvalid');
-    const key = await crypto.subtle.importKey('jwk', { kty: 'OKP', crv: 'Ed25519', d: toBase64url(secret.subarray(0, 32)), x: toBase64url(publicKey) }, { name: 'Ed25519' }, false, ['sign']);
+    // WebCrypto where it signs, the bundled Ed25519 where it refuses (crypto/ed25519.ts); a seed that makes another public key is no key.
+    const key = await ed25519Key(secret.subarray(0, 32), publicKey);
+    if (!key) throw new PassholdError('itemInvalid');
     return {
       blob: new SshWriter().string(type).string(publicKey).done(),
-      sign: async (data) => new SshWriter().string(type).string(new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, key, data as BufferSource))).done(),
+      sign: async (data) => new SshWriter().string(type).string(await key.sign(data)).done(),
     };
   }
   if (type === 'ssh-rsa') {

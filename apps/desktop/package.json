@@ -1,0 +1,28 @@
+{
+  "name": "@passhold/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Passhold for macOS, Windows and Linux: the web vault's window in an app of its own.",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node scripts/build.mjs --api http://127.0.0.1:8797 --probe --test-updater --cargo-test",
+    "review": "vite-node --config vite.config.ts scripts/review.ts"
+  },
+  "dependencies": {
+    "@passhold/core": "*",
+    "@tauri-apps/api": "2.13.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.3",
+    "@tauri-apps/cli": "2.13.0",
+    "@types/react": "18.3.31",
+    "@types/react-dom": "18.3.7",
+    "@vitejs/plugin-react": "4.7.0",
+    "tailwindcss": "4.3.3",
+    "vite": "6.4.3"
+  }
+}

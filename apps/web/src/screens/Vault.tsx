@@ -43,6 +43,14 @@ type View =
 
 type Unlocked = Extract<VaultStatus, { state: 'unlocked' }>;
 
+/** One more line in the vault's menu, from the page around it. */
+export interface MoreItem {
+  label: string;
+  icon?: ReactNode;
+  testId: string;
+  onClick: () => void;
+}
+
 /**
  * The open vault: the list and the item side by side from 600 pixels wide,
  * one at a time below — search at the top, the list, then the item, and
@@ -54,12 +62,15 @@ export function VaultScreen({
   onLockMinutes,
   onLock,
   onSignOut,
+  more = [],
 }: {
   status: Unlocked;
   lockMinutes: LockMinutes;
   onLockMinutes: (minutes: LockMinutes) => void;
   onLock: () => void;
   onSignOut: () => void;
+  /** What the page around the vault adds to its menu: the desktop app's SSH agent. The web vault adds nothing. */
+  more?: MoreItem[];
 }) {
   const vault = status.data;
   const shared = useMemo(() => sharedVaults(vault), [vault]);
@@ -113,6 +124,7 @@ export function VaultScreen({
                 onCheckup={() => setView({ name: 'checkup' })}
                 onEmergencyKit={() => setView({ name: 'emergencyKit' })}
                 onTrash={() => setView({ name: 'trash' })}
+                more={more}
               />
               <div className="flex min-h-0 flex-1 print:block">
                 <aside
@@ -153,6 +165,7 @@ function TopBar({
   onCheckup,
   onEmergencyKit,
   onTrash,
+  more,
 }: {
   account: AccountView;
   lockMinutes: LockMinutes;
@@ -164,6 +177,7 @@ function TopBar({
   onCheckup: () => void;
   onEmergencyKit: () => void;
   onTrash: () => void;
+  more: MoreItem[];
 }) {
   const [menu, setMenu] = useState(false);
   return (
@@ -214,6 +228,13 @@ function TopBar({
             setMenu(false);
             onTrash();
           }}
+          more={more.map((item) => ({
+            ...item,
+            onClick: () => {
+              setMenu(false);
+              item.onClick();
+            },
+          }))}
           onSignOut={onSignOut}
         />
       )}
@@ -262,6 +283,7 @@ function Menu({
   onCheckup,
   onEmergencyKit,
   onTrash,
+  more,
   onSignOut,
 }: {
   account: AccountView;
@@ -272,6 +294,7 @@ function Menu({
   onCheckup: () => void;
   onEmergencyKit: () => void;
   onTrash: () => void;
+  more: MoreItem[];
   onSignOut: () => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -340,6 +363,11 @@ function Menu({
       <button type="button" onClick={onTrash} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid="open-trash">
         <TrashIcon className="h-4 w-4" /> {WORDS.trash}
       </button>
+      {more.map((item) => (
+        <button key={item.testId} type="button" onClick={item.onClick} className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-start text-[14px] hover:bg-neutral-100 dark:hover:bg-neutral-800" data-testid={item.testId}>
+          {item.icon} {item.label}
+        </button>
+      ))}
       <div className="border-t border-neutral-200 pt-1 dark:border-neutral-800">
         <p className="px-3 pb-1 pt-2 text-[12px] font-medium text-neutral-600 dark:text-neutral-400">{WORDS.account}</p>
         {link('devices', WORDS.devices)}

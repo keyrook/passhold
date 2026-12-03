@@ -74,6 +74,7 @@ import {
   type UnreadableRecord,
   type VaultData,
 } from '@passhold/core';
+import { askTheApp, sessionFile } from './app.js';
 import { CliError, type Vault } from './reference.js';
 import { UNLOCK_MINUTES, type Store, type StoredAccount, type StoredFamily, type Unlocked } from './store.js';
 
@@ -409,11 +410,37 @@ export class Account {
     return { api, productKey, previous, account: saved };
   }
 
-  private async unlocked(account: StoredAccount, key: CryptoKey, root: string | null, keyGeneration: number, minutes: number, now: number): Promise<string> {
+  private async unlocked(account: StoredAccount, key: CryptoKey, root: string | null, keyGeneration: number, minutes: number, now: number, expiresAt = now + minutes * 60_000): Promise<string> {
     const latest = this.store.account() ?? account;
     this.store.saveAccount({ ...latest, ...(root ? { pinned: root } : {}), keyGeneration });
-    const unlocked: Unlocked = { accountId: account.accountId, productKey: await exportDataKey(key), keyGeneration, expiresAt: now + minutes * 60_000 };
+    const unlocked: Unlocked = { accountId: account.accountId, productKey: await exportDataKey(key), keyGeneration, expiresAt };
     return this.store.saveSession(unlocked);
+  }
+
+  /**
+   * From Passhold for desktop, where one runs signed in to this account
+   * (app.ts): null when no app answers, or when it hands nothing for a reason
+   * the password gets round, which is said. The key it hands is taken only if
+   * it opens Passhold's pin on the account, as a Passhold browser's is, and is
+   * kept until the time the app gave, which is never past this program's own
+   * minutes: the app takes the file away again at its every lock, by that time.
+   */
+  async unlockWithApp(env: NodeJS.ProcessEnv, minutes: number, now: number, say: (line: string) => void): Promise<string | null> {
+    const account = this.signedIn();
+    const answer = await askTheApp(env, { accountId: account.accountId, email: account.email, minutes, session: sessionFile(env) });
+    if (answer.status === 'none') return null;
+    if (answer.status === 'refused') {
+      if (answer.why === 'refused') throw new CliError(answer.said);
+      say(answer.said);
+      return null;
+    }
+    // Its time as the app gave it, which is how the app knows the file again at a lock; never past what was asked for, give or take the app's clock reading it after its owner answered.
+    if (answer.expiresAt <= now) throw new CliError('Passhold handed an unlock that has already ended. Nothing was taken.');
+    if (answer.expiresAt > Date.now() + minutes * 60_000 + 5_000) throw new CliError('Passhold handed an unlock longer than was asked for. Nothing was taken.');
+    const state = await this.adapter(account).accountKeys();
+    const pin = state.box ? await readPassholdPin(answer.key, state.box.pin, account.accountId) : null;
+    if (!pin) throw new CliError('The key Passhold handed is not Passhold’s on this account. Nothing was taken.');
+    return this.unlocked(account, answer.key, pin.root, state.box?.keyGeneration ?? 1, minutes, now, answer.expiresAt);
   }
 
   /** With the account's password. The session key to keep in the shell is handed back. */

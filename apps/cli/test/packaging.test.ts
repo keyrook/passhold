@@ -12,8 +12,11 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
   assetOf,
   checkBuildNode,
+  checkTeam,
   homebrewFormula,
   listedSum,
+  MAC_IDENTIFIER,
+  macRequirement,
   nodeArchiveOf,
   npmManifest,
   sumsFile,
@@ -160,6 +163,36 @@ describe('a release of the command line', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe('the Mac program, as Passhold for desktop holds it', () => {
+  it('names a team only as Apple gives one, so nothing can be written into the requirement around it', () => {
+    expect(checkTeam('ABCDE12345')).toBe('ABCDE12345');
+    for (const bad of [undefined, '', 'abcde12345', 'ABCDE1234', 'ABCDE123456', 'ABCDE1234"', 'X" or identifier "', 'ABCDE 1234']) {
+      expect(() => checkTeam(bad)).toThrow(/ten capital letters and digits/);
+      expect(() => macRequirement(bad as string)).toThrow(/ten capital letters and digits/);
+    }
+    const requirement = macRequirement('ABCDE12345');
+    expect(requirement).toContain('certificate leaf[subject.OU] = "ABCDE12345"');
+    expect(requirement).toContain(`identifier "${MAC_IDENTIFIER}"`);
+    // Apple's own Developer ID marks, on the intermediate and on the leaf: a certificate of any other kind is not one.
+    expect(requirement).toMatch(/^anchor apple generic and certificate 1\[field\.1\.2\.840\.113635\.100\.6\.2\.6\] and certificate leaf\[field\.1\.2\.840\.113635\.100\.6\.1\.13\]/);
+  });
+
+  it.runIf(process.platform === 'darwin')('is a requirement macOS reads, and one a program signed ad hoc with the identifier does not meet', () => {
+    const requirement = macRequirement('ABCDE12345');
+    // csreq compiles it as the app's door does: a typo would make every check fail, or pass.
+    expect(execFileSync('csreq', ['-r', `=${requirement}`, '-t'], { encoding: 'utf8' })).toContain(MAC_IDENTIFIER);
+    const folder = path(CLI, '../../.tmp/cli-test/requirement');
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+    const impostor = path(folder, 'passhold');
+    writeFileSync(impostor, readFileSync('/usr/bin/true'));
+    execFileSync('codesign', ['--force', '--sign', '-', '--identifier', MAC_IDENTIFIER, impostor], { stdio: 'ignore' });
+    // Its identifier is the command line's, and that is all a program signed ad hoc can claim.
+    expect(() => execFileSync('codesign', ['--verify', '--strict', `-R=${requirement}`, impostor], { stdio: 'ignore' })).toThrow();
+    rmSync(folder, { recursive: true, force: true });
   });
 });
 

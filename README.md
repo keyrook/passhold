@@ -100,6 +100,7 @@ passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only 
   - Imports **1Password `.1pux`**, **Bitwarden `.json`**, and browser/manager CSVs (Chrome, Edge, Firefox, Safari, Apple Passwords, LastPass, Dashlane, Proton Pass, NordPass).
   - Encrypted backups, CSV export, and a **Printable Recovery Sheet**.
 - **Web Vault (`vault.keyrook.com`):** Full vault management, Agents management & approvals, local Security Checkup inside an isolated Web Worker, and offline Emergency Kit — works on desktop and iPhone Safari with nothing to install.
+- **Passhold for desktop (Windows & Linux, preview):** The vault in an app of its own, kept encrypted on the computer and opening offline, with Windows Hello, locking on idle, screen lock and sleep, and updates signed with a key that never touches a build machine. On paid plans, an SSH agent that asks before each use and `passhold unlock` answered by the app. Downloads under `desktop-v*` on Releases.
 - **Unified sign-up & recovery:** Sign up with Google, GitHub, or email and set your vault password in one flow; unlock with Touch ID, Windows Hello, PIN, passkey, or security key; single unified recovery key with instant in-app rotation.
 - **Email aliases:** Makes a new address for a login at your own SimpleLogin, addy.io, or Firefox Relay, with your own API key, called directly from your device — never through Keyrook. The key is kept encrypted in your vault and sent only to its own service; the service is told the login's domain name and nothing else (free on every plan; also `passhold alias`).
 - **End-to-end encrypted Send:** Share self-destructing encrypted text links (free on every plan) or files & login copies via `send.keyrook.com`.
@@ -119,6 +120,9 @@ apps/web/               Zero-trust Web Vault (vault.keyrook.com) with Worker iso
                         Trusted Types CSP, Agents, Checkup, and offline Emergency Kit.
 apps/cli/               Passhold CLI (passhold mcp, proxy, scan, run, inject, ssh-agent,
                         machine, approve) & reproducible Node SEA packaging.
+apps/desktop/           Passhold for desktop (Tauri 2): the Web Vault's screens and worker
+                        in a window of its own, the sealed vault file, the SSH agent's
+                        and the CLI's doors, Windows Hello, signed updates.
 vendor/keyrook-brand/   Keyrook design tokens, marks, icons, and bundled service logos.
 vendor/keyrook-account/ Client-side Keyrook account crypto, sync, family & agent protocol.
 docs/security.md        Full threat model and security guarantees (test-backed).
@@ -158,6 +162,8 @@ Extension and Web Vault builds are deterministic from a release tag (`vX.Y.Z` / 
 1. Check out the tag matching your installed version and run `npm ci && npm run build -w @passhold/extension` on Node 22.
 2. Compare `apps/extension/dist` against your browser's installed extension directory (`Extensions/<id>/<version>/`).
 3. Expect differences only in store-added `_metadata/` and store manifest fields such as `update_url`.
+
+Desktop releases (`desktop-vX.Y.Z`) are built from their tag and built again from this tree's copy of it by the Desktop workflow: `npm run build -w @passhold/desktop` writes `.tmp/target-desktop/release/bundle/passhold-build.json`, with the SHA-256 of the program and of every file of its window. Each release's notes say for which systems the two builds gave the same program, and its packages are checked against `SHA256SUMS`.
 
 ---
 

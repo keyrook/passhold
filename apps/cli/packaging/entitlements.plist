@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The Mac program's hardened runtime keeps two exceptions, both V8's, to compile JavaScript as it runs.
+  Node.js's own program has four more, left out here: environment variables that load another library
+  into it, libraries signed by anyone, a debugger attaching, and pages both written and run. The app hands
+  this program a terminal's unlock by its signature (docs/security.md, Passhold for desktop),
+  so nothing but the signed code may run inside it.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+</dict>
+</plist>

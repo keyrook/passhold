@@ -1,5 +1,6 @@
 /**
- * Unlocking Passhold for desktop with Windows Hello.
+ * Unlocking Passhold for desktop with Windows Hello (docs/security.md,
+ * Passhold for desktop).
  *
  * A key Windows Hello makes for Passhold, in the TPM where the computer has
  * one, signs a challenge bound to the vault's id. The signature is the same

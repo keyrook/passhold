@@ -29,8 +29,8 @@ export function sameSite(host: string, rpId: string): boolean {
 
 /**
  * Whether the account's passkeys are offered at all: the desktop app turns
- * them off, as its window can ask for no passkey of the account's page's;
- * the web vault never does.
+ * them off, as its window can ask for no passkey of the account's page's
+ * until it asks natively; the web vault never does.
  */
 let offered = true;
 

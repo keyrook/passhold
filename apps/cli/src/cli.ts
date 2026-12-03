@@ -135,7 +135,7 @@ const USAGE = `passhold ${VERSION}
   passhold login --google | --github | --email <address>
   passhold logout
   passhold status
-  passhold unlock [--recovery-key | --with-browser] [--minutes <n>] [--raw]
+  passhold unlock [--recovery-key | --with-browser | --no-app] [--minutes <n>] [--raw]
   passhold lock
 
   passhold vaults
@@ -171,7 +171,7 @@ is one of the item's kind (password, username, url, notes, number,
 private_key, key, key_id…) or one of its own, by name. In <field>=<value>, a value of -
 is asked for, unseen, and @<path> is read from a file.
 
-  eval "$(passhold unlock)"          unlocks for ${UNLOCK_MINUTES} minutes in this shell
+  eval "$(passhold unlock)"          unlocks for ${UNLOCK_MINUTES} minutes in this shell; asks Passhold for desktop first, where it runs
   DB_PASSWORD=passhold://${OWN_VAULT}/Database/password passhold run -- ./deploy.sh
   passhold inject --in config.tpl --out config.yml     fills each {{ passhold://… }}
   passhold totp passhold://${OWN_VAULT}/GitHub          the 2FA code the link with Keyrook Authenticator holds for it
@@ -203,7 +203,7 @@ export interface Args {
 }
 
 /** Flags that take no value; any other takes the word after it, or what follows `=`. */
-const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'new-key', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'http', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
+const SWITCHES = new Set(['google', 'github', 'json', 'raw', 'recovery-key', 'with-browser', 'no-app', 'password', 'no-lower', 'no-upper', 'no-digits', 'no-symbols', 'ambiguous', 'generate', 'new-key', 'no-confirm', 'wait', 'no-rekey', 'keys-replaced', 'http', 'install-browser', 'native-host', 'staged', 'install-hook', 'force', 'read-only', 'require-token', 'machine', 'help', 'version']);
 
 function parse(argv: string[]): Args {
   const args: Args = { positional: [], flags: new Map(), rest: [] };
@@ -390,7 +390,9 @@ async function command(context: Context): Promise<number> {
       } else if (args.flags.has('recovery-key')) {
         session = await account.unlockWithRecoveryKey(await context.secret('Recovery key: '), minutes, now());
       } else {
-        session = await account.unlockWithPassword(await context.secret('Account password: '), minutes, now());
+        // Passhold for desktop first, where one runs signed in to this account: its owner says yes there (app.ts).
+        const handed = args.flags.has('no-app') ? null : await account.unlockWithApp(context.env, minutes, now(), say);
+        session = handed ?? (await account.unlockWithPassword(await context.secret('Account password: '), minutes, now()));
       }
       // For `eval`: the key lives in the shell's memory, never in a file.
       context.out(args.flags.has('raw') ? `${session}\n` : `export PASSHOLD_SESSION="${session}"\n`);

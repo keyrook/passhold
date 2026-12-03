@@ -1306,6 +1306,121 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   taken by Passhold's passkey provider. The worker refuses anything from that
   origin besides (`e2e/autofill.spec.ts`).
 
+## Passhold for desktop
+
+An app for Windows and Linux, and for macOS once Apple has signed it
+(`apps/desktop`, Tauri 2): the web vault's screens and worker in a window of
+its own, with the vault kept on the computer, an SSH agent and the command
+line's unlock. Its window is drawn by the system's own web view — WebView2 on
+Windows, WebKitGTK on Linux, WKWebView on a Mac — and talks to nothing but
+the app.
+
+- **Where the keys live.** One worker in the window holds Passhold's key, the
+  records key and the opened vault, as the web vault's does
+  (`src/worker.ts`, the web vault's engine): the screens are handed every
+  hidden value hidden, and a lock ends the worker and starts an empty one.
+  The Rust that carries the window holds no key of the account's and runs
+  none of its flows: it moves the sealed vault file, makes the requests,
+  draws the tray and listens at the doors below.
+- **The network.** The window reaches nothing itself: its policy allows the
+  app's own commands alone. Every request goes through one command of the
+  app's (`src-tauri/src/fetch.rs`), which reaches the account's server and
+  Keyrook's file store, both fixed when the app is built, and nothing else,
+  redirects refused. The requests carry no origin — a Tauri window's is the
+  same in every Tauri app — and name the build (`x-keyrook-client:
+  passhold-windows/…`, `passhold-linux/…`, `passhold-macos/…`). Signing in
+  with Google or GitHub opens the person's own browser, never a window of
+  the app's; the answer comes back on 127.0.0.1, for the state the window
+  asked for, and is worth nothing without the verifier the window kept
+  (`src-tauri/src/browser.rs`, its tests).
+- **What it keeps.** The vault file the extension keeps (`VaultFile`), sealed
+  under a data key bound to the vault's id, in the app's folder in its
+  owner's profile (`700`, the file `600`, on Linux and macOS). Sealed in it:
+  the items, Passhold's key in the account and the session's tokens, which
+  never reach the window. The data key is wrapped under the account's
+  password (`passwordIs: 'account'`), and under Windows Hello where its owner
+  turned it on. It opens offline, and a wrong password signs nothing out. An
+  account with no password keeps nothing yet: it opens online, with its
+  recovery key, each time (`src/vault.ts`). The app's own checks read the
+  file on each system for every secret they put in, and open it with the
+  server stopped.
+- **The fingerprint.** On Windows, a key Windows Hello makes for Passhold
+  signs a fixed challenge bound to the vault's id, and the signature, through
+  HKDF under `passhold:v1:desktop-hello`, opens the device's copy of the data
+  key (`src-tauri/src/hello.rs`; the label's vector in
+  `packages/core/test/hello.test.ts`). Windows Hello takes its PIN as well as
+  a face or a finger, and keeps its key when a finger is added; the app says
+  so before it is turned on. On a Mac, once released: a key made in the Secure
+  Enclave for Touch ID alone seals 32 random bytes that open that copy, never
+  the Mac's password in a finger's place, and gone when a finger is added or
+  removed (`src-tauri/src/touch.rs`). On Linux there is none: the password
+  opens it. Passhold never sees a finger or a face.
+- **It locks** after the minutes chosen without the person's own hand — a
+  key, a click, an answer to one of its questions; 1 to 240, never "never" —
+  and never because a program asked something; when the screen locks, the
+  session is switched or disconnected, or the computer sleeps, by the
+  system's own word and by a gap between the wall clock and the monotonic one
+  (`src-tauri/src/watch.rs`, its tests); on Lock and on Quit.
+- **Who may ask.** Two doors, each for its owner alone: a socket `600` in a
+  `700` folder, `~/.config/passhold`, on Linux and macOS; on Windows a named
+  pipe whose access list names only its owner, remote clients refused, made
+  first or not at all. SSH programs, for a signature: any, named by the
+  process the system says is at the other end and the app it runs in, never
+  by what the request says (`src-tauri/src/doors.rs`, its tests). The
+  command line, for an unlock: on Windows only a program whose Authenticode
+  signature is issued to BRICK IT ALL LLC, on a Mac only one Keyrook's team
+  signed, checked before the person is asked anything; on Linux any program
+  of its owner's, which the question says. Until Keyrook's own command line
+  is signed so, no terminal on Windows or a Mac is unlocked through the app:
+  each types its password, as without it. Each request is asked about, one
+  question at a time, and a minute without an answer is a no; where Windows
+  Hello opens the vault, the yes is a Windows Hello signature the worker
+  checks, so a program that drives the screen cannot answer. "This program,
+  this key, until Passhold locks" is the one other choice, and ends with the
+  worker. A lock ends every unlock the app handed out, and the doors answer
+  nothing until it is open again.
+- **The SSH agent** lists and signs with the code the command line's runs
+  (`packages/core/src/sshagent.ts`, `packages/core/test/sshagent.test.ts`): it
+  hands out no key and takes none, and the private keys never leave the
+  worker. Ed25519 is WebCrypto's where it signs and a bundled one's where it
+  refuses, the same bytes either way. A request through a forwarded agent, as
+  OpenSSH's `session-bind` proves it, is asked each time, its host named.
+- **The command line through the app** is handed Passhold's key wrapped for
+  a key the terminal drew for this asking, as a Passhold browser wraps it at
+  a pairing, for its own minutes at most: Rust carries the wrap and cannot
+  open it. The command line takes it only if it opens Passhold's pin, keeps
+  its own session with the server, and `passhold approve` never takes it
+  (`apps/cli/test/app.test.ts`).
+- **Both are paid,** as the command line is: the worker asks the server for
+  the plan first, and a plan that ends deletes nothing.
+- **The served code** is bundled into the program, not minified: its own
+  scripts under a policy that names nothing else, with Trusted Types where
+  the web view has them, no `eval`. The window navigates nowhere and opens no
+  other window; only Keyrook's own `https` addresses open, in the person's
+  own browser (`src-tauri/src/main.rs`; the rule's tests in
+  `src-tauri/src/browser.rs`).
+- **Built from a tag, twice.** Each release is built from its tag on
+  GitHub's runners, and built again from this public tree's copy of the tag;
+  each build writes the SHA-256 of its program and of every file of its
+  window, and the release says for which systems the two matched. Its
+  packages' hashes are published beside it (`SHA256SUMS`).
+- **Updates** are taken only signed with the updater key the build trusts
+  (`packaging/updater.pub`), for the very version announced, so an older
+  signed release cannot be passed off as a newer one; nothing is installed
+  but on its owner's click. The key's private half is its owner's alone,
+  never on a build machine: each release is signed on their own computer after
+  its hashes are compared, and its signatures checked against the public
+  half before it goes out (`apps/desktop/test/release.test.ts` tries a
+  changed file, another key, an older version and a moved comment). Checking
+  tells keyrook.com the address and the version asking, and can be turned off
+  in the tray. On Windows a release is also signed with Authenticode once
+  Keyrook's certificate exists; until then Windows warns of an unknown
+  publisher, and the updater's signature is the one that holds.
+- **What a program running as its owner can still do:** ask, and be asked
+  about; run the signed command line once a terminal is unlocked; read the
+  app's memory on Windows and Linux, as it can a browser's; point SSH at
+  another agent. Malware stays in Not defended against.
+
 ## Not defended against
 
 - Malware on the computer, or another extension with broad permissions.

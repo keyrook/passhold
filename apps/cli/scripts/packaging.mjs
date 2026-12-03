@@ -15,6 +15,26 @@ export const REPOSITORY = 'https://github.com/keyrook/passhold';
 export const HOMEPAGE = 'https://keyrook.com/passhold/';
 export const WINGET_ID = 'Keyrook.Passhold.CLI';
 export const FORMULA = 'passhold-cli';
+/**
+ * The Mac program's identifier in its code signature. Passhold for desktop hands a terminal's unlock only
+ * to a program signed with it by Keyrook's team (apps/desktop/src-tauri/src/cli.rs), so it never changes.
+ */
+export const MAC_IDENTIFIER = 'com.keyrook.passhold.cli';
+
+/** A team id as Apple gives it: ten capital letters and digits. Not a secret: every program the team signs carries it. */
+export function checkTeam(team) {
+  if (!/^[A-Z0-9]{10}$/.test(team ?? '')) throw new Error(`PASSHOLD_APPLE_TEAM is ten capital letters and digits, as Apple gives it, not "${team ?? ''}".`);
+  return team;
+}
+
+/**
+ * The code signing requirement the Mac program meets once Keyrook's team signs it, and the one the app
+ * checks it against: a Developer ID certificate Apple issued (its two marker extensions), to that team,
+ * on a program with this identifier. Another program of the team's is not the command line.
+ */
+export function macRequirement(team) {
+  return `anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] and certificate leaf[field.1.2.840.113635.100.6.1.13] and certificate leaf[subject.OU] = "${checkTeam(team)}" and identifier "${MAC_IDENTIFIER}"`;
+}
 const SUMMARY = 'Passhold, the password manager by Keyrook, in a terminal: secrets for scripts and an SSH agent.';
 
 /** The systems a release has a program for, and the Node.js build each is made from. */
