@@ -58,7 +58,8 @@ Signing in says who you are. Unlocking opens Passhold's key, for this shell
 only and for 15 minutes unless you say otherwise (`--minutes`): the key that
 opens the unlock lives in the shell's `PASSHOLD_SESSION`, never in a file.
 `--with-browser` lets a Passhold browser already signed in hand the key over,
-once both show the same code. `passhold lock` ends it.
+once both show the same code and you say so here and there. `passhold lock`
+ends it.
 
 ## References
 

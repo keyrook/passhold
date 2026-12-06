@@ -49,6 +49,15 @@ let generation = 0;
 /** Changes made in this tab the account has not taken yet, as the worker last said. */
 let unsent = 0;
 /**
+ * What may leave keys in the worker before any screen says the vault is open:
+ * a sign-in with the password (its keys wait there through a second step), an
+ * unlock under way (Passhold's key is in before the first sync ends), or a
+ * passkey's PRF answer.
+ */
+const KEYED: ReadonlySet<AnyRequest['type']> = new Set(['web/signIn', 'web/secondStep', 'web/unlock', 'web/unlockRecoveryKey', 'web/passkey']);
+/** Whether this worker was sent one of them: from then until it is ended, a lock ends it whatever the screen shows. */
+let keyed = false;
+/**
  * Requests wait for the worker the page is starting: while a lock lets the
  * worker that held the keys send what was changed, nothing else reaches it.
  */
@@ -123,7 +132,13 @@ function post(target: Worker, request: AnyRequest): Promise<Envelope<unknown>> {
 export async function call(request: AnyRequest): Promise<Envelope<unknown>> {
   await ready;
   if (!worker) throw new Error('The vault’s worker is not started.');
+  if (KEYED.has(request.type)) keyed = true;
   return post(worker, request);
+}
+
+/** Whether the worker may hold keys, whatever the screen shows: what a lock watches, beside the open vault. */
+export function mayHoldKeys(): boolean {
+  return keyed;
 }
 
 /** The worker's answer, or its refusal thrown as the shared screens throw it. */
@@ -139,12 +154,19 @@ export async function ask<T>(request: AnyRequest): Promise<T> {
  * whatever it was still answering is answered "locked".
  */
 export async function restart(): Promise<void> {
-  generation++;
-  worker?.terminate();
-  for (const resolve of waiting.values()) resolve({ ok: false, error: 'error.locked', key: 'error.locked' });
-  waiting.clear();
+  end();
   worker = startWorker();
   await post(worker, { type: 'web/start', session: loadKept().session });
+}
+
+/** The worker ended, with everything it held; whatever it was still answering is answered "locked". */
+function end(): void {
+  generation++;
+  worker?.terminate();
+  worker = null;
+  keyed = false;
+  for (const resolve of waiting.values()) resolve({ ok: false, error: 'error.locked', key: 'error.locked' });
+  waiting.clear();
 }
 
 /**
@@ -156,6 +178,8 @@ export async function restart(): Promise<void> {
  * leaving may be frozen before any answer comes.
  */
 export async function lock({ flush = true }: { flush?: boolean } = {}): Promise<void> {
+  // Left: the keys go now, even while a lock before this one waits on that worker to send what was changed.
+  if (!flush) end();
   const before = ready;
   let opened!: () => void;
   ready = new Promise((resolve) => (opened = resolve));

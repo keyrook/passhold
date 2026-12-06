@@ -526,6 +526,9 @@ function LetMeIn({
 }) {
   const t = useT();
   const [progress, setProgress] = useState<JoinProgress>({ state: 'waiting' });
+  // The code its owner said matches, kept here: a look already on its way when they said so answers from before,
+  // and would otherwise bring the two buttons back for a moment.
+  const [matched, setMatched] = useState<string | null>(null);
   // Only offer waiting for another browser when Passhold actually has a key AND another live device.
   const canPair = view.keyed && (view.otherDevices ?? 1) > 0;
   // An account with a password opens with it; one without, by another browser — or, where none is online, the recovery key.
@@ -690,6 +693,31 @@ function LetMeIn({
             <div className="flex flex-col gap-2 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800" data-testid="join-code">
               <p className="text-[13px] text-neutral-700 dark:text-neutral-300">{t('provider.compare')}</p>
               <p className="select-all text-center font-mono text-[18px] tracking-wide">{progress.code}</p>
+              {progress.matched || matched === progress.code ? (
+                <p className="text-[13px] text-neutral-600 dark:text-neutral-400" role="status">
+                  {t('provider.waiting')}
+                </p>
+              ) : (
+                // Nothing is taken until its owner says so here too: the key, and the pin it opens, may be the server's.
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await send({ type: 'provider/codes', code: progress.code, match: true });
+                        setMatched(progress.code);
+                      })
+                    }
+                  >
+                    {t('provider.match')}
+                  </Button>
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(async () => setProgress(await send({ type: 'provider/codes', code: progress.code, match: false })))}>
+                    {t('provider.differ')}
+                  </Button>
+                </div>
+              )}
             </div>
           ) : progress.state === 'ended' ? (
             <Callout tone="warning">{t('provider.ended')}</Callout>

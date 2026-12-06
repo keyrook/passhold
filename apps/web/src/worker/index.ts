@@ -13,6 +13,8 @@ const scope = self as unknown as { postMessage(message: unknown): void; onmessag
 
 /** A server that never answers must not hold the vault's queue forever. */
 const TIMEOUT = 20_000;
+/** A sitting ends twelve hours after its sign-in, as the server's session for a web page does, whatever the server says. */
+const SITTING = 12 * 60 * 60_000;
 
 const vault = new WebVault({
   baseUrl: __KEYROOK_API__,
@@ -23,6 +25,7 @@ const vault = new WebVault({
   ),
   deviceName: webDeviceName(navigator.userAgent, (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform),
   emit: (message) => scope.postMessage(message),
+  sittingLimit: SITTING,
 });
 
 scope.onmessage = async (event: MessageEvent<ToWorker>) => {

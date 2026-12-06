@@ -56,6 +56,13 @@ export interface StoredAccount {
   tokens: { accessToken: string; refreshToken: string } | null;
   /** The root Passhold's key was last seen sealed to: a server that later shows another is caught (`openProductKey`). */
   pinned: string | null;
+  /**
+   * The roots this terminal moved off, newest last, never gone back to: the
+   * password still opens an old root's wrap if the server kept it, and the
+   * box sealed to it then opens under it, so only this list tells a server
+   * replaying the root from before a leak.
+   */
+  rootsLeft?: string[];
   /** Passhold's current key generation in this account (1+). */
   keyGeneration?: number;
   /** Previous Passhold key (raw base64) kept while moving agents after a key replacement. */

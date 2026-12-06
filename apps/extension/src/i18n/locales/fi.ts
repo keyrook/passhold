@@ -224,12 +224,8 @@ export const dictionary: Dictionary = {
     'Kaikki perheessä {family} näkevät sen kohteessa {vault} ja voivat muuttaa sitä. Se poistuu omasta holvistasi; sen aiemmat salasanat jäävät sinne.',
   'move.do': 'Siirrä',
   'family.unlockTitle': 'Avaa perheen {family} jaettu holvi tässä selaimessa',
-  'family.unlockBody':
-    'Passhold tarvitsee kerran Keyrook-tilisi salasanan, jotta se voi viedä avaimesi perheelle tässä selaimessa. Sitä ei lähetetä minnekään.',
   'family.unlockOnPage':
     'Avaa ”Family”-sivu osoitteessa account.keyrook.com ja anna perheesi avain Passholdille siellä.',
-  'family.password': 'Keyrook-tilin salasana',
-  'family.unlock': 'Avaa',
   'family.openPage': 'Avaa ”Family”-sivu',
   'family.keyChanged': 'Henkilön {who} avain perheessä {family} on vaihtunut',
   'family.newSender': 'Perheen {family} avain tuli henkilöltä {who}, jota tämä selain ei vielä tunne',
@@ -686,6 +682,8 @@ export const dictionary: Dictionary = {
     '{email} on kirjautunut tänne, mutta avain, joka avaa kirjautumistietosi, on muilla tietokoneillasi. Avaa Passhold yhdellä niistä — Asetukset, Tili ja synkronointi — ja päästä tämä selain sisään.',
   'provider.waiting': 'Odotetaan toista selainta…',
   'provider.compare': 'Toinen selain näyttää koodin. Päästä se sisään siellä vain, jos se on tämä:',
+  'provider.match': 'Koodit täsmäävät',
+  'provider.differ': 'Koodit eroavat',
   'provider.ended': 'Pyyntö päättyi, ennen kuin toinen selain päästi tämän sisään.',
   'provider.askAgain': 'Kysy uudelleen',
   'provider.useKit': 'Käytä sen sijaan palautusavainta',

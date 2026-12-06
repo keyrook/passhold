@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackgroundError } from '../../extension/src/lib/messaging.js';
 import { useVault } from '../../extension/src/ui/hooks.js';
-import { ask, clearLockNote, lock, onSession, restart, sendNow } from './client.js';
+import { ask, clearLockNote, lock, mayHoldKeys, onSession, restart, sendNow } from './client.js';
 import { watchLock } from './lock.js';
 import type { SignInStep } from './protocol.js';
 import { loadKept, takeOAuth, updateKept, type LockMinutes } from './session.js';
@@ -43,10 +43,18 @@ export function App() {
 
   /** `left`: the page is being left, and the keys go at once, sent or not. */
   const doLock = useCallback(async (why: 'asked' | 'idle' | 'hidden' | 'left' = 'asked') => {
-    if (phaseRef.current.name !== 'open') return;
-    // The screens go first, with every item they drew; then the worker that held the keys, once it has sent what changed.
-    setPhase({ name: 'locked' });
-    await lock({ flush: why !== 'left' });
+    const now = phaseRef.current.name;
+    if (now === 'open') {
+      // The screens go first, with every item they drew; then the worker that held the keys, once it has sent what changed.
+      setPhase({ name: 'locked' });
+      await lock({ flush: why !== 'left' });
+      return;
+    }
+    // Not open, and yet the worker may hold keys: a password's, waiting on the second step, or an unlock or a
+    // sign-in under way, which would open the vault after the lock. They go as an open vault's do, with nothing to send.
+    if (!mayHoldKeys()) return;
+    if (now === 'secondStep') setPhase({ name: 'signedOut', said: WORDS.error.stepLeft });
+    await lock({ flush: false });
   }, []);
 
   const signOut = useCallback(async (said: string | null = null) => {
@@ -74,11 +82,14 @@ export function App() {
       }
       setPhase(loadKept().session ? { name: 'locked' } : { name: 'signedOut', said: null });
     })();
-    // The server ended the session, or five wrong passwords did: the tab is signed out.
+    // The server ended the session, or its twelve hours did, or five wrong passwords: the tab is signed out, and
+    // the worker that held the sitting is ended rather than emptied.
     const stop = onSession((session) => {
-      if (!session && phaseRef.current.name !== 'signedOut' && phaseRef.current.name !== 'boot') setPhase({ name: 'signedOut', said: null });
+      if (session || phaseRef.current.name === 'signedOut' || phaseRef.current.name === 'boot') return;
+      setPhase({ name: 'signedOut', said: null });
+      void restart();
     });
-    const unwatch = watchLock({ minutes: () => minutesRef.current, isOpen: () => phaseRef.current.name === 'open', lock: (why) => void doLock(why), hidden: sendNow });
+    const unwatch = watchLock({ minutes: () => minutesRef.current, isOpen: () => phaseRef.current.name === 'open' || mayHoldKeys(), lock: (why) => void doLock(why), hidden: sendNow });
     return () => {
       stop();
       unwatch();

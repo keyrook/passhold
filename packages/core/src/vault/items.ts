@@ -254,6 +254,7 @@ function cleanAccount(value: unknown): AccountLink | null {
     ...(keyed && raw.agentsMovePending === true ? { agentsMovePending: true } : {}),
     ...(agents ? { agents } : {}),
     root: keyed ? short(raw.root, 128) : null,
+    ...rootsLeftOf(raw.rootsLeft),
     keyGeneration: keyed ? generation(raw.keyGeneration) : 1,
     rootGeneration: keyed ? generation(raw.rootGeneration) : 1,
     sheetVerifiedAt: keyed ? time(raw.sheetVerifiedAt) : null,
@@ -277,6 +278,20 @@ function cleanAccount(value: unknown): AccountLink | null {
     ...(keyed && typeof raw.sendFilesOffered === 'boolean' ? { sendFilesOffered: raw.sendFilesOffered } : {}),
     ...(keyed ? filesToDeleteOf(raw.filesToDelete) : {}),
   };
+}
+
+/**
+ * A root changes when a recovery key leaked or the account started over: a
+ * handful in a lifetime. The bound only keeps a list read back from disk from
+ * growing without one; past it, the oldest roots are the ones forgotten.
+ */
+const ROOTS_LEFT_KEPT = 256;
+
+/** The roots a link moved off, as stored: each a public half, none twice, oldest first. None at all for a link that never moved. */
+function rootsLeftOf(value: unknown): { rootsLeft?: string[] } {
+  if (!Array.isArray(value)) return {};
+  const roots = [...new Set(value.filter((root): root is string => typeof root === 'string' && root.length > 0 && root.length <= 128))];
+  return roots.length ? { rootsLeft: roots.slice(-ROOTS_LEFT_KEPT) } : {};
 }
 
 /** Files no item names any more, still to delete in the account: none at all for a link with none, so one from before files reads as it did. */

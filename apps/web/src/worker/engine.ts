@@ -25,7 +25,6 @@ import {
   openProductKey,
   passkeyCredential,
   passkeySignInOptions,
-  passwordKeys,
   prelogin,
   providerSession,
   replaceProductKey,
@@ -34,7 +33,6 @@ import {
   signInWithPasskey,
   SyncHttpError,
   trustFamilyMember,
-  deriveAccountKeys,
   type AccountKeys,
   type AccountRoot,
   type Fetcher,
@@ -49,6 +47,9 @@ import {
   accountKitProof,
   addLinkedCode,
   applyMutation,
+  deriveAccountKeys,
+  forEditing,
+  itemAt,
   attachFile,
   checkup,
   codeFitsLogin,
@@ -60,7 +61,6 @@ import {
   fileCollection,
   filesDeleted,
   findAttachment,
-  anyItem,
   hiddenValue,
   hideSecrets,
   forgetFiles,
@@ -159,6 +159,16 @@ export interface EngineOptions {
    * account's server and has no business telling an alias service anything.
    */
   aliasFetcher?: AliasFetcher;
+  /**
+   * How long a sitting lasts after its sign-in, whatever the server says:
+   * the web vault's twelve hours (worker/index.ts). The server ends its
+   * session then too, but an open vault whose network is gone, or a server
+   * that keeps the session on, would go on opening what it holds. The desktop
+   * app, a device that keeps its session as the extension does, sets none.
+   */
+  sittingLimit?: number;
+  /** The clock, for the tests. */
+  now?: () => number;
 }
 
 /** A sign-in waiting on its second step: the ticket, and what opens the account once it is through. */
@@ -243,11 +253,16 @@ export class WebVault {
   protected changesSent = 0;
   private syncing = false;
   private failed: string | null = null;
+  /** When a second step left waiting is given up, and the sitting's end. */
+  private stepTimer: ReturnType<typeof setTimeout> | undefined;
+  private sittingTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(protected readonly options: EngineOptions) {}
 
   /** A request, answered as an envelope: refusals as message keys, never English. */
   async answer(request: AnyRequest): Promise<Envelope<unknown>> {
+    // Past the sitting's end nothing is answered from what it held: a hidden tab's timer may have run late, or not at all.
+    if (this.sittingOver()) await this.endSitting();
     try {
       return { ok: true, value: await this.handle(request) };
     } catch (error) {
@@ -286,15 +301,17 @@ export class WebVault {
       case 'web/signOut':
         return this.signOut();
       case 'item/reveal': {
-        const value = this.itemOf(String(request.id)) && hiddenValue(this.itemOf(String(request.id))!, request.secret);
+        const item = itemAt(this.requireOpen().data, placeNamed(request.place), String(request.id));
+        const value = item && hiddenValue(item, request.secret);
         if (value === null || value === undefined) fail('error.itemNotFound');
         return value;
       }
       case 'item/full': {
-        // As every page is handed an item (`pageView`): no passkey's private key, no file's key.
-        const item = anyItem(pageView(this.requireOpen().data), String(request.id));
+        // As every page is handed an item (`pageView`): no passkey's private key, no file's key; and
+        // as an edit screen needs it (`forEditing`): no password it replaced, no version.
+        const item = itemAt(pageView(this.requireOpen().data), placeNamed(request.place), String(request.id));
         if (!item) fail('error.itemNotFound');
-        return item;
+        return forEditing(item);
       }
       case 'web/flush':
         return this.flush();
@@ -329,8 +346,6 @@ export class WebVault {
         return { code: await this.familyCode(String(request.orgId), String(request.accountId)) };
       case 'family/trust':
         return this.trustMember(String(request.orgId), String(request.accountId), String(request.memberKey));
-      case 'family/unlock':
-        return this.unlockFamily(String(request.orgId), String(request.password));
       case 'alias/view':
         return aliasView(this.requireOpen().data);
       case 'alias/create':
@@ -430,13 +445,50 @@ export class WebVault {
 
   // --- the tab's sign-in ---------------------------------------------------------
 
-  private start(session: WebSession | null): SignInStep | null {
+  private async start(session: WebSession | null): Promise<SignInStep | null> {
     // A worker is started once per lock: whatever it held before stays where it was, ended with the old worker.
     if (this.session || this.open) fail('error.unknown', { detail: 'started twice' });
     if (!session) return null;
-    this.session = cleanSession(session);
+    const kept = cleanSession(session);
+    if (this.sittingOver(kept)) {
+      // Kept past its sitting, or from before a sitting was dated: the page forgets it, and the server is told.
+      this.options.emit({ event: 'session', session: null });
+      await logout(this.options.baseUrl, kept.refreshToken, this.options.fetcher).catch(() => undefined);
+      return null;
+    }
+    this.session = kept;
     this.api = this.adapter();
+    this.endSittingAtItsHour();
     return { step: 'locked' };
+  }
+
+  private now(): number {
+    return this.options.now?.() ?? Date.now();
+  }
+
+  /** Whether a sign-in has lasted as long as a sitting may: one with no time beside it, or a time still to come, has. */
+  private sittingOver(session: WebSession | null = this.session): boolean {
+    const limit = this.options.sittingLimit;
+    if (!limit || !session) return false;
+    const since = session.since;
+    return typeof since !== 'number' || !(since <= this.now()) || this.now() - since >= limit;
+  }
+
+  /** The sitting's end, set as it starts: what the worker holds goes then, asked or not. */
+  private endSittingAtItsHour(): void {
+    clearTimeout(this.sittingTimer);
+    const limit = this.options.sittingLimit;
+    if (!limit || typeof this.session?.since !== 'number') return;
+    this.sittingTimer = setTimeout(() => {
+      if (this.sittingOver()) void this.endSitting();
+    }, Math.max(0, this.session.since + limit - this.now()));
+  }
+
+  /** The sitting is over: nothing of it stays here, the page signs the tab out, and then the server is told. */
+  private async endSitting(): Promise<void> {
+    const session = this.session;
+    this.ended();
+    if (session) await logout(this.options.baseUrl, session.refreshToken, this.options.fetcher).catch(() => undefined);
   }
 
   /** The session's adapter: every call through it turns the tokens over, and the page keeps them. */
@@ -463,6 +515,8 @@ export class WebVault {
     this.waiting = null;
     this.api = null;
     clearTimeout(this.syncTimer);
+    clearTimeout(this.stepTimer);
+    clearTimeout(this.sittingTimer);
     this.options.emit({ event: 'session', session: null });
     this.options.emit({ event: 'changed' });
   }
@@ -474,9 +528,11 @@ export class WebVault {
 
   /** A session the server just handed this tab. */
   private signedIn(answer: Pick<LoginResponse, 'accessToken' | 'refreshToken' | 'account'>, deviceId: string, provider: SignInProvider | null): void {
-    this.session = cleanSession({ accessToken: answer.accessToken, refreshToken: answer.refreshToken, accountId: answer.account.id, email: answer.account.email, deviceId, provider });
+    // A new session on the server: its hours, and the sitting's, start now.
+    this.session = cleanSession({ accessToken: answer.accessToken, refreshToken: answer.refreshToken, accountId: answer.account.id, email: answer.account.email, deviceId, provider, since: this.now() });
     this.api = this.adapter();
     this.ways = null;
+    this.endSittingAtItsHour();
     this.options.emit({ event: 'session', session: this.session });
   }
 
@@ -522,12 +578,11 @@ export class WebVault {
 
   private async signIn(email: string, password: string): Promise<SignInStep> {
     if (this.session) fail('error.unknown', { detail: 'already signed in' });
-    const server = { baseUrl: this.options.baseUrl, fetcher: this.options.fetcher };
-    const { keys } = await passwordKeys(server, email.trim().toLowerCase(), password);
+    const keys = await this.passwordKeys(email.trim().toLowerCase(), password);
     const deviceId = newId();
     const answer = await beginLogin(this.options.baseUrl, { email: email.trim().toLowerCase(), authHash: keys.authHash, deviceId, deviceName: this.options.deviceName }, this.options.fetcher);
     if ('secondStep' in answer) {
-      this.waiting = { ticket: answer.secondStep.ticket, passkeys: answer.secondStep.passkeys, email, deviceId, provider: null, keys, at: Date.now() };
+      this.wait({ ticket: answer.secondStep.ticket, passkeys: answer.secondStep.passkeys, email, deviceId, provider: null, keys, at: this.now() });
       return { step: 'secondStep', passkeys: answer.secondStep.passkeys };
     }
     this.signedIn(answer, deviceId, null);
@@ -535,8 +590,35 @@ export class WebVault {
     return { step: 'open' };
   }
 
+  /**
+   * The account's keys from its password, made only as the account's own
+   * parameters make them: prelogin answers before anything is proved, and a
+   * server that asked for fewer rounds or a shorter salt would be handed every
+   * proof of the password cheaper to guess. The core's `deriveAccountKeys`
+   * refuses those before anything is derived — so before anything derived is
+   * sent — and a count no browser would finish.
+   */
+  private async passwordKeys(email: string, password: string): Promise<AccountKeys> {
+    const kdf = await prelogin(this.options.baseUrl, email, this.options.fetcher);
+    return deriveAccountKeys(String(password), kdf);
+  }
+
+  /**
+   * A second step waited on, with the password's keys for a sign-in with the
+   * password: dropped after `STEP_TTL`, asked for again or not. Checked only
+   * at the next request, they would stay in a tab left at the step for as long
+   * as it stayed open.
+   */
+  private wait(waiting: Waiting): void {
+    this.waiting = waiting;
+    clearTimeout(this.stepTimer);
+    this.stepTimer = setTimeout(() => {
+      if (this.waiting === waiting) this.waiting = null;
+    }, STEP_TTL);
+  }
+
   private liveWaiting(): Waiting | null {
-    if (this.waiting && Date.now() - this.waiting.at > STEP_TTL) this.waiting = null;
+    if (this.waiting && this.now() - this.waiting.at > STEP_TTL) this.waiting = null;
     return this.waiting;
   }
 
@@ -545,6 +627,7 @@ export class WebVault {
     if (!waiting) fail('error.providerExpired');
     const session = await finishSecondStep(this.options.baseUrl, await stepRequest(waiting.ticket, answer), this.options.fetcher);
     this.waiting = null;
+    clearTimeout(this.stepTimer);
     this.signedIn(session, waiting.deviceId, waiting.provider);
     if (!waiting.keys) return { step: 'locked' };
     await this.openWith({ keys: waiting.keys });
@@ -562,7 +645,7 @@ export class WebVault {
     const deviceId = newId();
     const result = await providerSession(this.options.baseUrl, { ticket, verifier, deviceId, deviceName: this.options.deviceName }, this.options.fetcher);
     if (result.status === 'second_step') {
-      this.waiting = { ticket: result.secondStep.ticket, passkeys: result.secondStep.passkeys, email: '', deviceId, provider, keys: null, at: Date.now() };
+      this.wait({ ticket: result.secondStep.ticket, passkeys: result.secondStep.passkeys, email: '', deviceId, provider, keys: null, at: this.now() });
       return { step: 'secondStep', passkeys: result.secondStep.passkeys };
     }
     // An account is made on account.keyrook.com, or in an app: never here.
@@ -573,7 +656,7 @@ export class WebVault {
 
   private async unlockWithPassword(password: string): Promise<SignInStep> {
     const session = this.signedOrFail();
-    const { keys } = await passwordKeys({ baseUrl: this.options.baseUrl, fetcher: this.options.fetcher }, session.email, password);
+    const keys = await this.passwordKeys(session.email, password);
     await this.openWith({ keys });
     return { step: 'open' };
   }
@@ -936,10 +1019,6 @@ export class WebVault {
 
   // --- 2FA codes beside logins ---------------------------------------------------------------
 
-  private itemOf(id: string): LoginItem | WalletItem | undefined {
-    return anyItem(this.requireOpen().data, id);
-  }
-
   private anyLogin(id: string): LoginItem {
     const { data } = this.requireOpen();
     const login = [...data.items, ...data.families.flatMap((family) => family.vaults.flatMap((vault) => vault.items))].find((item) => item.id === id && item.deletedAt === null);
@@ -1074,15 +1153,6 @@ export class WebVault {
     await this.syncNow().catch(() => undefined);
   }
 
-  /** The account's password, once, for a family this sitting holds no key to yet: it opens the root here; nothing of it is sent. */
-  private async unlockFamily(orgId: string, password: string): Promise<void> {
-    const { held, open } = this.heldFamily(orgId);
-    const kdf = await prelogin(this.options.baseUrl, this.signedOrFail().email, this.options.fetcher);
-    const keys = await deriveAccountKeys(password, kdf);
-    await openFamily(this.signedApi(), { productKey: open.productKey, orgId, pinned: held.pin, previousKey: open.previous?.key, unlockWith: { keys } });
-    await this.syncNow().catch(() => undefined);
-  }
-
   // --- password checkup & agents -------------------------------------------------------------
 
   /** Evaluates password strength, reuse and API-key expiry inside the worker where real passwords stay. */
@@ -1107,9 +1177,7 @@ export class WebVault {
   }
 
   private async ownerProof(password: string): Promise<OwnerProofFields> {
-    const session = this.signedOrFail();
-    const kdf = await prelogin(this.options.baseUrl, session.email, this.options.fetcher);
-    const keys = await deriveAccountKeys(String(password), kdf);
+    const keys = await this.passwordKeys(this.signedOrFail().email, password);
     return { authHash: keys.authHash };
   }
 
@@ -1156,9 +1224,18 @@ export class WebVault {
 function cleanSession(session: WebSession): WebSession {
   const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const provider = session.provider === 'google' || session.provider === 'github' ? session.provider : null;
-  const clean = { accessToken: text(session.accessToken), refreshToken: text(session.refreshToken), accountId: text(session.accountId), email: text(session.email), deviceId: text(session.deviceId), provider };
+  const since = typeof session.since === 'number' && Number.isFinite(session.since) ? { since: session.since } : {};
+  const clean = { accessToken: text(session.accessToken), refreshToken: text(session.refreshToken), accountId: text(session.accountId), email: text(session.email), deviceId: text(session.deviceId), provider, ...since };
   if (!clean.accessToken || !clean.refreshToken || !clean.accountId || !clean.deviceId) fail('error.accountSignedOut');
   return clean;
+}
+
+/** The place a page names an item in: the vault's own (null), or a shared vault by its two ids. Anything else names none. */
+function placeNamed(value: unknown): VaultPlace | null {
+  if (value === null) return null;
+  const place = value as Partial<VaultPlace> | undefined;
+  if (typeof place?.orgId !== 'string' || typeof place.vaultId !== 'string') fail('error.itemNotFound');
+  return { orgId: place.orgId, vaultId: place.vaultId };
 }
 
 /** A second step as the server takes it: the code, the recovery key's proof in its place, or a passkey's answer without its PRF. */

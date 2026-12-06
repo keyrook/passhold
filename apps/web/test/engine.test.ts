@@ -111,10 +111,10 @@ describe.skipIf(!existsSync(KIT))('the web vault’s worker, on the account’s 
     expect(status.state === 'unlocked' && status.data.account).toBeNull();
     for (const secret of ['bank-Secret-2!', 'mail-Secret-3!']) expect(JSON.stringify(status)).not.toContain(secret);
     const bank = owner.data.items.find((item) => item.title === 'Bank')!;
-    expect(await tab.ask({ type: 'item/reveal', id: bank.id, secret: { kind: 'password' } })).toBe('bank-Secret-2!');
+    expect(await tab.ask({ type: 'item/reveal', id: bank.id, place: null, secret: { kind: 'password' } })).toBe('bank-Secret-2!');
     // Only a hidden value is asked for so, and only of an item the vault holds.
-    expect(await tab.refused({ type: 'item/reveal', id: bank.id, secret: { kind: 'number' } })).toBe('error.itemNotFound');
-    expect(await tab.refused({ type: 'item/reveal', id: 'not-here', secret: { kind: 'password' } })).toBe('error.itemNotFound');
+    expect(await tab.refused({ type: 'item/reveal', id: bank.id, place: null, secret: { kind: 'number' } })).toBe('error.itemNotFound');
+    expect(await tab.refused({ type: 'item/reveal', id: 'not-here', place: null, secret: { kind: 'password' } })).toBe('error.itemNotFound');
     expect(JSON.stringify(status)).not.toContain(tab.kept()!.refreshToken);
     // The page keeps the tab's sign-in, which opens nothing by itself.
     expect(tab.kept()).toMatchObject({ accountId: owner.id, email: owner.email });

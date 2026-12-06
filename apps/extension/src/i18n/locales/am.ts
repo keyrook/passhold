@@ -224,12 +224,8 @@ export const dictionary: Dictionary = {
     'በ{family} ያሉ ሁሉ በ{vault} ውስጥ ያዩታል፤ መቀየርም ይችላሉ። ከእርስዎ ካዝና ይወጣል፤ የቀድሞ የይለፍ ቃሎቹ ግን ይቀራሉ።',
   'move.do': 'ውሰድ',
   'family.unlockTitle': 'የ{family} የተጋራ ካዝና በዚህ አሳሽ ላይ ይክፈቱ',
-  'family.unlockBody':
-    'Passhold አንድ ጊዜ የKeyrook መለያዎ የይለፍ ቃል ያስፈልገዋል፤ ቁልፍዎን በዚህ አሳሽ ላይ ለቤተሰቡ ለማድረስ። ወደየትም አይላክም።',
   'family.unlockOnPage':
     'በaccount.keyrook.com ላይ የ“Family” ገጽን ይክፈቱ፤ እዚያም ለቤተሰቡ ያለዎትን ቁልፍ ለPasshold ይስጡ።',
-  'family.password': 'የKeyrook መለያ የይለፍ ቃል',
-  'family.unlock': 'ክፈት',
   'family.openPage': 'የቤተሰብ ገጽን ክፈት',
   'family.keyChanged': 'የ{who} ቁልፍ በ{family} ተቀይሯል',
   'family.newSender': 'የ{family} ቁልፍ ከ{who} መጣ፤ ይህ አሳሽ እስካሁን አያውቃቸውም',
@@ -687,6 +683,8 @@ export const dictionary: Dictionary = {
     '{email} እዚህ ገብቷል፣ ግን የመግቢያ መረጃዎችዎን የሚከፍተው ቁልፍ በሌሎች ኮምፒውተሮችዎ ላይ ነው። ከእነሱ በአንዱ Passholdን ይክፈቱ – ቅንብሮች፣ መለያ እና ማመሳሰል – እና ይህ አሳሽ እንዲገባ ይፍቀዱ።',
   'provider.waiting': 'ሌላ አሳሽ በመጠበቅ ላይ…',
   'provider.compare': 'ሌላው አሳሽ ኮድ ያሳያል። ይህ ኮምፒውተር ከሆነ ብቻ እዚያ እንዲገባ ይፍቀዱ፦',
+  'provider.match': 'ኮዶቹ ይመሳሰላሉ',
+  'provider.differ': 'ኮዶቹ ይለያያሉ',
   'provider.ended': 'ሌላ አሳሽ ይህን እንዲገባ ከመፍቀዱ በፊት ያ ጥያቄ አብቅቷል።',
   'provider.askAgain': 'እንደገና ጠይቅ',
   'provider.useKit': 'በምትኩ የመልሶ ማግኛ ቁልፉን ይጠቀሙ',

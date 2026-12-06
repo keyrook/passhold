@@ -417,6 +417,13 @@ const MENU_TTL = 10 * 60_000;
 const serial = createSerialiser();
 /** Session tables are read-modify-write too, and have their own queue. */
 const tableTurn = createSerialiser();
+/**
+ * This browser's request to be let in, one step at a time: a look that adds
+ * the key that came, and its owner's word that the codes match, each read
+ * the request and write it back, and one would otherwise lose the other —
+ * the word (the page waits for ever) or the key (the server gave it once).
+ */
+const pairingTurn = createSerialiser();
 
 /** Warm cache for the lifetime of this worker instance only. */
 let cached: UnlockedVault | null = null;
@@ -1492,12 +1499,22 @@ async function productKeyOf(link: AccountLink | null | undefined): Promise<Produ
   };
 }
 
-/** What a link keeps of Passhold's key: never the root's private half, which no flow hands back. */
-async function keyFields(product: ProductKey): Promise<Pick<AccountLink, 'accountId' | 'productKey' | 'root' | 'keyGeneration' | 'rootGeneration' | 'sheetVerifiedAt'>> {
+/**
+ * What a link keeps of Passhold's key: never the root's private half, which no
+ * flow hands back. `before` is the link it replaces: a root it held that this
+ * one is not joins the roots it never goes back to (`settled`).
+ */
+async function keyFields(
+  product: ProductKey,
+  before: AccountLink | null,
+): Promise<Pick<AccountLink, 'accountId' | 'productKey' | 'root' | 'rootsLeft' | 'keyGeneration' | 'rootGeneration' | 'sheetVerifiedAt'>> {
+  const left = [...(before?.rootsLeft ?? [])];
+  if (before?.root && before.root !== product.root && !left.includes(before.root)) left.push(before.root);
   return {
     accountId: product.accountId,
     productKey: await exportDataKey(product.key),
     root: product.root,
+    ...(left.length ? { rootsLeft: left } : {}),
     keyGeneration: product.keyGeneration,
     rootGeneration: product.rootGeneration,
     sheetVerifiedAt: product.sheetVerifiedAt,
@@ -1516,10 +1533,20 @@ async function kitMade(api: HttpSyncAdapter, key: string, pending: boolean): Pro
 }
 
 /**
- * Passhold's key once @keyrook/account has opened what it could. A root this
- * computer had not seen — another app of the account replaced it — is taken
- * only on this computer's own word: the password or the recovery key typed
- * here just opened it, and the vault still holds Passhold's key to seal to it.
+ * Passhold's key once @keyrook/account has opened what it could.
+ *
+ * A root this vault moved off is never taken back, however it opened: the
+ * password still opens an older root's wrap if the server kept it, and the
+ * server may hand back the box sealed to it then, pin and all. That is a
+ * server replaying the root from before a leak — the one whoever read the
+ * leaked recovery key holds — and it is refused before anything is sent.
+ *
+ * Nor is Passhold's key sealed again to any root but the one this vault
+ * pinned. A box that does not open under the root the password just opened
+ * says another app replaced the root and left Passhold's box behind; but the
+ * password opens an old root as readily as a new one, so it proves nothing
+ * about which is current. Sealed to the pinned root, the key goes nowhere it
+ * was not already; to any other, it might go to a root a leak exposed.
  *
  * Opened with `mustReplace`, the recovery key leaked: whoever read it could
  * have opened Passhold's key, and every record sealed under it. A new key
@@ -1539,6 +1566,9 @@ async function settled(
   agentsMovePending?: boolean;
   agents?: StoredAgentsState;
 }> {
+  // First, before a new key is sealed to it (`mustReplace`) or the box under it is resealed.
+  const root = opened.status === 'awaiting-confirmation' ? opened.root : opened.status === 'no-root' ? null : opened.productKey.root;
+  if (root && resume?.rootsLeft?.includes(root)) fail('error.accountServerWrong');
   if (opened.status === 'open' && opened.mustReplace) {
     const replaced = await replaceProductKey(api, opened.productKey);
     // The link's key, sealed again under the new key while the one before still opens it; with no link, or a plan
@@ -1570,7 +1600,7 @@ async function settled(
   if (opened.status === 'open' || opened.status === 'joined') return { product: opened.productKey, previousKey: null };
   if (opened.status === 'awaiting-confirmation') {
     const held = await productKeyOf(resume);
-    if (!held) fail('error.accountRootChanged');
+    if (!held || held.root !== opened.root) fail('error.accountRootChanged');
     return { product: await sealToRoot(api, held, opened.root), previousKey: null };
   }
   fail('error.accountNeedsRoot');
@@ -1864,7 +1894,7 @@ async function withSheet(email: string, code: string, rawKey: string, password: 
  * record then goes up again under the new one.
  */
 async function linkOf(auth: Authenticated, resume: AccountLink | null): Promise<AccountLink> {
-  const fields = await keyFields(auth.product);
+  const fields = await keyFields(auth.product, resume);
   const previous = auth.previousKey ? await exportDataKey(auth.previousKey) : null;
   const same = resume?.accountId === fields.accountId && (resume.productKey === fields.productKey || (previous !== null && resume.productKey === previous)) ? resume : null;
   const nextPreviousKey = previous ?? (same?.productKey === fields.productKey ? same.previousKey : null);
@@ -1917,6 +1947,9 @@ async function keep(auth: Authenticated): Promise<void> {
     // One account per vault: signed in to another, this is not the way to switch.
     // The same account with Passhold's key just replaced is still this one.
     if (before?.tokens && before.productKey !== link.productKey && before.productKey !== link.previousKey) fail('error.accountAlready');
+    // `settled` refuses a root this vault moved off before anything is sent; every way in comes through here,
+    // the ones that never pass it the link included (a key let in by pairing, a root made here).
+    if (link.root && before?.rootsLeft?.includes(link.root)) fail('error.accountServerWrong');
     await commit(open, { ...open.data, account: link }, true);
     return before;
   });
@@ -2231,6 +2264,25 @@ interface RotateReauth {
 interface Waiting {
   id: string;
   keys: Awaited<ReturnType<typeof exportPairingKeys>>;
+  /**
+   * The approver's key this browser first showed a code for. The request is
+   * held to it: an answer naming any other ends it, or the server could show
+   * one browser's code and hand over another's key, its own included.
+   */
+  approverKey?: string;
+  /**
+   * Its owner said the code shown here is the one the other browser shows.
+   * Until then no key is taken: the key that came, and Passhold's pin under
+   * it, may both be the server's, and only the two codes tell.
+   */
+  matched?: boolean;
+  /**
+   * The key as it came, wrapped for this browser, kept until its owner
+   * compares the codes. The server hands it over once and forgets the
+   * request, so an approval that comes before the click here would
+   * otherwise end it.
+   */
+  wrap?: SealedBox;
 }
 
 type Approving = Record<string, { keys: Awaited<ReturnType<typeof exportPairingKeys>>; requesterKey: string }>;
@@ -2366,7 +2418,7 @@ async function rotateRootWith(reauth: RotateReauth, secondStep?: SecondStepProof
           ...open.data,
           account: {
             ...account,
-            ...(await keyFields(replaced!.productKey)),
+            ...(await keyFields(replaced!.productKey, account)),
             kit: kit!,
             passwordless: reauth.newPassword === undefined,
           },
@@ -2662,24 +2714,35 @@ async function pollJoin(): Promise<JoinProgress> {
   const waiting = await held<Waiting>(PAIRING);
   if (!waiting) return { state: 'ended' };
   const outcome = await outcomeOf('existing');
-  let status;
-  try {
-    status = await asJoining((token) => pairingStatus(token, waiting.id));
-  } catch (error) {
-    if (error instanceof KeyrookError && error.status === 404) {
-      await drop(PAIRING);
-      return { state: 'ended' };
-    }
-    accountFailure(error);
-  }
   const keys = await importPairingKeys(waiting.keys);
-  if (!status.approverKey) return { state: 'waiting' };
-  const code = await pairingCode(outcome.accountId, waiting.id, keys.publicKey, status.approverKey);
-  if (status.status !== 'approved' || !status.wrap) return { state: 'accepted', code };
+  let { approverKey, wrap } = waiting;
+  // A key already delivered is not asked for again: the server has forgotten the request.
+  if (!wrap) {
+    let status;
+    try {
+      status = await asJoining((token) => pairingStatus(token, waiting.id));
+    } catch (error) {
+      if (error instanceof KeyrookError && error.status === 404) {
+        await drop(PAIRING);
+        return { state: 'ended' };
+      }
+      accountFailure(error);
+    }
+    if (!status.approverKey) return { state: 'waiting' };
+    approverKey ??= status.approverKey;
+    if (status.approverKey !== approverKey) {
+      await endJoin(waiting);
+      fail('error.pairingRefused');
+    }
+    wrap = status.status === 'approved' && status.wrap ? status.wrap : undefined;
+    if (approverKey !== waiting.approverKey || wrap) await hold({ [PAIRING]: { ...waiting, approverKey, wrap } satisfies Waiting });
+  }
+  const code = await pairingCode(outcome.accountId, waiting.id, keys.publicKey, approverKey!);
+  if (!waiting.matched || !wrap) return { state: 'accepted', code, matched: waiting.matched === true };
 
-  // Delivered once: whatever happens next, this request is over.
+  // Opened once: whatever happens next, this request is over.
   await drop(PAIRING);
-  const key = await openPairedKey(outcome.accountId, keys, waiting.id, status.approverKey, status.wrap);
+  const key = await openPairedKey(outcome.accountId, keys, waiting.id, approverKey!, wrap);
   const { product, state } = await checkedKey(key, outcome.accountId);
   const { tokens } = await outcomeOf('existing');
   await drop(PROVIDER);
@@ -2693,6 +2756,33 @@ async function pollJoin(): Promise<JoinProgress> {
     kit: kitAfter(null, state),
   });
   return { state: 'done', ...placed };
+}
+
+/** This browser's request, ended here: no other browser can let it in now. */
+async function endJoin(waiting: Waiting): Promise<void> {
+  await drop(PAIRING);
+  await asJoining((token) => denyPairing(token, waiting.id)).catch(() => undefined);
+}
+
+/**
+ * Its owner's word on the code this browser shows: the same as the other
+ * browser's, or not. `code` is the one they read, checked against the one
+ * the request is held to, so a word given for one code is never taken for
+ * another. The key itself comes with the next look (`pollJoin`). Differing,
+ * the request ends.
+ */
+async function codesCompared(code: string, match: boolean): Promise<JoinProgress> {
+  const waiting = await held<Waiting>(PAIRING);
+  if (!waiting?.approverKey) fail('error.pairingEnded');
+  const outcome = await outcomeOf('existing');
+  const keys = await importPairingKeys(waiting.keys);
+  const shown = await pairingCode(outcome.accountId, waiting.id, keys.publicKey, waiting.approverKey);
+  if (!match || String(code) !== shown) {
+    await endJoin(waiting);
+    return { state: 'ended' };
+  }
+  await hold({ [PAIRING]: { ...waiting, matched: true } satisfies Waiting });
+  return { state: 'accepted', code: shown, matched: true };
 }
 
 /**
@@ -2712,7 +2802,8 @@ async function joinWithKit(rawKey: string): Promise<{ joined: boolean }> {
     if (!state.root.recoveryWrap) fail('error.accountKitWrong');
     const root = await openRootBySheet(state.root.recoveryWrap, recoveryKey, outcome.accountId);
     const opened = await openProductKey(api, { accountId: outcome.accountId, product: PRODUCT, unlockWith: { root }, recoveryKeyTyped: true });
-    const { product, previousKey } = await settled(api, opened, null);
+    // The vault's link, when it has one to this account: an old recovery key opens a root this vault moved off.
+    const { product, previousKey } = await settled(api, opened, await linkFor(outcome.accountId));
     await api.recoveryChecked({ rootRecoveryAuthHash: await accountKitProof(recoveryKey) }).catch(() => undefined);
     const kit = await kitMade(api, recoveryKey, false);
     const tokens = await done();
@@ -3114,7 +3205,7 @@ async function newKit(password: string, step?: SecondStepAnswer): Promise<void> 
       const open = await requireUnlocked();
       const account = open.data.account;
       if (account?.productKey !== link.productKey) return;
-      await commit(open, { ...open.data, account: { ...account, ...(await keyFields(replaced.productKey)), kit } }, true);
+      await commit(open, { ...open.data, account: { ...account, ...(await keyFields(replaced.productKey, account)), kit } }, true);
     });
   } catch (error) {
     accountFailure(error);
@@ -3160,7 +3251,7 @@ async function checkKit(rawKey: string): Promise<void> {
       const open = await requireUnlocked();
       const account = open.data.account;
       if (account?.productKey !== link.productKey) return;
-      await commit(open, { ...open.data, account: { ...account, ...(await keyFields(product)), kit } }, true);
+      await commit(open, { ...open.data, account: { ...account, ...(await keyFields(product, account)), kit } }, true);
     });
   } catch (error) {
     accountFailure(error);
@@ -3819,7 +3910,7 @@ async function replaceWhenAsked(): Promise<void> {
             ...now.data,
             account: {
               ...rest,
-              ...(await keyFields(product)),
+              ...(await keyFields(product, account)),
               previousKey: previousKey ? await exportDataKey(previousKey) : null,
               ...(previousKey && previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
               ...(agentsMovePending ? { agentsMovePending: true } : {}),
@@ -3922,25 +4013,6 @@ async function trustMember(orgId: string, accountId: string, memberKey: string):
     const next: FamilyLink = { ...now, pin, keyChanged: now.keyChanged.filter((change) => change.accountId !== accountId) };
     await commit(open, { ...open.data, families: open.data.families.map((family) => (family.orgId === orgId ? next : family)) }, true);
   });
-  await syncNow().catch(() => undefined);
-}
-
-/**
- * The account's password, once, for a family this browser holds no key to
- * yet: it opens the root here, which takes the member key under Passhold's
- * own, and is not asked again. Nothing of it is sent.
- */
-async function unlockFamily(orgId: string, password: string): Promise<void> {
-  const { held, productKey, previousKey } = await heldFamily(orgId);
-  const email = (await requireUnlocked()).data.account?.email;
-  if (!email) fail('error.accountNone');
-  try {
-    const { kdf } = await prelogin(email);
-    const keys = await deriveAccountKeys(String(password), kdf);
-    await withApi((api) => openFamily(api, { productKey, orgId, pinned: held.pin, previousKey, unlockWith: { keys } }));
-  } catch (error) {
-    accountFailure(error);
-  }
   await syncNow().catch(() => undefined);
 }
 
@@ -4088,9 +4160,11 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'provider/create':
       return createProviderAccount(request.password);
     case 'provider/ask':
-      return askToJoin();
+      return pairingTurn(askToJoin);
     case 'provider/poll':
-      return pollJoin();
+      return pairingTurn(pollJoin);
+    case 'provider/codes':
+      return pairingTurn(() => codesCompared(request.code, request.match === true));
     case 'provider/withKit':
       return joinWithKit(request.recoveryKey);
     case 'provider/withPassword':
@@ -4102,7 +4176,7 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'provider/rootStep':
       return providerRootStep(request.secondStep);
     case 'provider/cancel':
-      return cancelProvider();
+      return pairingTurn(cancelProvider);
     case 'pairing/list':
       return listPairings();
     case 'pairing/start':
@@ -4389,9 +4463,6 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
 
     case 'family/trust':
       return trustMember(request.orgId, request.accountId, request.memberKey);
-
-    case 'family/unlock':
-      return unlockFamily(request.orgId, request.password);
 
     case 'vault/lock':
       return lock();

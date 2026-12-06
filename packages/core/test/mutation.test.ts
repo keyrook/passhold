@@ -17,6 +17,8 @@ import {
   updateLogin,
   createPasskey,
   emptyData,
+  forEditing,
+  itemAt,
   isPassholdError,
   pageView,
   savePasskey,
@@ -136,6 +138,47 @@ describe('the vault as the web vault’s screens hold it', () => {
     expect(hiddenValue(anyItem(data, id)!, { kind: 'key' })).toBe(second);
     expect(hiddenValue(anyItem(data, id)!, { kind: 'history', index: 0 })).toBe(first);
     expect(hiddenValue(anyItem(data, id)!, { kind: 'password' })).toBeNull();
+  });
+});
+
+describe('an item a page names, in the place it shows', () => {
+  /** A login of the vault's own and a shared one under the same id: a member who writes to the shared vault may choose its ids. */
+  function collided(): { data: VaultData; id: string } {
+    const data = withShared(false, 'member');
+    const mine = data.items[0]!;
+    const vault = data.families[0]!.vaults[0]!;
+    const theirs = { ...vault.items[0]!, id: mine.id, title: 'Shared', password: 'their-Shared-Pass-1!' };
+    const families = [{ ...data.families[0]!, vaults: [{ ...vault, items: [theirs] }] }];
+    return { data: { ...data, items: [{ ...mine, password: 'my-Own-Pass-2!' }], families }, id: mine.id };
+  }
+
+  it('is the shared one where a shared vault is shown, never the vault’s own under the same id', () => {
+    const { data, id } = collided();
+    expect(itemAt(data, place, id)).toMatchObject({ title: 'Shared', password: 'their-Shared-Pass-1!' });
+    expect(itemAt(data, null, id)).toMatchObject({ title: 'Mine', password: 'my-Own-Pass-2!' });
+    // A place that is not there holds nothing: never the vault's own instead.
+    expect(itemAt(data, { orgId: place.orgId, vaultId: 'elsewhere' }, id)).toBeUndefined();
+    expect(itemAt(data, { orgId: 'another-family', vaultId: place.vaultId }, id)).toBeUndefined();
+  });
+
+  it('comes to its edit screen with its own values whole, and without the passwords it replaced or its versions', () => {
+    let data = addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'first-Pass-1!', urls: [], notes: '', fields: [{ name: 'PIN', value: 'pin-4321', hidden: true }] }).data;
+    const id = data.items[0]!.id;
+    data = updateLogin(data, id, { title: 'Bank', username: 'alice', password: 'second-Pass-2!', urls: [], notes: '', fields: [{ name: 'PIN', value: 'pin-8765', hidden: true }] }, Date.now(), { versions: true });
+    data = addWalletItem(data, { ...blankApiKey(), title: 'Payments', key: 'sk_live_FIRSTkeyFIRST1234' }).data;
+    const key = data.wallet[0]!.id;
+    data = applyMutation(data, { op: 'wallet/update', id: key, draft: { ...blankApiKey(), title: 'Payments', key: 'sk_live_SECONDkeySECOND5678' } }, 'personal-premium');
+
+    const login = forEditing(anyItem(data, id)!) as typeof data.items[number];
+    // What is typed over is what the item holds.
+    expect(login).toMatchObject({ password: 'second-Pass-2!', fields: [{ name: 'PIN', value: 'pin-8765', hidden: true }] });
+    const text = JSON.stringify(login);
+    for (const old of ['first-Pass-1!', 'pin-4321']) expect([old, text.includes(old)]).toEqual([old, false]);
+    expect(login.history.length).toBeGreaterThan(0);
+    expect(login.versions?.length).toBeGreaterThan(0);
+    const apiKey = JSON.stringify(forEditing(anyItem(data, key)!));
+    expect(apiKey).toContain('sk_live_SECONDkeySECOND5678');
+    expect(apiKey).not.toContain('sk_live_FIRSTkeyFIRST1234');
   });
 });
 

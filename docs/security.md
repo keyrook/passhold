@@ -47,13 +47,33 @@ nothing (`account.test.ts`, `account-server.test.ts`, and `e2e/account.spec.ts`
 against a derivation written with Node's own crypto and no Keyrook code).
 
 - **The public half is never taken on the server's word.** It is the one
-  the private half just opened has; or the one this vault pinned last time,
-  which is passed back so that a server hiding or swapping the root is
-  caught; or, when another app replaced the root, it is accepted only on this
-  computer's own word — the password or the recovery key typed here opened
-  it, and this vault still holds Passhold's key to seal to it again.
+  the private half just opened has; and the one this vault pinned last time
+  is passed back, so that a server hiding or swapping the root is caught.
+- **A root is never gone back to.** The password still opens an older
+  root's wrap if the server kept it, so a server could hand back the root
+  from before a leak — the one whoever read the leaked recovery key holds —
+  with or without Passhold's box as it was sealed to it then. The vault
+  keeps every root it moved off (`rootsLeft`), and refuses one of them
+  before anything is sent, however it opened: no key sealed to it, none
+  taken from it (`e2e/account.spec.ts`, a root the server hands back). The
+  command line keeps them too, beside the root it pinned, and refuses one at
+  every unlock, a key a browser or the desktop app hands over included
+  (`apps/cli/test/cli.test.ts`). Passhold for Android opens Passhold's key
+  only as it signs in, and keeps nothing readable from before — its vault is
+  sealed under the fingerprint until then, and forgotten at a sign-out — so
+  it is a computer that never saw the newer root, below.
+- **Passhold's key is sealed again only to the root this vault pinned.** A
+  box that does not open under the root the password just opened says
+  another app replaced the root and left Passhold's box behind — or that the
+  server hands back an old root. The password cannot tell which, so the key
+  is sealed again only to the root it was already sealed to, where it goes
+  nowhere it was not; any other root is refused, and the person is told the
+  account's keys were replaced elsewhere. Nor does the recovery key typed
+  here stand in for it: an old sheet, the leaked one perhaps, opens an old
+  root as readily. The command line and Passhold for Android seal it again
+  to no root at all: they send their owner to Passhold on a computer.
 - **What a vault keeps** is Passhold's key, the root's public half it
-  pinned, and the session's tokens, sealed in the vault — never the root's
+  pinned, the roots it moved off, and the session's tokens, sealed in the vault — never the root's
   private half, never on disk as they are, never in a backup
   (`e2e/account.spec.ts`).
 - **Making an account** proves the address with a six-digit code, takes a
@@ -262,14 +282,21 @@ and with it the old logins, joined into the vault as a backup's are
   (`e2e/provider.spec.ts` forges both). Making such an account makes its
   recovery key too, which its root is wrapped under, and it cannot be skipped.
 - **Nothing Google, GitHub or Keyrook holds opens such an account's keys.** A
-  new browser gets Passhold's key from a Passhold browser already in, after a
-  person sees the same fifteen-character code on both — worked out over both
-  browsers' ECDH keys, Passhold's name and the account, so a server that
-  swapped a key or routed the request to another app's browser would show
-  two codes — or with the recovery key, which opens the root. A key that
-  arrives is taken only if Passhold's pin opens under it: one the server
-  chose, wrapped correctly for this browser, is still refused
-  (`e2e/provider.spec.ts`).
+  new browser, or the command line, gets Passhold's key from a Passhold
+  browser already in, after a person sees the same fifteen-character code on
+  both and says so on both — worked out over both sides' ECDH keys,
+  Passhold's name and the account, so a server that swapped a key or routed
+  the request to another app's browser would show two codes — or with the
+  recovery key, which opens the root. The asking side is held to the key it
+  showed a code for: an answer naming another ends the request, and what
+  arrives is opened only with that key, once its owner has said there too
+  that the codes match. The server writes Passhold's pin as well, so a key of
+  its own with a pin forged under it would pass every other check: the codes
+  are what stop it, and "They differ" ends the request (`e2e/provider.spec.ts`
+  and `apps/cli/test/cli.test.ts` answer with such a key). A key that arrives
+  is taken only if Passhold's pin opens under it: one the server chose,
+  wrapped correctly for this side but with the pin left alone, is still
+  refused.
 - **A passkey opens such an account on a new computer.** The passkey that
   unlocks the vault is asked, in the same touch, for a second answer to a
   fixed public salt; Passhold's key goes up wrapped under it (HKDF, then
@@ -321,8 +348,10 @@ they always did. What keys per product take away is the rest: a Passhold
 compromised while unlocked holds Passhold's key, not Authenticator's. A new
 sheet, a forgotten password and starting over are Passhold's own screens;
 replacing the root itself, or changing the account password, are left to
-the account's own page, and a root another app replaced is taken here only when this computer
-holds Passhold's key and its owner types the password or the sheet again.
+the account's own page. A root another app replaced is taken here only with
+Passhold's box sealed to it already; one this vault moved off, never. A
+computer that never saw the newer root cannot tell an old one the server
+hands back from it.
 
 ## A family's shared vault
 
@@ -338,9 +367,13 @@ are, and keeps none.
 - **Opened with Passhold's key.** Each member has a member key for the
   family, sealed under each product's key; Passhold opens its own copy and
   never holds the account's root for it. Where Passhold has no copy yet — it
-  had no key in the account when its owner joined — the account's password,
-  typed once in Passhold's own page, opens the root here, and the member key
-  is kept under Passhold's key from then on. The password is not sent.
+  had no key in the account when its owner joined — the account's page gives
+  it one, and Passhold sends its owner there. No Passhold takes the member
+  key with the account's password: it would seal it under the Passhold key
+  its first sign-in took from the server's box, which may be a key of the
+  server's choosing, and the server would hold the family. The service
+  worker has no such request to answer, whatever a page sends
+  (`e2e/family.spec.ts`; the web vault's `test/launch.test.ts`).
 - **Who holds which key is the roster's to say**, under a MAC the server
   cannot make, checked against the roster this browser pinned, sealed under
   Passhold's key in the vault. A roster older than the pin, or one that lists
@@ -1245,8 +1278,14 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   stands hidden (`hideSecrets`) — a password and those it replaced, a hidden
   field, a card's number and code, an SSH key's private half, and each of
   them in an item's versions. One is asked of the worker as it is shown or
-  copied (`item/reveal`), and an item is handed whole only to its edit
-  screen; a value hidden again is let go.
+  copied (`item/reveal`), and an item's own values are handed whole only to
+  its edit screen (`item/full`), still without the passwords it replaced or
+  its versions, which an edit never sends; a value hidden again is let go.
+  Both are asked of the place the screen shows — the vault's own or one
+  shared vault (`itemAt`) — never by id alone: a member who writes to a
+  shared vault may give an item the id of another member's own, whose Edit
+  would otherwise load that member's password and save it into the family
+  (`test/hold.test.ts`).
 - **A lock ends that worker** and starts an empty one, which opens nothing
   until the password, the recovery key or a passkey opens it again. The
   screens drop every item at once; the worker is first let send what was
@@ -1255,18 +1294,34 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   not: a change goes up the moment it is made, and again as the tab is
   hidden, and a computer's browser asks before a tab is closed on one. It locks
   after the minutes chosen without a key, a tap or a click (15 unless
-  chosen; 1 to 60, never "never"), when the tab comes back after more than a
-  minute hidden — a minute lets a person copy a password into another app and
-  come back — and when the page is left, so a page the browser restores from
-  its back-forward cache opens locked. A reload opens locked. Five wrong
-  passwords at a locked tab sign it out. `e2e/vault.spec.ts` tries each.
+  chosen; 1 to 60, never "never"), after more than a minute hidden — a minute
+  lets a person copy a password into another app and come back — and when
+  the page is left, so a page the browser restores from its back-forward
+  cache opens locked. A tab hidden past the minute locks while it is still
+  hidden, at the first tick of its timers the browser runs (slowed, in a
+  hidden tab), and is compared again as it is shown where they were frozen:
+  nobody has to show a tab left behind for its keys to go (`test/lock.test.ts`).
+  A lock watches the worker, not the screen: a worker that may hold keys
+  before any screen says open — a password's, waiting on the second step, or
+  an unlock or a sign-in under way, which would open the vault after the
+  lock — is ended as an open vault's is, and a second step left five minutes
+  lets its keys go by itself. A reload opens locked. Five wrong passwords at
+  a locked tab sign it out; a password or recovery key refused goes from its
+  field. `e2e/vault.spec.ts` tries each.
+- **Twelve hours.** The sitting ends twelve hours after its sign-in, open or
+  locked, whatever the server says (`sittingLimit`): the worker drops
+  everything, the tab signs out, and the server is told. The server's session
+  ends then too, but an open vault whose network is gone would otherwise go
+  on showing what it holds. The time is kept with the tab's sign-in; one kept
+  without it is not taken.
 - **What it keeps.** In the tab's `sessionStorage` only, under
-  `passhold.web.session`: the session's tokens, the account's id and address,
-  the tab's device id, the lock time chosen and the wrong tries so far; and,
+  `passhold.web.session`: the session's tokens, when it was signed in, the
+  account's id and address, the tab's device id, the lock time chosen and
+  the wrong tries so far; and,
   only across a Google or GitHub sign-in's redirect, `passhold.web.oauth`.
   Nothing in `localStorage`, IndexedDB or caches, and no service worker:
-  every sitting reads the records again. Closing the tab ends the sitting;
-  the server ends its session twelve hours after sign-in in any case. A
+  every sitting reads the records again. Closing the tab ends the sitting,
+  and twelve hours end it in any case. A
   string a screen showed is freed when the browser collects it, which no
   page controls.
 - **What Passhold on a computer keeps between sittings, and the vault does
@@ -1279,6 +1334,12 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   as by this one.
 - **Unlocking.** The account's password, typed in the page itself: the
   root's password wrap opens here, with no new sign-in and no second step.
+  Whatever proves or opens with the password — signing in, unlocking, the
+  agents' approvals — derives its keys only with the
+  account's own parameters: a prelogin answer asking for fewer rounds than
+  the account's 600,000, a shorter salt, or a count no browser would finish
+  is refused before anything is derived or sent (`deriveAccountKeys` in the
+  core, `test/hold.test.ts`).
   Or the account's recovery key. Or one of the account's passkeys, whose PRF
   answer opens the root in the worker and is never sent — offered only where
   the browser says it honours the account's page's list of its related
@@ -1299,7 +1360,12 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   another site's fields — and signs in to no website with a stored passkey.
   It sets nothing up and sends no plain text out: import, export, backups,
   Send, emergency access and managing a family stay in the extension and on
-  the account's page.
+  the account's page. Nor does it open a family with the password, as no
+  Passhold does (A family's shared vault, above): the Passhold key a sitting
+  opens is the one the server boxed for it. A family whose key Passhold has
+  no copy of yet is sent to the account's page, which gives Passhold one;
+  the worker refuses the request, whatever a page sends, and seals no member
+  key itself (`test/launch.test.ts`).
 - **The extension stays out of it.** No script of Passhold's runs on the
   web vault (`scripts/manifest.mjs`): nothing offered to be saved or filled
   there, and no passkey request of that page — the account's passkeys —

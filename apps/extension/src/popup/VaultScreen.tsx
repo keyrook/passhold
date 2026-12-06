@@ -280,7 +280,7 @@ function PlaceScreen({
 
         {!query && (
           <div className="mx-2 mb-2 empty:hidden">
-            <FamilyNotices data={vault} passwordless={account?.passwordless ?? false} />
+            <FamilyNotices data={vault} />
           </div>
         )}
 

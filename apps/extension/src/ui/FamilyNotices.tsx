@@ -1,15 +1,14 @@
 /**
  * What a family needs of this browser's owner, above the list: the account's
- * password once, to take their key to the family; a code to compare with
+ * page, to give Passhold their key to the family; a code to compare with
  * someone whose key this browser does not know, before anything of theirs is
  * taken; that an organiser has yet to confirm them; that someone is no longer
  * in it; or, now someone has gone, that what is changed waits here until the
  * keys are changed — which an organiser's Passhold does as it syncs.
  */
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import type { FamilyDeparture, FamilyLink, VaultData } from '@passhold/core';
 import { useT } from '../i18n/react.js';
-import { PasswordInput } from '../popup/PasswordInput.js';
 import { send } from '../lib/messaging.js';
 import { useAction } from './hooks.js';
 import { ExternalIcon } from './icons.js';
@@ -17,11 +16,10 @@ import { Button, Callout } from './primitives.js';
 
 export const FAMILY_PAGE = `${__KEYROOK_ACCOUNT_PAGE__}/#family`;
 
-/** `passwordless`: the account has no password, so only its page can give Passhold its key. */
-export function FamilyNotices({ data, passwordless }: { data: VaultData; passwordless: boolean }) {
+export function FamilyNotices({ data }: { data: VaultData }) {
   const notices = data.families.flatMap((family) => {
     const out = [];
-    if (family.state.kind === 'needs-root') out.push(<UnlockFamily key={`${family.orgId}:unlock`} family={family} passwordless={passwordless} />);
+    if (family.state.kind === 'needs-root') out.push(<UnlockFamily key={`${family.orgId}:unlock`} family={family} />);
     if (family.state.kind === 'compare') {
       out.push(<CompareCodes key={`${family.orgId}:sender`} family={family} accountId={family.state.accountId} memberKey={family.state.memberKey} sender />);
     }
@@ -52,36 +50,22 @@ function PageLink() {
   );
 }
 
-function UnlockFamily({ family, passwordless }: { family: FamilyLink; passwordless: boolean }) {
+/**
+ * A family this browser holds no key to yet: its owner joined before Passhold
+ * had a key in the account. Only the account's page gives Passhold one. Taken
+ * here with the account's password, the member key would go under the
+ * Passhold key this browser's first sign-in took from the server's box — a key
+ * the server may have chosen — and the server would hold the family.
+ */
+function UnlockFamily({ family }: { family: FamilyLink }) {
   const t = useT();
-  const [password, setPassword] = useState('');
-  const { busy, error, run } = useAction();
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    void run(() => send({ type: 'family/unlock', orgId: family.orgId, password }));
-  };
   return (
     <Callout tone="info">
-      <form onSubmit={submit} className="flex flex-col items-start gap-2">
+      <span className="flex flex-col items-start gap-2">
         <span className="font-medium">{t('family.unlockTitle', { family: family.name })}</span>
-        {passwordless ? (
-          <>
-            <span>{t('family.unlockOnPage')}</span>
-            <PageLink />
-          </>
-        ) : (
-          <>
-            <span>{t('family.unlockBody')}</span>
-            <span className="w-full">
-              <PasswordInput aria-label={t('family.password')} placeholder={t('family.password')} value={password} onChange={(event) => setPassword(event.target.value)} />
-            </span>
-            {error && <span className="text-red-700 dark:text-red-300">{error}</span>}
-            <Button size="sm" variant="primary" type="submit" disabled={busy || !password}>
-              {t('family.unlock')}
-            </Button>
-          </>
-        )}
-      </form>
+        <span>{t('family.unlockOnPage')}</span>
+        <PageLink />
+      </span>
     </Callout>
   );
 }

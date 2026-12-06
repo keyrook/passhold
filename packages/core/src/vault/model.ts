@@ -387,6 +387,16 @@ export interface AccountLink {
    * root's private half is never kept.
    */
   root: string | null;
+  /**
+   * The roots this vault pinned and then moved off, oldest first: public
+   * halves alone. None is ever taken back (`settled` in the service worker).
+   * The password still opens an older root's wrap if the server kept it, so a
+   * server that hands back the root from before a leak would otherwise have
+   * Passhold's key sealed to what the leak exposed, or the key from before
+   * taken again. Kept when the link loses its key: a removal or a start over
+   * is no reason to forget. Absent until the root first changes here.
+   */
+  rootsLeft?: string[];
   keyGeneration: number;
   rootGeneration: number;
   /**

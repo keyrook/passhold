@@ -76,6 +76,10 @@ export function UnlockScreen({ email, onOpen, onSignedOut }: { email: string; on
   };
 
   const failed = async (caught: unknown) => {
+    // A password or a recovery key typed and refused goes from the field: left there, it would stay as long as the tab.
+    if (field.current) field.current.value = '';
+    // Ended under it by a lock — the tab left, or hidden a minute: nothing opened, and nothing to say.
+    if (caught instanceof BackgroundError && caught.key === 'error.locked') return setBusy(null);
     if (caught instanceof BackgroundError && caught.key && WRONG.has(caught.key)) {
       const tries = updateKept((kept) => ({ ...kept, tries: kept.tries + 1 })).tries;
       if (tries >= MAX_TRIES) return signOut(WORDS.error.signedOutTries);

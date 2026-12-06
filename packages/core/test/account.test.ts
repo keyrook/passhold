@@ -12,6 +12,7 @@ import {
 } from '@keyrook/account';
 import { describe, expect, it } from 'vitest';
 import {
+  applyMutation,
   addLogin,
   addWalletItem,
   allSent,
@@ -137,6 +138,20 @@ describe('logins in the account', () => {
     expect(await openLogin(key, { ...sealed, kind: 'item' })).toBeNull();
     // Sealed under another key — another product's, or Passhold's own from before — it does not open.
     expect(await openLogin(await recordsKey(await generateDataKey()), await record(await recordsKey(await generateDataKey()), item, 3))).toBeNull();
+  });
+
+  it('keep no website that is not an http or https site, however they were written: a screen links to what they hold', async () => {
+    // What a page, another Passhold or a family member who writes may have sealed: the item as written, not as Passhold makes one.
+    const bent = ['javascript:alert(document.domain)', ' JavaScript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'chrome-extension://x/menu.html', 'https://ok.example.test/login'];
+    const key = await recordsKey(await generateDataKey());
+    const { data, item } = addLogin(emptyData(), draft('Mail'));
+    const sealed = await record(key, { ...item, urls: bent }, 1);
+    // The gate every record passes — the account's own (`openLogin`), a family's (`openedCodec`, account/family.ts) — and the vault's file.
+    expect((await openLogin(key, sealed))!.urls).toEqual(['https://ok.example.test/login']);
+    expect(sanitiseData({ ...emptyData(), items: [{ ...item, urls: bent }] }).items[0]!.urls).toEqual(['https://ok.example.test/login']);
+    // And a change a page describes, in a shared vault or the vault's own.
+    const changed = applyMutation(data, { op: 'login/update', id: item.id, draft: { ...draft('Mail'), urls: bent } }, 'personal');
+    expect(changed.items[0]!.urls).toEqual(['https://ok.example.test/login']);
   });
 
   it('come in: new ones added, a newer edit joined, Authenticator’s and broken ones passed over, deletions counted', async () => {
@@ -328,6 +343,32 @@ describe('logins in the account', () => {
     });
     expect(sanitiseData(JSON.parse(JSON.stringify(after))).account).toEqual(after.account);
     expect((await planPush(after, after.account!.known, await recordsKey(await generateDataKey()), 'me')).records.map((entry) => entry.deleted)).toEqual([false, false, false]);
+  });
+
+  it('keep beside them the roots the vault moved off, through a read from disk and a removal: forgotten, one could be gone back to', async () => {
+    const stored = {
+      items: [],
+      account: {
+        email: 'a@example.test',
+        deviceId: 'd',
+        accountId: 'acc',
+        productKey: 'k'.repeat(44),
+        root: 'root-3',
+        // Junk beside them goes, and a root twice is one.
+        rootsLeft: ['root-1', 7, 'root-2', 'x'.repeat(129), '', 'root-1', null],
+        known: {},
+      },
+    };
+    const read = sanitiseData(JSON.parse(JSON.stringify(stored))).account!;
+    expect(read.rootsLeft).toEqual(['root-1', 'root-2']);
+    // A link with no key keeps them too: removed, or from before keys per product, it may sign in again.
+    expect(sanitiseData(JSON.parse(JSON.stringify({ ...stored, account: { ...stored.account, productKey: null } }))).account!.rootsLeft).toEqual(['root-1', 'root-2']);
+    expect(sanitiseData({ items: [], account: { ...stored.account, rootsLeft: 'root-1' } }).account!.rootsLeft).toBeUndefined();
+
+    const removed = (await removedFromAccount({ ...emptyData(), account: read }, 1_790_000_000_000)).account!;
+    // The root held at the removal is the account's still: a sign-in again opens it.
+    expect([removed.root, removed.rootsLeft]).toEqual([null, ['root-1', 'root-2']]);
+    expect(sanitiseData(JSON.parse(JSON.stringify({ items: [], account: removed }))).account!.rootsLeft).toEqual(['root-1', 'root-2']);
   });
 
   it('are known as cards, addresses or notes again when the vault is read, so a deletion goes up as what it deletes', async () => {

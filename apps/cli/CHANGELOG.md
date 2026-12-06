@@ -1,5 +1,18 @@
 # Passhold CLI: changes
 
+## 0.7.1
+
+- **A browser's key only from the browser whose code you checked:**
+  `passhold unlock --with-browser` and `passhold approve --with-browser` now
+  ask whether the browser shows the same code (`[y/N]`) and take nothing until
+  you say yes. A key that comes from any other browser than the one whose code
+  was shown is refused and the request ended, as is a "no".
+- **No going back to an older account key:** after the Keyrook account's keys
+  are replaced (a recovery key that may have been seen, say), this terminal
+  remembers the ones it moved off and refuses them at every unlock, so a
+  server cannot hand an old one back. It still seals Passhold's key to none:
+  a key left on another account key sends you to a Passhold browser.
+
 ## 0.7.0
 
 - **`passhold alias <simplelogin|addy|relay>`:** a new address at your own

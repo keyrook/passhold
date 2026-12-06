@@ -3,9 +3,13 @@
  *
  * - idle: no key, tap or click for the minutes chosen (15 unless chosen; 1
  *   to 60, never "never");
- * - hidden: a tab hidden for more than a minute locks as it is shown again —
- *   compared on return, as a hidden tab's timers may not run. A minute lets a
- *   person copy a password, paste it in another app and come back;
+ * - hidden: a tab hidden for more than a minute locks — at the first tick past
+ *   the minute where a hidden tab's timers run (slowed: Chrome runs them once
+ *   a minute after five), and compared again as it is shown, where the
+ *   browser froze them. Nobody has to show the tab for its keys to go: a tab
+ *   left behind on a shared computer would otherwise keep them for as long as
+ *   it stayed hidden. A minute lets a person copy a password, paste it in
+ *   another app and come back;
  * - left: on `pagehide` the keys go, so a page the browser restores from its
  *   back-forward cache opens locked.
  *
@@ -62,8 +66,8 @@ export function watchLock(watch: LockWatch, target: Window = window): () => void
     if (event.persisted) lockIfOpen('left');
   };
   const tick = () => {
-    if (target.document.visibilityState === 'hidden') return;
-    if (idleTooLong()) lockIfOpen('idle');
+    if (hiddenAt !== null && now() - hiddenAt > HIDDEN_GRACE) lockIfOpen('hidden');
+    else if (idleTooLong()) lockIfOpen('idle');
   };
 
   const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;

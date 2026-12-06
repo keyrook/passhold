@@ -34,7 +34,7 @@ import {
   toStoredAgentsState,
   type AgentItemValue,
 } from '@passhold/core';
-import type { Account } from './account.js';
+import { pairingAtTerminal, type Account } from './account.js';
 import type { Context } from './cli.js';
 import { CliError } from './reference.js';
 import type { Store } from './store.js';
@@ -87,12 +87,7 @@ export async function runApprove(context: Context, options: ApproveOptions): Pro
   let fresh: Awaited<ReturnType<Account['freshProductKey']>>;
   if (withBrowser) {
     say('Open Passhold in a browser signed in to this account to unlock for this approval.');
-    fresh = await account.freshProductKey({
-      browser: {
-        onCode: (code) => say(`Check that the browser shows this code, then approve there:  ${code}`),
-        wait: (ms) => new Promise((done) => setTimeout(done, ms)),
-      },
-    });
+    fresh = await account.freshProductKey({ browser: pairingAtTerminal(say, context.line ?? context.secret) });
   } else if (recoveryKey) {
     fresh = await account.freshProductKey({ recoveryKey: await context.secret('Recovery key (fresh unlock for approve): ') });
   } else {

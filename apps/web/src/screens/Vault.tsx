@@ -79,6 +79,7 @@ export function VaultScreen({
   const place = shared.some((entry) => samePlace(entry.place, chosen)) ? chosen : null;
   const [view, setView] = useState<View>({ name: 'none' });
   const [agentPending, setAgentPending] = useState(0);
+  const reveal = useMemo(() => revealAt(place), [place]);
 
   useEffect(() => {
     let alive = true;
@@ -150,8 +151,21 @@ export function VaultScreen({
   );
 }
 
-/** A hidden value, asked of the worker as it is shown or copied: the screens hold none until then (`hideSecrets`). */
-const reveal: Reveal = (itemId, secret) => ask<string>({ type: 'item/reveal', id: itemId, secret });
+/**
+ * A hidden value, asked of the worker as it is shown or copied: the screens
+ * hold none until then (`hideSecrets`). Asked of the place shown, never by id
+ * alone: a shared vault's item may carry the id of one of the person's own.
+ */
+function revealAt(place: VaultPlace | null): Reveal {
+  return (itemId, secret) => ask<string>({ type: 'item/reveal', id: itemId, place, secret });
+}
+
+/** The way to a hidden value of the place shown: set around every screen of the open vault. */
+function useRevealHere(): Reveal {
+  const reveal = useContext(RevealContext);
+  if (!reveal) throw new Error('The open vault’s screens are drawn inside its RevealContext.');
+  return reveal;
+}
 
 /** The brand, whether what changed has reached the account, agents, a lock, and the menu. */
 function TopBar({
@@ -448,7 +462,7 @@ function List({
         )}
         {!query && (
           <div className="mx-1 mb-2 empty:hidden">
-            <FamilyNotices data={vault} passwordless={account.passwordless} />
+            <FamilyNotices data={vault} />
           </div>
         )}
         {!query && !place && live > 0 && account.kit === 'unchecked' && <KitCheck />}
@@ -495,6 +509,7 @@ function Row({ mark, title, line, badges, selected, onOpen, action }: { mark: Re
 
 /** One tap: `secret`, a hidden value, is asked for as it is copied. */
 function CopyButton({ id, itemId, secret, label, copied, onCopy, icon = <CopyIcon className="h-5 w-5" /> }: { id: string; itemId: string; secret: Secret; label: string; copied: string | null; onCopy: (id: string, text: string) => Promise<void>; icon?: ReactNode }) {
+  const reveal = useRevealHere();
   return (
     <Button variant="ghost" className="h-11 w-11 shrink-0 px-0" aria-label={label} title={label} onClick={() => void reveal(itemId, secret).then((text) => onCopy(id, text)).catch(() => undefined)}>
       {copied === id ? <CheckIcon className="h-5 w-5 text-green-700 dark:text-green-300" /> : icon}
@@ -569,7 +584,7 @@ function Detail({
     }
     case 'edit':
       return (
-        <Whole id={view.id}>
+        <Whole id={view.id} place={place}>
           {(item) => <EditScreen item={item as LoginItem | null} settings={vault.settings} defaultUrl={null} folders={folders} className="h-full min-h-0" onDone={(id) => onView(id ? { name: 'item', id } : { name: 'none' })} />}
         </Whole>
       );
@@ -585,7 +600,7 @@ function Detail({
     case 'walletEdit': {
       const kind = view.kind;
       return (
-        <Whole id={view.id}>
+        <Whole id={view.id} place={place}>
           {(item) => <WalletEditScreen kind={kind} item={item as WalletItem | null} folders={folders} className="h-full min-h-0" onDone={(id) => onView(id ? { name: 'wallet', id } : { name: 'none' })} />}
         </Whole>
       );
@@ -809,19 +824,21 @@ function WebCheckupView({ vault, onBack, onOpenLogin }: { vault: VaultData; onBa
 /**
  * An item whole, for its edit screen, asked of the worker as the screen
  * opens: what is typed over is what the item holds. Gone with the screen. A
- * new item has nothing to ask for.
+ * new item has nothing to ask for. Asked of the place shown, which is where
+ * Save writes it (`useChange`): loaded from anywhere else, Save would copy
+ * another item's values — a password of the person's own — into it.
  */
-function Whole({ id, children }: { id: string | null; children: (item: LoginItem | WalletItem | null) => ReactNode }) {
+function Whole({ id, place, children }: { id: string | null; place: VaultPlace | null; children: (item: LoginItem | WalletItem | null) => ReactNode }) {
   const [item, setItem] = useState<LoginItem | WalletItem | null | undefined>(id ? undefined : null);
   useEffect(() => {
     if (!id) return setItem(null);
     let current = true;
     // Refused — locked meanwhile, gone from the vault — it draws nothing, rather than a new item's empty form.
-    void ask<LoginItem | WalletItem>({ type: 'item/full', id }).then((whole) => current && setItem(whole), () => undefined);
+    void ask<LoginItem | WalletItem>({ type: 'item/full', id, place }).then((whole) => current && setItem(whole), () => undefined);
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, place]);
   return item === undefined ? null : <>{children(item)}</>;
 }
 
@@ -853,6 +870,7 @@ function walletCopies(item: WalletItem): (t: ReturnType<typeof useT>) => Copy[] 
  */
 function WithCopyBar({ copies, children }: { copies: (t: ReturnType<typeof useT>) => Copy[]; children: ReactNode }) {
   const t = useT();
+  const reveal = useRevealHere();
   const { copied, copy } = useCopy();
   const list = copies(t);
   return (

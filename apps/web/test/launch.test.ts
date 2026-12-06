@@ -18,6 +18,7 @@ import {
   consoleConfirmMember,
   consoleCreateAccount,
   consoleCreateFamily,
+  consoleFamilyKeyToApps,
   consoleSetCollectionAccess,
   consoleSignIn,
   createAccount,
@@ -32,7 +33,7 @@ import {
   type LoginResponse,
   type Tokens,
 } from '@keyrook/account';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { addLogin, emptyData, fetchFile, newProviderFlow, planPush, PRODUCT, recordsKey, storeFile, toBase64, type FileCalls } from '@passhold/core';
 import type { CodesView, OpenedFile, VaultStatus } from '../../extension/src/lib/messaging.js';
 import type { SignInStep, WebSession } from '../src/protocol.js';
@@ -159,6 +160,28 @@ describe.skipIf(!existsSync(KIT))('the ways into the web vault', () => {
     const again = worker();
     await again.ask({ type: 'web/start', session: tab.kept() });
     expect(await again.ask<SignInStep>({ type: 'web/unlock', password: PASSWORD })).toEqual({ step: 'open' });
+  });
+
+  it('drops the password’s keys of a sign-in left at its second step after five minutes, asked again or not', async () => {
+    const owner = await passholdAccount('left-at-step@example.test');
+    const api = await pageSession(owner.email);
+    const { keys } = await passwordKeys(page, owner.email, PASSWORD);
+    const { secret } = await api.beginSecondStep({ authHash: keys.authHash });
+    const base = Math.floor(Date.now() / 30_000) * 30_000;
+    await api.confirmSecondStep(kit.secondStepCode(secret, base, -1));
+    // The worker's timers alone run fast; its clock is the real one, so only a timer can have let the step go.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'], shouldAdvanceTime: true });
+    try {
+      const tab = worker();
+      expect(await tab.ask<SignInStep>({ type: 'web/signIn', email: owner.email, password: PASSWORD })).toEqual({ step: 'secondStep', passkeys: false });
+      vi.advanceTimersByTime(4 * 60_000);
+      expect(await tab.ask({ type: 'account/secondStepView' })).toEqual({ passkeys: false });
+      vi.advanceTimersByTime(60_000 + 1);
+      expect(await tab.ask({ type: 'account/secondStepView' })).toBeNull();
+      expect(await tab.refused({ type: 'web/secondStep', answer: { code: kit.secondStepCode(secret, base, 1) } })).toBe('error.providerExpired');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens with the account’s recovery key, and refuses one that is not the account’s', async () => {
@@ -384,6 +407,42 @@ describe.skipIf(!existsSync(KIT))('a family’s shared vaults, in the web vault'
     }
     expect(await viewer.refused({ type: 'vault/mutate', mutation: { op: 'family/move', id: unlocked(await viewer.status()).data.items[0]!.id, place } })).toBe('error.viewOnly');
   });
+
+  it('never seals the person’s key to a family under the key it opened this sitting: a family it has no copy for opens once the account’s page gives Passhold one', async () => {
+    const minh = await passholdAccount('minh-later@example.test');
+    // Lan made her account on the account's page and joined there, before any Passhold had a key in it: her key to
+    // the family is sealed to the account's root alone.
+    const email = 'lan-later@example.test';
+    await startRegistration('', email, page.fetcher);
+    const lan = await consoleCreateAccount(page, { email, code: running.codeFor(email)!, password: PASSWORD, deviceId: 'page', deviceName: 'Chrome' }, (answer) => connect(page.fetcher, answer));
+    const proof = (who: string) => ({ email: who, password: PASSWORD });
+    const orgId = (await consoleCreateFamily(await pageSession(minh.email), page, { name: 'Home', collectionName: 'Shared', proof: proof(minh.email) })).org.id;
+    await (await pageSession(minh.email)).inviteToOrg(orgId, { email, role: 'member' });
+    await consoleAcceptInvite(await pageSession(email), page, { orgId, proof: proof(email) });
+    await consoleConfirmMember(await pageSession(minh.email), page, { orgId, accountId: lan.session.account.id, proof: proof(minh.email), compare: async () => 'match' });
+
+    // Every member key the web vault would seal, under whatever key: the Passhold key a sitting opens is the one the
+    // server boxed for it, so one sealed here may be sealed under a key of the server's choosing.
+    const sealed: string[] = [];
+    const tab = worker(async (input, init) => {
+      const path = String(input).replace(BASE, '').split('?')[0]!;
+      if (/^\/orgs\/[^/]+\/me\/boxes\//.test(path) && init?.method === 'PUT') sealed.push(path);
+      return web(input, init);
+    });
+    await tab.ask({ type: 'web/signIn', email, password: PASSWORD });
+    expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'needs-root' }, vaults: [] }]);
+    // Asked to open the family with the account's password, the right one: refused, and nothing sealed.
+    // No page sends it any more: as a page that took over its renderer might.
+    expect(await tab.refused({ type: 'family/unlock', orgId, password: PASSWORD } as unknown as Parameters<typeof tab.refused>[0])).toBe('error.unknown');
+    expect(sealed).toEqual([]);
+    expect(unlocked(await tab.status()).data.families).toMatchObject([{ state: { kind: 'needs-root' } }]);
+
+    // The account's page gives Passhold her key: the vault opens the family at its next sync, sealing nothing itself.
+    expect(await consoleFamilyKeyToApps(await pageSession(email), page, { orgId, proof: proof(email) })).toEqual(['passhold']);
+    await tab.ask({ type: 'account/sync' });
+    expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'open' } }]);
+    expect(sealed).toEqual([]);
+  });
 });
 
 describe.skipIf(!existsSync(KIT))('what a paid plan adds, in the web vault', () => {
@@ -400,11 +459,14 @@ describe.skipIf(!existsSync(KIT))('what a paid plan adds, in the web vault', () 
     await tab.ask({ type: 'vault/mutate', mutation: { op: 'login/restoreVersion', id: login.id, savedAt: edited.versions![0]!.savedAt } });
     // The screens hold no password: it is asked for as it is shown, and the edit screen is handed the item whole.
     expect(unlocked(await tab.status()).data.items[0]!.password).toBe('••••••••');
-    expect(await tab.ask({ type: 'item/reveal', id: login.id, secret: { kind: 'password' } })).toBe('bank-Secret-2!');
-    // The password history keeps the one replaced, on any plan.
-    const whole = await tab.ask<{ history: { password: string }[] }>({ type: 'item/full', id: login.id });
-    expect(whole.history.map((entry) => entry.password)).toContain('second-Secret-3!');
-    expect(await tab.ask({ type: 'item/reveal', id: login.id, secret: { kind: 'history', index: whole.history.findIndex((entry) => entry.password === 'second-Secret-3!') } })).toBe('second-Secret-3!');
+    expect(await tab.ask({ type: 'item/reveal', id: login.id, place: null, secret: { kind: 'password' } })).toBe('bank-Secret-2!');
+    // The edit screen is handed the password it types over, and not the ones it replaced, nor its versions.
+    const whole = await tab.ask<{ password: string; history: unknown[] }>({ type: 'item/full', id: login.id, place: null });
+    expect(whole.password).toBe('bank-Secret-2!');
+    expect(JSON.stringify(whole)).not.toContain('second-Secret-3!');
+    // The password history keeps the one replaced, on any plan: asked for as it is shown.
+    const history = await Promise.all(whole.history.map((_, index) => tab.ask({ type: 'item/reveal', id: login.id, place: null, secret: { kind: 'history', index } })));
+    expect(history).toContain('second-Secret-3!');
   });
 
   it('adds a file to an item sealed where it is added, opens it again, and takes it off', async () => {

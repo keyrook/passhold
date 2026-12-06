@@ -342,7 +342,7 @@ export function App() {
           )}
           {tab === 'agents' && status.account && <AgentsPanel onPendingChange={setAgentPending} />}
           {tab === 'send' && status.account && <SendPanel data={status.data} secret={status.secret} device={status.device} keys={status.keys} itemId={SEND_ITEM} />}
-          {tab === 'family' && <FamilyPanel data={status.data} me={status.account?.accountId ?? null} passwordless={status.account?.passwordless ?? false} />}
+          {tab === 'family' && <FamilyPanel data={status.data} me={status.account?.accountId ?? null} />}
           {tab === 'general' && <GeneralPanel data={status.data} />}
         </main>
       </div>

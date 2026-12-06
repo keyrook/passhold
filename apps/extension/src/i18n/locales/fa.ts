@@ -220,12 +220,8 @@ export const dictionary: Dictionary = {
     'همه در {family} آن را در {vault} می‌بینند و می‌توانند تغییرش دهند. از گاوصندوق خودتان خارج می‌شود؛ گذرواژه‌های قبلی‌اش آنجا می‌مانند.',
   'move.do': 'انتقال',
   'family.unlockTitle': 'گاوصندوق مشترک {family} را در این مرورگر باز کنید',
-  'family.unlockBody':
-    'Passhold یک بار گذرواژه حساب Keyrook شما را لازم دارد تا کلید شما را در این مرورگر به خانواده بدهد. جایی فرستاده نمی‌شود.',
   'family.unlockOnPage':
     'صفحه «Family» را در account.keyrook.com باز کنید و کلید خانواده‌تان را همان‌جا به Passhold بدهید.',
-  'family.password': 'گذرواژه حساب Keyrook',
-  'family.unlock': 'باز کردن',
   'family.openPage': 'باز کردن صفحه «Family»',
   'family.keyChanged': 'کلید {who} در {family} عوض شده است',
   'family.newSender': 'کلید {family} از {who} آمد، کسی که این مرورگر هنوز نمی‌شناسدش',
@@ -682,6 +678,8 @@ export const dictionary: Dictionary = {
     '{email} اینجا وارد شده است، اما کلیدی که ورودهای شما را باز می‌کند روی رایانه‌های دیگرتان است. Passhold را روی یکی از آن‌ها باز کنید — تنظیمات، حساب و همگام‌سازی — و این مرورگر را راه بدهید.',
   'provider.waiting': 'در انتظار مرورگر دیگر…',
   'provider.compare': 'مرورگر دیگر کدی نشان می‌دهد. فقط اگر همین مرورگر است، آنجا راهش دهید:',
+  'provider.match': 'کدها یکی است',
+  'provider.differ': 'کدها فرق دارند',
   'provider.ended': 'این درخواست پیش از آنکه مرورگر دیگری این مرورگر را راه دهد، تمام شد.',
   'provider.askAgain': 'دوباره بپرسید',
   'provider.useKit': 'به‌جایش کلید بازیابی را به کار ببرید',

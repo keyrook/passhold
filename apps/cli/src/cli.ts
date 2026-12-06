@@ -48,7 +48,7 @@ import {
   type Plan,
   type WalletItem,
 } from '@passhold/core';
-import { Account, OFFICIAL_API, VERSION, type Opened, type ProviderFlow } from './account.js';
+import { Account, OFFICIAL_API, pairingAtTerminal, VERSION, type Opened, type ProviderFlow } from './account.js';
 import { agent } from './agent.js';
 import { runApprove } from './approve.js';
 import { listen, openBrowser, type Listener } from './browser.js';
@@ -379,14 +379,7 @@ async function command(context: Context): Promise<number> {
       let session: string;
       if (args.flags.has('with-browser')) {
         say('Open Passhold in a browser signed in to this account. It will ask to let this terminal in.');
-        session = await account.unlockWithBrowser(
-          {
-            onCode: (code) => say(`Check that the browser shows this code, then approve there:  ${code}`),
-            wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
-          },
-          minutes,
-          now(),
-        );
+        session = await account.unlockWithBrowser(pairingAtTerminal(say, context.line ?? context.secret), minutes, now());
       } else if (args.flags.has('recovery-key')) {
         session = await account.unlockWithRecoveryKey(await context.secret('Recovery key: '), minutes, now());
       } else {

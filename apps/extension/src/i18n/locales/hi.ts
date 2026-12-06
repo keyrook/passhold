@@ -224,12 +224,8 @@ export const dictionary: Dictionary = {
     '{family} में हर कोई इसे {vault} में देखेगा, और इसे बदल सकेगा। यह आपके अपने वॉल्ट से निकल जाएगा; इसके पहले के पासवर्ड पीछे रह जाएँगे।',
   'move.do': 'ले जाएँ',
   'family.unlockTitle': 'इस ब्राउज़र पर {family} का साझा वॉल्ट खोलें',
-  'family.unlockBody':
-    'Passhold को एक बार आपका Keyrook खाते का पासवर्ड चाहिए, ताकि इस ब्राउज़र पर आपकी कुंजी परिवार तक पहुँचे। यह कहीं भेजा नहीं जाता।',
   'family.unlockOnPage':
     'account.keyrook.com पर “Family” पेज खोलें, और वहाँ अपनी कुंजी Passhold को परिवार के लिए दें।',
-  'family.password': 'Keyrook खाते का पासवर्ड',
-  'family.unlock': 'खोलें',
   'family.openPage': '“Family” पेज खोलें',
   'family.keyChanged': '{family} में {who} की कुंजी बदल गई है',
   'family.newSender': '{family} की कुंजी {who} से आई, जिन्हें यह ब्राउज़र अभी नहीं जानता',
@@ -689,6 +685,8 @@ export const dictionary: Dictionary = {
     '{email} यहाँ साइन इन है, लेकिन जो कुंजी आपके लॉगिन खोलती है वह आपके दूसरे कंप्यूटरों पर है। उनमें से किसी एक पर Passhold खोलें – सेटिंग्स, खाता और सिंक – और इस ब्राउज़र को अंदर आने दें।',
   'provider.waiting': 'दूसरे ब्राउज़र का इंतज़ार है…',
   'provider.compare': 'दूसरा ब्राउज़र एक कोड दिखाता है। उसे वहाँ तभी अंदर आने दें अगर वह यही है:',
+  'provider.match': 'कोड मेल खाते हैं',
+  'provider.differ': 'वे अलग हैं',
   'provider.ended': 'दूसरे ब्राउज़र के इसे अंदर आने देने से पहले यह अनुरोध खत्म हो गया।',
   'provider.askAgain': 'फिर पूछें',
   'provider.useKit': 'इसके बजाय रिकवरी कुंजी इस्तेमाल करें',

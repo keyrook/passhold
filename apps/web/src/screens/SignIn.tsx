@@ -3,6 +3,7 @@ import { newProviderFlow, type SignInProvider } from '@passhold/core';
 import { useT } from '../../../extension/src/i18n/react.js';
 import { PasswordInput } from '../../../extension/src/popup/PasswordInput.js';
 import { ProviderMark } from '../../../extension/src/options/ProviderSignIn.js';
+import { BackgroundError } from '../../../extension/src/lib/messaging.js';
 import { ExternalIcon, FingerprintIcon } from '../../../extension/src/ui/icons.js';
 import { Button, Callout, Field, Spinner } from '../../../extension/src/ui/primitives.js';
 import { ask } from '../client.js';
@@ -53,7 +54,8 @@ export function SignInScreen({
     try {
       await action();
     } catch (caught) {
-      setError(say(caught));
+      // Ended under it by a lock — the tab left, or hidden a minute: nothing opened, and nothing to say.
+      if (!(caught instanceof BackgroundError && caught.key === 'error.locked')) setError(say(caught));
       setBusy(null);
     }
   };
@@ -62,9 +64,13 @@ export function SignInScreen({
     event.preventDefault();
     const typed = password.current?.value ?? '';
     void run('password', async () => {
-      const step = await ask<SignInStep>({ type: 'web/signIn', email, password: typed });
-      // Held by the flow that used it, then dropped: the field is cleared.
-      if (password.current) password.current.value = '';
+      let step: SignInStep;
+      try {
+        step = await ask<SignInStep>({ type: 'web/signIn', email, password: typed });
+      } finally {
+        // Held by the flow that used it, then dropped, whether it opened or not: the field is cleared.
+        if (password.current) password.current.value = '';
+      }
       onStep(step);
     });
   };

@@ -6,7 +6,7 @@
  * answered as the service worker answers it, where the web vault does it at
  * all; the rest are the web vault's own (`WebRequest`).
  */
-import type { Secret, SignInProvider } from '@passhold/core';
+import type { Secret, SignInProvider, VaultPlace } from '@passhold/core';
 import type { AccountPasskeyTouch, Envelope, Request, SecondStepAnswer } from '../../extension/src/lib/messaging.js';
 
 /**
@@ -22,6 +22,12 @@ export interface WebSession {
   /** This tab's device id on the account, drawn at sign-in. */
   deviceId: string;
   provider: SignInProvider | null;
+  /**
+   * When the server handed this tab the session: the web vault's sitting ends
+   * twelve hours on, whatever the server says (`sittingLimit` in the worker).
+   * A session kept with none is not taken.
+   */
+  since?: number;
 }
 
 /** How the locked vault may be opened, as the account's keys say: never from the page's word. */
@@ -55,10 +61,14 @@ export type WebRequest =
   | { type: 'web/syncState' }
   /** Send what was changed here now, and say what could not go: asked before this worker is ended. */
   | { type: 'web/flush' }
-  /** One hidden value, as it is shown or copied now: the screens hold none until then. */
-  | { type: 'item/reveal'; id: string; secret: Secret }
-  /** An item whole, for its edit screen: what is typed over is what the item holds. */
-  | { type: 'item/full'; id: string }
+  /**
+   * One hidden value, as it is shown or copied now: the screens hold none until
+   * then. Asked of the place the screen shows — the vault's own (null) or a
+   * shared vault — as ids are unique only within one.
+   */
+  | { type: 'item/reveal'; id: string; place: VaultPlace | null; secret: Secret }
+  /** An item, for its edit screen, from the place it shows: what is typed over is what the item holds. */
+  | { type: 'item/full'; id: string; place: VaultPlace | null }
   /** Local password & API-key checkup run inside the worker so real passwords never reach the page. */
   | { type: 'web/checkup' };
 

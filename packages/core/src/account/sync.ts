@@ -408,6 +408,9 @@ export async function removedFromAccount(data: VaultData, removedAt: number): Pr
       productKey: null,
       previousKey: null,
       root: null,
+      // Still never to be gone back to. The root held now is not among them: the account keeps it, and a sign-in
+      // again opens it.
+      ...(link.rootsLeft ? { rootsLeft: link.rootsLeft } : {}),
       keyGeneration: 1,
       rootGeneration: 1,
       sheetVerifiedAt: null,

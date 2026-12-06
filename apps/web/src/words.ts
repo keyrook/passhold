@@ -98,6 +98,7 @@ export const WORDS = {
     passkeyOnly: 'Sign in with the password, Google or GitHub first, then unlock with a passkey.',
     noPasskey: 'This account has no passkey. Add one on account.keyrook.com, or unlock another way.',
     notThisSignIn: 'That answer was for another sign-in. Start again.',
+    stepLeft: 'This tab was left at the second step, so that sign-in was given up. Sign in again.',
   },
 } as const;
 

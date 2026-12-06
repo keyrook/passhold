@@ -10,9 +10,12 @@ import {
   AUTHENTICATOR,
   consoleCreateFamily,
   consoleLinkProducts,
+  consoleReplaceRoot,
   consoleSignIn,
   createAccount,
   createProviderAccount,
+  generateDataKey,
+  generateRecoveryKey,
   HttpSyncAdapter,
   login,
   namedClient,
@@ -20,6 +23,7 @@ import {
   openSend,
   passwordKeys,
   readSendLink,
+  sealRootPin,
   startRegistration,
   type Fetcher,
   type LoginResponse,
@@ -280,12 +284,169 @@ describe.skipIf(!existsSync(KIT))('passhold, signed in', { timeout: 60_000 }, ()
         await new Promise((done) => setTimeout(done, 25));
       }
     })();
-    const paired = await unlock(['--with-browser'], []);
+    const paired = await unlock(['--with-browser'], ['y']);
     await approving;
     expect(paired.code).toBe(0);
     expect(paired.err).toContain(shown);
+    expect(paired.err).toContain('Does the browser show the same? [y/N]');
     expect(shown).not.toBe('');
     expect((await passhold(['get', 'Database'])).out).toBe('db-Secret-1!\n');
+    await running.close();
+  });
+
+  it('takes a Passhold browser’s key only once its owner says the codes match, and only from the browser whose code was shown', async () => {
+    const { running, from, browser, send, connect } = await server();
+    const email = 'carol@example.test';
+    await startRegistration('', email, browser);
+    const made = await createAccount({ baseUrl: '', fetcher: browser }, { email, code: running.codeFor(email)!, password: PASSWORD, product: PRODUCT, ...DEVICE });
+    await send(made.session, made.productKey.key, await contents());
+    const accountId = made.productKey.accountId;
+    const { env, passhold } = terminal('pairing', from);
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+
+    // The server's own key, and Passhold's pin forged under it: every check the terminal makes passes but the code.
+    const forged = await generateDataKey();
+    const [root] = await running.sql.query<{ public_key: string }>('SELECT public_key FROM account_roots WHERE account_id = $1', [accountId]);
+    const pin = await sealRootPin(forged, { root: root!.public_key, sheetVerifiedAt: null }, accountId, PRODUCT);
+    await running.sql.query("UPDATE product_keys SET pin = $1 WHERE account_id = $2 AND product = 'passhold'", [JSON.stringify(pin), accountId]);
+    const asked = async () => {
+      for (let tries = 0; tries < 400; tries++) {
+        const [row] = await running.sql.query<{ id: string; requester_key: string }>('SELECT id, requester_key FROM pairings WHERE account_id = $1', [accountId]);
+        if (row) return row;
+        await new Promise((done) => setTimeout(done, 25));
+      }
+      throw new Error('The terminal never asked.');
+    };
+    /** The server answers the request itself, as if a browser had approved it. */
+    const takeOver = async () => {
+      const request = await asked();
+      const keys = await newPairingKeys();
+      const wrap = await wrapKeyForPairing(accountId, forged, keys, request.id, request.requester_key);
+      await running.sql.query("UPDATE pairings SET approver_session_id = 'server', approver_key = $1, wrap = $2, status = 'approved' WHERE id = $3", [keys.publicKey, JSON.stringify(wrap), request.id]);
+    };
+    const nothingTaken = async () => {
+      expect(env.PASSHOLD_SESSION).toBeUndefined();
+      expect((await passhold(['get', 'Database'])).err).toMatch(/Passhold is locked/);
+    };
+
+    // No browser of the account shows the code it comes with, so its owner says they differ: nothing is taken.
+    const answered = takeOver();
+    const differ = await passhold(['unlock', '--with-browser'], ['n']);
+    await answered;
+    expect(differ.code).toBe(1);
+    expect(differ.err).toMatch(/The codes differ, so nothing was taken/);
+    expect(await running.sql.query('SELECT id FROM pairings WHERE account_id = $1', [accountId])).toEqual([]);
+    await nothingTaken();
+
+    // A browser of the account answers and its code is shown; as its owner reads it, the server puts its own key in.
+    const api = connect(made.session);
+    const accepting = (async () => {
+      const request = await asked();
+      await api.acceptPairing(request.id, (await newPairingKeys()).publicKey);
+    })();
+    const swapped = await passhold(['unlock', '--with-browser'], [], '', {
+      secret: async () => {
+        await accepting;
+        await takeOver();
+        return 'y';
+      },
+    });
+    expect(swapped.code).toBe(1);
+    expect(swapped.err).toMatch(/did not come from the browser whose code you checked/);
+    await nothingTaken();
+    await running.close();
+  });
+
+  it('never goes back to a root it moved off, and seals Passhold’s key to no root but the one it pinned', async () => {
+    const { running, from, browser, send } = await server({ products: { passhold: [ORIGIN], console: [PAGE] }, consoleUrl: PAGE });
+    const email = 'dave@example.test';
+    await startRegistration('', email, browser);
+    const made = await createAccount({ baseUrl: '', fetcher: browser }, { email, code: running.codeFor(email)!, password: PASSWORD, product: PRODUCT, ...DEVICE });
+    await send(made.session, made.productKey.key, await contents());
+    const accountId = made.productKey.accountId;
+    // What the terminal asks of the server, to see what it writes.
+    const seen: string[] = [];
+    const through: Fetcher = (input, init) => {
+      seen.push(`${init?.method ?? 'GET'} ${new URL(input, 'http://server').pathname}`);
+      return from(input, init);
+    };
+    const { passhold, unlock } = terminal('roots', through);
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    expect((await passhold(['lock'])).code).toBe(0);
+
+    /** The account's root and Passhold's box as the database holds them now, every column. */
+    const asItIs = async () => {
+      const [root] = await running.sql.query<Record<string, unknown>>('SELECT * FROM account_roots WHERE account_id = $1', [accountId]);
+      const [box] = await running.sql.query<Record<string, unknown>>("SELECT * FROM product_keys WHERE account_id = $1 AND product = 'passhold'", [accountId]);
+      return { root: root!, box: box! };
+    };
+    /** A server that kept what it was asked to replace and hands it back: the root and its wraps, and with `box` Passhold's box as it was. */
+    const replay = async (then: Awaited<ReturnType<typeof asItIs>>, { box = false } = {}) => {
+      const put = async (table: string, row: Record<string, unknown>, where: string) => {
+        const columns = Object.keys(row).filter((column) => column !== 'account_id' && column !== 'product');
+        const values = columns.map((column) => (row[column] !== null && typeof row[column] === 'object' ? JSON.stringify(row[column]) : row[column]));
+        await running.sql.query(`UPDATE ${table} SET ${columns.map((column, at) => `${column} = $${at + 2}`).join(', ')} WHERE ${where}`, [accountId, ...values]);
+      };
+      await put('account_roots', then.root, 'account_id = $1');
+      if (box) await put('product_keys', then.box, "account_id = $1 AND product = 'passhold'");
+    };
+    const page = namedClient(running.fetcherFrom(PAGE), 'console/0.1.0');
+    const onPage = (await consoleSignIn({ baseUrl: '', fetcher: page }, { email, password: PASSWORD, deviceId: 'page', deviceName: 'Page' })) as LoginResponse;
+    let pageTokens: Tokens | null = { accessToken: onPage.accessToken, refreshToken: onPage.refreshToken };
+    const pageApi = new HttpSyncAdapter({ baseUrl: '', fetcher: page, tokens: { get: async () => pageTokens, set: async (next) => void (pageTokens = next), clear: async () => void (pageTokens = null) } });
+    /** The root replaced on the account's page, as it replaces it: every product's box sealed again to the new root. */
+    const replaceRoot = async (leaked: boolean) => {
+      await consoleReplaceRoot(pageApi, { baseUrl: '', fetcher: page }, { proof: { email, password: PASSWORD }, leaked, recoveryKey: generateRecoveryKey() });
+      // The page ends every session of the account as it replaces the root: the terminal signs in again, as the same account.
+      expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    };
+    const writes = (since: number) => seen.slice(since).filter((line) => line.startsWith('PUT ') || line.startsWith('POST /account/keys') || line === 'POST /sync');
+    const locked = async () => expect((await passhold(['get', 'Database'])).err).toMatch(/Passhold is locked/);
+
+    // The recovery key leaked, and the root was replaced: the terminal moves to the new one.
+    const leaked = await asItIs();
+    await replaceRoot(true);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    expect((await passhold(['lock'])).code).toBe(0);
+    const now = await asItIs();
+    expect(now.root.public_key).not.toBe(leaked.root.public_key);
+
+    // All of it as it was, the key sealed to the old root then: the password opens both, and the terminal does not go back.
+    await replay(leaked, { box: true });
+    let mark = seen.length;
+    const back = await unlock([], [PASSWORD]);
+    expect(back.code).toBe(1);
+    expect(back.err).toMatch(/moved off/);
+    expect(writes(mark)).toEqual([]);
+    await locked();
+
+    // The old root alone, beside the box as it is now: refused as well, and nothing sealed to it.
+    await replay(now, { box: true });
+    await replay(leaked);
+    mark = seen.length;
+    const alone = await unlock([], [PASSWORD]);
+    expect(alone.code).toBe(1);
+    expect(alone.err).toMatch(/moved off/);
+    expect(writes(mark)).toEqual([]);
+    expect((await asItIs()).box.box).toEqual(now.box.box);
+    await locked();
+
+    // A root it never pinned, Passhold's box left on the one it did: nothing is sealed to it from here.
+    await replay(now, { box: true });
+    await replaceRoot(false);
+    await replay({ root: (await asItIs()).root, box: now.box }, { box: true });
+    mark = seen.length;
+    const other = await unlock([], [PASSWORD]);
+    expect(other.code).toBe(1);
+    expect(other.err).toMatch(/The account’s key was replaced/);
+    expect(writes(mark)).toEqual([]);
+    await locked();
+
+    // Handed the root it holds again, it unlocks as before.
+    await replay(now, { box: true });
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    expect((await passhold(['get', 'passhold://personal/Database/password'])).out).toBe('db-Secret-1!\n');
     await running.close();
   });
 });

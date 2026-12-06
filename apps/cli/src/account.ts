@@ -37,6 +37,7 @@ import {
   type OwnerProofFields,
   type ProductFamily,
   type ProductKey,
+  type SealedBox,
   type SignInProvider,
 } from '@keyrook/account';
 import {
@@ -78,7 +79,7 @@ import { askTheApp, sessionFile } from './app.js';
 import { CliError, type Vault } from './reference.js';
 import { UNLOCK_MINUTES, type Store, type StoredAccount, type StoredFamily, type Unlocked } from './store.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.7.1';
 export const OFFICIAL_API = 'https://api.keyrook.com';
 
 /**
@@ -114,15 +115,56 @@ export interface ProviderFlow {
 
 /** What one request to be let in shows, and how it ends. */
 export interface PairingAsk {
-  /** Called once a Passhold browser has answered, with the code both must show. */
-  onCode: (code: string) => void;
+  /**
+   * Asked once a Passhold browser has answered, with the code both must show:
+   * true only if its owner says the browser shows the same. Nothing is taken
+   * before: the key that comes, and Passhold's pin under it, may both be the
+   * server's, and only the two codes tell.
+   */
+  confirm: (code: string) => Promise<boolean>;
   /** Waits between two looks at the request. */
   wait: (milliseconds: number) => Promise<void>;
   /** How long to wait in all before giving up. */
   timeoutMs?: number;
 }
 
+/** A request to be let in, asked at a terminal: the code said, and yes only for a "y". */
+export function pairingAtTerminal(say: (line: string) => void, ask: (prompt: string) => Promise<string>): PairingAsk {
+  return {
+    confirm: async (code) => {
+      say(`Check that the browser shows this code:  ${code}`);
+      const same = /^y(es)?$/i.test((await ask('Does the browser show the same? [y/N] ')).trim());
+      if (same) say('Approve it in the browser too, if you have not.');
+      return same;
+    },
+    wait: (milliseconds) => new Promise((done) => setTimeout(done, milliseconds)),
+  };
+}
+
 const deviceId = () => crypto.randomUUID();
+
+/** As many roots left as a vault keeps (the core's `ROOTS_LEFT_KEPT`): one per root replaced, so never reached in practice. */
+const ROOTS_LEFT_KEPT = 256;
+
+/**
+ * A root this terminal moved off is never taken back, however it opened: the
+ * server would be handing back the root from before a leak, which whoever
+ * read the leaked recovery key holds, and the key sealed to it then.
+ */
+function refuseLeft(account: StoredAccount, root: string): void {
+  if (Array.isArray(account.rootsLeft) && account.rootsLeft.includes(root)) {
+    throw new CliError('The account’s server handed back an older account key, one this terminal has moved off. Nothing was taken.');
+  }
+}
+
+/** What the account keeps once Passhold's key is seen sealed to `root`: the root before it joins the roots never gone back to. */
+function pinnedTo(account: StoredAccount, root: string | null): Pick<StoredAccount, 'pinned' | 'rootsLeft'> {
+  if (!root) return { pinned: account.pinned, ...(Array.isArray(account.rootsLeft) ? { rootsLeft: account.rootsLeft } : {}) };
+  refuseLeft(account, root);
+  const left = Array.isArray(account.rootsLeft) ? [...account.rootsLeft] : [];
+  if (account.pinned && account.pinned !== root && !left.includes(account.pinned)) left.push(account.pinned);
+  return { pinned: root, ...(left.length ? { rootsLeft: left.slice(-ROOTS_LEFT_KEPT) } : {}) };
+}
 
 const said = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -192,6 +234,8 @@ export class Account {
       tokens: { accessToken: session.accessToken, refreshToken: session.refreshToken },
       // What was pinned stays only for the same account: another's root, or its families/agents, say nothing of this one.
       pinned: same ? before.pinned : null,
+      // And the roots it moved off: a server that ends the session to replay an old root is not forgotten for it.
+      ...(same && before.rootsLeft ? { rootsLeft: before.rootsLeft } : {}),
       ...(same && before.keyGeneration ? { keyGeneration: before.keyGeneration } : {}),
       ...(same && before.previousKey ? { previousKey: before.previousKey, previousKeyGeneration: before.previousKeyGeneration } : {}),
       ...(same && before.agentsMovePending ? { agentsMovePending: true } : {}),
@@ -292,6 +336,10 @@ export class Account {
       ...(account.pinned ? { pinned: { root: account.pinned } } : {}),
       ...(recoveryKeyTyped ? { recoveryKeyTyped: true } : {}),
     });
+    // First: a root this terminal left is refused whatever came with it, the box sealed to it then or the box as it is now.
+    const root = result.status === 'awaiting-confirmation' ? result.root : result.status === 'no-root' ? null : result.productKey.root;
+    if (root) refuseLeft(this.store.account() ?? account, root);
+    // Nor is Passhold's key sealed again to a root from here: only a browser that holds it does that, once its owner says so there.
     if (result.status === 'no-root') throw new CliError('This account has no keys yet. Open Passhold in a browser once, then unlock here.');
     if (result.status === 'awaiting-confirmation') throw new CliError('The account’s key was replaced. Open Passhold in a browser to confirm it, then unlock here.');
     return {
@@ -370,32 +418,10 @@ export class Account {
       }
       opened = await this.productKey(account, { root }, true);
     } else {
-      const keys = await newPairingKeys();
-      const { id, expiresAt } = await api.requestPairing({ publicKey: keys.publicKey, deviceName: deviceName() });
-      const until = Math.min(expiresAt, Date.now() + (secret.browser.timeoutMs ?? 5 * 60_000));
-      let shown = false;
-      let pairResult: { key: CryptoKey; root: string; keyGeneration: number } | null = null;
-      for (;;) {
-        const status = await api.pairingStatus(id);
-        if (status.approverKey && !shown) {
-          shown = true;
-          secret.browser.onCode(await pairingCode(account.accountId, id, keys.publicKey, status.approverKey));
-        }
-        if (status.status === 'approved' && status.approverKey && status.wrap) {
-          const key = await openPairedKey(account.accountId, keys, id, status.approverKey, status.wrap);
-          const state = await api.accountKeys();
-          const pin = state.box ? await readPassholdPin(key, state.box.pin, account.accountId) : null;
-          if (!pin) throw new CliError('The key that browser sent is not Passhold’s on this account. Nothing was taken.');
-          pairResult = { key, root: pin.root, keyGeneration: state.box?.keyGeneration ?? 1 };
-          break;
-        }
-        if (Date.now() >= until) throw new CliError('No Passhold browser answered in time. Open Passhold in a browser signed in to this account, and try again.');
-        await secret.browser.wait(1_500);
-      }
-      opened = { ...pairResult, rootGeneration: 1, sheetVerifiedAt: null };
+      opened = { ...(await this.pairedKey(account, api, secret.browser)), rootGeneration: 1, sheetVerifiedAt: null };
     }
     const latest = this.store.account() ?? account;
-    const saved: StoredAccount = { ...latest, pinned: opened.root || latest.pinned, keyGeneration: opened.keyGeneration };
+    const saved: StoredAccount = { ...latest, ...pinnedTo(latest, opened.root || null), keyGeneration: opened.keyGeneration };
     this.store.saveAccount(saved);
     const productKey: ProductKey = {
       accountId: saved.accountId,
@@ -412,7 +438,8 @@ export class Account {
 
   private async unlocked(account: StoredAccount, key: CryptoKey, root: string | null, keyGeneration: number, minutes: number, now: number, expiresAt = now + minutes * 60_000): Promise<string> {
     const latest = this.store.account() ?? account;
-    this.store.saveAccount({ ...latest, ...(root ? { pinned: root } : {}), keyGeneration });
+    // Every way in comes through here or `freshProductKey`: a key let in by a browser or by Passhold for desktop names its root in the pin.
+    this.store.saveAccount({ ...latest, ...pinnedTo(latest, root), keyGeneration });
     const unlocked: Unlocked = { accountId: account.accountId, productKey: await exportDataKey(key), keyGeneration, expiresAt };
     return this.store.saveSession(unlocked);
   }
@@ -476,25 +503,53 @@ export class Account {
    */
   async unlockWithBrowser(ask: PairingAsk, minutes = UNLOCK_MINUTES, now = Date.now()): Promise<string> {
     const account = this.signedIn();
-    const api = this.adapter(account);
+    const { key, root, keyGeneration } = await this.pairedKey(account, this.adapter(account), ask);
+    return this.unlocked(account, key, root, keyGeneration, minutes, now);
+  }
+
+  /**
+   * Asks a Passhold browser for Passhold's key and waits for it. The request
+   * is held to the browser whose code was shown: an answer naming another
+   * key ends it, or the server could show one browser's code and hand over
+   * another's key, its own included. The key is opened only with that
+   * browser's key, once its owner says the codes match, and taken only if it
+   * opens Passhold's pin on the account.
+   */
+  private async pairedKey(account: StoredAccount, api: HttpSyncAdapter, ask: PairingAsk): Promise<{ key: CryptoKey; root: string; keyGeneration: number }> {
     const keys = await newPairingKeys();
     const { id, expiresAt } = await api.requestPairing({ publicKey: keys.publicKey, deviceName: deviceName() });
     const until = Math.min(expiresAt, Date.now() + (ask.timeoutMs ?? 5 * 60_000));
-    let shown = false;
+    const end = async (why: string): Promise<never> => {
+      await api.denyPairing(id).catch(() => undefined);
+      throw new CliError(why);
+    };
+    let approverKey: string | null = null;
+    let matched = false;
+    // The key as it came, kept until its owner answers: the server hands it over once and forgets the request.
+    let wrap: SealedBox | null = null;
     for (;;) {
-      const status = await api.pairingStatus(id);
-      if (status.approverKey && !shown) {
-        shown = true;
-        ask.onCode(await pairingCode(account.accountId, id, keys.publicKey, status.approverKey));
+      if (!wrap) {
+        const status = await api.pairingStatus(id);
+        if (status.approverKey) {
+          approverKey ??= status.approverKey;
+          if (status.approverKey !== approverKey) await end('That key did not come from the browser whose code you checked, so it was refused. Nothing was taken.');
+          if (status.status === 'approved' && status.wrap) wrap = status.wrap;
+        }
       }
-      if (status.status === 'approved' && status.approverKey && status.wrap) {
-        const key = await openPairedKey(account.accountId, keys, id, status.approverKey, status.wrap);
+      if (approverKey && !matched) {
+        matched = await ask.confirm(await pairingCode(account.accountId, id, keys.publicKey, approverKey));
+        if (!matched) await end('The codes differ, so nothing was taken and the request is ended.');
+        // Looked at again at once: the request may have changed while its owner read the code.
+        continue;
+      }
+      if (approverKey && wrap) {
+        const key = await openPairedKey(account.accountId, keys, id, approverKey, wrap);
         const state = await api.accountKeys();
         const pin = state.box ? await readPassholdPin(key, state.box.pin, account.accountId) : null;
         if (!pin) throw new CliError('The key that browser sent is not Passhold’s on this account. Nothing was taken.');
-        return this.unlocked(account, key, pin.root, state.box?.keyGeneration ?? 1, minutes, now);
+        return { key, root: pin.root, keyGeneration: state.box?.keyGeneration ?? 1 };
       }
-      if (Date.now() >= until) throw new CliError('No Passhold browser answered in time. Open Passhold in a browser signed in to this account, and try again.');
+      if (Date.now() >= until) await end('No Passhold browser answered in time. Open Passhold in a browser signed in to this account, and try again.');
       await ask.wait(1_500);
     }
   }

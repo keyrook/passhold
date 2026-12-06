@@ -12,7 +12,7 @@ import { Muted, PageHeader, Row, Section } from './Section.js';
  * its keys — never here.
  */
 /** `me`: this account, as a roster names it. */
-export function FamilyPanel({ data, me, passwordless }: { data: VaultData; me: string | null; passwordless: boolean }) {
+export function FamilyPanel({ data, me }: { data: VaultData; me: string | null }) {
   const t = useT();
   return (
     <>
@@ -32,7 +32,7 @@ export function FamilyPanel({ data, me, passwordless }: { data: VaultData; me: s
         }
       />
       <div className="mb-8 empty:hidden">
-        <FamilyNotices data={data} passwordless={passwordless} />
+        <FamilyNotices data={data} />
       </div>
       {data.families.length ? (
         data.families.map((family) => <Family key={family.orgId} family={family} me={me} />)

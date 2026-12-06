@@ -220,7 +220,8 @@ export type ProviderView =
 /** This browser's request to be let in: who has picked it up, the code to compare, done. */
 export type JoinProgress =
   | { state: 'waiting' }
-  | { state: 'accepted'; code: string }
+  /** `matched`: its owner said the other browser shows this code; only then is a key taken. */
+  | { state: 'accepted'; code: string; matched: boolean }
   /** `joined`: no vault here yet; the sign-in waits for the vault to be made. */
   | { state: 'done'; joined: boolean }
   | { state: 'ended' };
@@ -410,6 +411,8 @@ export type Request =
   /** Ask a browser already in the account to let this one in. */
   | { type: 'provider/ask' }
   | { type: 'provider/poll' }
+  /** Its owner's word on the code shown: the same as the other browser's, or not, which ends the request. */
+  | { type: 'provider/codes'; code: string; match: boolean }
   /** Let this browser in with the account's recovery key instead. */
   | { type: 'provider/withKit'; recoveryKey: string }
   /** An account with a password, signed in with Google or GitHub: its password opens Passhold's key here. */
@@ -482,8 +485,6 @@ export type Request =
   | { type: 'family/compareCode'; orgId: string; accountId: string }
   /** The two codes matched: that member key is trusted here from now on, and the family opened again. Only on a match the person saw. */
   | { type: 'family/trust'; orgId: string; accountId: string; memberKey: string }
-  /** The account's password, once, so this browser takes its key to the family; never sent. */
-  | { type: 'family/unlock'; orgId: string; password: string }
   /** The 2FA codes the link with Keyrook Authenticator holds for a login: what each shows now, never its secret. */
   | { type: 'codes/forLogin'; id: string }
   /** A code for a login, from the setup key a site shows or its QR code's address, written into the link. */
@@ -819,7 +820,7 @@ export type ResponseFor<R extends Request> = R extends {
                       ? ProviderView | null
                       : R extends { type: 'provider/create' }
                         ? { recoveryKey: string; joined: boolean }
-                        : R extends { type: 'provider/poll' }
+                        : R extends { type: 'provider/poll' | 'provider/codes' }
                           ? JoinProgress
                           : R extends { type: 'provider/withKit' | 'provider/withPassword' }
                             ? { joined: boolean }

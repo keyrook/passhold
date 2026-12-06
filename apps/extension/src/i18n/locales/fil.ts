@@ -224,12 +224,8 @@ export const dictionary: Dictionary = {
     'Makikita ng lahat sa {family} ito sa {vault}, at maaari nila itong baguhin. Aalis ito sa sarili mong vault; mananatili sa dating lugar ang mga naunang password nito.',
   'move.do': 'Ilipat',
   'family.unlockTitle': 'Buksan ang shared vault ng {family} sa browser na ito',
-  'family.unlockBody':
-    'Kailangan ng Passhold ang password ng iyong Keyrook account nang isang beses, para dalhin ang iyong key sa pamilya sa browser na ito. Hindi ito ipinapadala kahit saan.',
   'family.unlockOnPage':
     'Buksan ang “Family” page sa account.keyrook.com, at ibigay doon ang iyong key sa pamilya sa Passhold.',
-  'family.password': 'Password ng Keyrook account',
-  'family.unlock': 'Buksan',
   'family.openPage': 'Buksan ang “Family” page',
   'family.keyChanged': 'Nagbago ang key ni {who} sa {family}',
   'family.newSender': 'Ang key ng {family} ay galing kay {who}, na hindi pa kilala ng browser na ito',
@@ -686,6 +682,8 @@ export const dictionary: Dictionary = {
     'Naka-sign in dito ang {email}, pero nasa iba mong computer ang key na nagbubukas ng iyong mga login. Buksan ang Passhold sa isa sa mga iyon — Settings, Account at sync — at papasukin ang browser na ito.',
   'provider.waiting': 'Naghihintay sa ibang browser…',
   'provider.compare': 'Nagpapakita ng code ang ibang browser. Papasukin lang ito roon kung ito ang browser na ito:',
+  'provider.match': 'Magkapareho ang mga code',
+  'provider.differ': 'Magkaiba ang mga code',
   'provider.ended': 'Natapos ang request bago ka papasukin ng ibang browser.',
   'provider.askAgain': 'Magtanong muli',
   'provider.useKit': 'Gamitin na lang ang recovery key',

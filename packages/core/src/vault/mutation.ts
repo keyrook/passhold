@@ -270,6 +270,33 @@ export function anyItem(data: VaultData, id: string): LoginItem | WalletItem | u
   return undefined;
 }
 
+/**
+ * The item with that id in one place: the vault's own (null) or one shared
+ * vault. Ids are unique within a place, not across them: a member who writes
+ * to a shared vault may give an item the id of one of another member's own,
+ * and `anyItem`, which looks in the vault's own first, would hand a screen of
+ * the shared vault that member's own item — whose Save then writes it, its
+ * password included, into the family.
+ */
+export function itemAt(data: VaultData, place: VaultPlace | null, id: string): LoginItem | WalletItem | undefined {
+  const held = place === null ? data : data.families.find((family) => family.orgId === place.orgId)?.vaults.find((vault) => vault.id === place.vaultId);
+  return held?.items.find((item) => item.id === id) ?? held?.wallet.find((item) => item.id === id);
+}
+
+/**
+ * An item for its edit screen: what is typed over is what the item holds, so
+ * its own values come whole — its password, a hidden field, a card's number.
+ * The passwords it replaced and its versions stay hidden, as in every other
+ * screen (`hideSecrets`): an edit never sends them back (a login's draft has
+ * none; a wallet item's drops them), and a page that never held them cannot
+ * leave them behind.
+ */
+export function forEditing<T extends LoginItem | WalletItem>(item: T): T {
+  const shown = hideVersions(item as T & { versions?: ItemVersion<LoginDraft | WalletDraft>[] });
+  if (!('history' in shown)) return shown;
+  return { ...shown, history: shown.history.map((entry) => ({ ...entry, password: hide(entry.password) })) };
+}
+
 /** One hidden value, for the page that shows or copies it now; null where the item holds no such value. */
 export function hiddenValue(item: LoginItem | WalletItem, secret: Secret): string | null {
   const text = (value: unknown) => (typeof value === 'string' && value ? value : null);

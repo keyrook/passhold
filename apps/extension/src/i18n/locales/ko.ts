@@ -225,11 +225,7 @@ export const dictionary: Dictionary = {
     '{family}의 모든 구성원이 {vault}에서 이것을 보고 바꿀 수 있습니다. 내 금고에서는 빠집니다. 이전 비밀번호는 원래 금고에 남습니다.',
   'move.do': '이동',
   'family.unlockTitle': '이 브라우저에서 {family}의 공유 금고 열기',
-  'family.unlockBody':
-    'Passhold는 한 번만 Keyrook 계정 비밀번호가 필요합니다. 그래야 이 브라우저에서 내 키를 가족에게 전달할 수 있습니다. 이 비밀번호는 어디에도 전송되지 않습니다.',
   'family.unlockOnPage': 'account.keyrook.com의 “Family” 페이지를 열고, 거기에서 가족용 키를 Passhold에 전달하세요.',
-  'family.password': 'Keyrook 계정 비밀번호',
-  'family.unlock': '열기',
   'family.openPage': '가족 페이지 열기',
   'family.keyChanged': '{family}의 {who} 키가 바뀌었습니다',
   'family.newSender': '{family}의 키는 이 브라우저가 아직 모르는 {who}의 것입니다',
@@ -674,6 +670,8 @@ export const dictionary: Dictionary = {
   'provider.waiting': '다른 브라우저를 기다리는 중…',
   'provider.compare':
     '다른 브라우저에 코드가 표시됩니다. 그 브라우저가 이 브라우저와 같은 경우에만 접속을 허용하세요:',
+  'provider.match': '코드가 일치합니다',
+  'provider.differ': '코드가 다릅니다',
   'provider.ended': '다른 브라우저가 이 브라우저의 접속을 허용하기 전에 이 요청이 끝났습니다.',
   'provider.askAgain': '다시 요청',
   'provider.useKit': '대신 복구 키 사용',
