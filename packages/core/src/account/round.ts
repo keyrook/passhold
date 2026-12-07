@@ -19,6 +19,7 @@ import {
   sealFamilyRecord,
   SyncHttpError,
   type AccountKeysResponse,
+  type AccountRoot,
   type FamilyRecord,
   type HttpSyncAdapter,
   type OpenedFamily,
@@ -31,7 +32,25 @@ import type { AccountLink, FamilyLink, FamilyState, FamilyVault, VaultData } fro
 import { mergeFamilyPulled, planFamilyPush, type FamilyValue, type UnreadableRecord } from './family.js';
 import { nextAccountKit } from './kit.js';
 import { readPassholdPin } from './product.js';
-import { acceptPushed, allSent, applyPulled, dropFamilyVaults, planPush, resendAll, type RemoteRecord } from './sync.js';
+import {
+  acceptPushed,
+  allSent,
+  applyPulled,
+  dropFamilyVaults,
+  openLogin,
+  openWalletItem,
+  planPush,
+  RECORD_KIND,
+  recordsKey,
+  resendAll,
+  sealLogin,
+  sealTombstone,
+  sealWalletItem,
+  tombstoneOpens,
+  WALLET_KIND,
+  type DrainedRev,
+  type RemoteRecord,
+} from './sync.js';
 
 /**
  * A step inside the holder's turn: it reads the vault as it is now and may
@@ -54,6 +73,10 @@ export interface OwnRound {
   skipped: number;
   /** A push came back with newer revisions: merged here, they go up again. */
   again: boolean;
+  /** True when pulling stopped at the page cap with more records still on the server. */
+  incomplete?: boolean;
+  /** True when the server reported `box.mustReplace` for this key during the round. */
+  mustReplace?: boolean;
 }
 
 /** An address the server sent, kept only if it is one: anything else leaves the one known. */
@@ -75,12 +98,25 @@ export async function syncOwnRecords(
   turn: VaultTurn,
   keys: { productKey: CryptoKey; records: CryptoKey; previous: CryptoKey | null },
   link: AccountLink,
+  /**
+   * `readOnly`: Passhold's key is not one this device vouches for, so it may
+   * be the server's (account/held.ts). What comes down is read; nothing is
+   * sealed under the key or sent, and what was changed here waits.
+   *
+   * `fromStart`: every record read again, not only those after the last
+   * round. A record that would not open, of an item this vault does not hold,
+   * is kept nowhere (`mergePulled`), so only reading it again counts it — as
+   * "Secure" must, before it moves items to a new key and leaves that one
+   * behind under the old.
+   */
+  { readOnly = false, fromStart = false }: { readOnly?: boolean; fromStart?: boolean } = {},
 ): Promise<OwnRound | null> {
-  let since = link.serverRev;
+  let since = fromStart ? 0 : link.serverRev;
   let epoch = link.epoch;
   let restored = false;
+  let complete = false;
   const records: RemoteRecord[] = [];
-  // A server that always says there is more stops here, not never.
+  // A server that always says there is more — or resets epoch on the last page — stops here and is marked incomplete.
   for (let page = 0; page < 40; page++) {
     const answer = await server.pull(since);
     if (epoch && answer.epoch && answer.epoch !== epoch && !restored) {
@@ -95,8 +131,12 @@ export async function syncOwnRecords(
     records.push(...answer.records);
     since = answer.serverRev;
     epoch = answer.epoch ?? epoch;
-    if (!answer.hasMore) break;
+    if (!answer.hasMore) {
+      complete = true;
+      break;
+    }
   }
+  const incomplete = !complete;
   // When the account's recovery key was last set, for the page to say whether this vault holds it.
   const state = await server.accountKeys();
   // And whether a sheet was seen to open the root since: typed in another
@@ -104,11 +144,14 @@ export async function syncOwnRecords(
   // pin. Only a pin that opens under Passhold's key, naming the root this
   // vault is sealed to, is read: the server can write neither.
   const pin = state.box && link.accountId ? await readPassholdPin(keys.productKey, state.box.pin, link.accountId) : null;
+  const mustReplace = Boolean(state.box?.mustReplace && (state.box.keyGeneration === link.keyGeneration || pin !== null));
 
   const planned = await turn(async (data) => {
     const account = data.account!;
     const pulled = await applyPulled(data, restored ? {} : account.known, records, keys.records, keys.previous);
-    const plan = await planPush(pulled.data, pulled.known, keys.records, account.deviceId);
+    const held = mustReplace && account.held && !account.held.mustReplace ? { ...account.held, mustReplace: true } : account.held;
+    const effectiveReadOnly = readOnly || mustReplace || held?.mustReplace === true;
+    const plan = effectiveReadOnly ? null : await planPush(pulled.data, pulled.known, keys.records, account.deviceId);
     const kit = nextAccountKit(account.kit, state.recovery.wrappedAt);
     const seen = pin?.root === account.root ? pin.sheetVerifiedAt : null;
     const sheetVerifiedAt = seen !== null && seen > (account.sheetVerifiedAt ?? 0) ? seen : account.sheetVerifiedAt;
@@ -119,26 +162,48 @@ export async function syncOwnRecords(
     // new recovery key would ask the server for an address it no longer knows, and be refused the password. An
     // older server says nothing.
     const email = syncedAddress(state.email) ?? account.email;
-    const next: AccountLink = { ...account, email, name, known: pulled.known, serverRev: since, epoch, kit, sheetVerifiedAt, pendingStartOver: state.pendingStartOver ?? null };
+    const next: AccountLink = {
+      ...account,
+      email,
+      name,
+      known: pulled.known,
+      serverRev: since,
+      epoch,
+      kit,
+      sheetVerifiedAt,
+      pendingStartOver: state.pendingStartOver ?? null,
+      ...(held ? { held } : {}),
+    };
     return { data: { ...pulled.data, account: next }, value: { plan, removed: pulled.removed, skipped: pulled.skipped } };
   });
   if (!planned) return null;
+  const plan = planned.plan;
+  if (!plan) {
+    return {
+      removed: planned.removed,
+      skipped: planned.skipped,
+      again: false,
+      ...(incomplete ? { incomplete: true } : {}),
+      ...(mustReplace ? { mustReplace: true } : {}),
+    };
+  }
 
   const accepted: { id: string; rev: number }[] = [];
   const conflicts: RemoteRecord[] = [];
-  for (let at = 0; at < planned.plan.records.length; at += 200) {
-    const answer = await server.push(planned.plan.records.slice(at, at + 200), since);
+  for (let at = 0; at < plan.records.length; at += 200) {
+    const answer = await server.push(plan.records.slice(at, at + 200), since);
     accepted.push(...answer.accepted);
     conflicts.push(...answer.conflicts);
   }
 
   await turn(async (data) => {
     const account = data.account!;
-    const known = acceptPushed(account.known, planned.plan, accepted);
+    const known = acceptPushed(account.known, plan, accepted);
     const merged = await applyPulled(data, known, conflicts, keys.records, keys.previous);
     // Every record sealed again under the new key and on the server: the one before is let go,
-    // unless agents still need it to move (`moveAgentsToNewKey`).
-    const dropPrevious = Boolean(account.previousKey) && allSent(merged.known) && account.agentsMovePending !== true;
+    // only after a complete pull (an incomplete pull may have skipped records still under `previous`)
+    // and unless agents still need it to move (`moveAgentsToNewKey`).
+    const dropPrevious = !incomplete && Boolean(account.previousKey) && allSent(merged.known) && account.agentsMovePending !== true;
     const { previousKeyGeneration: prevGen, ...restAccount } = account;
     const nextAccount: AccountLink = {
       ...restAccount,
@@ -149,7 +214,125 @@ export async function syncOwnRecords(
     };
     return { data: { ...merged.data, account: nextAccount }, value: undefined };
   });
-  return { removed: planned.removed, skipped: planned.skipped, again: conflicts.length > 0 };
+  return { removed: planned.removed, skipped: planned.skipped, again: conflicts.length > 0, ...(incomplete ? { incomplete: true } : {}) };
+}
+
+/**
+ * Re-seals every remote record still encrypted under `previous` onto
+ * `productKey.key` before a key replacement overwrites the server's single
+ * `previous` key slot. Only remote records that open under `previous` (and not
+ * the current key) are re-sealed with their exact remote plaintext; local
+ * unsynced user edits are never pushed under a key awaiting replacement.
+ *
+ * Does NOT drop the server's `previous` key slot here — the caller drops it
+ * once after every prior key has been drained cleanly. Returns the revision
+ * range (`fromRev -> toRev`) of each non-deleted record moved so the caller
+ * can raise local `known` floors without letting drain clobber unsent edits
+ * or resurrect unsent deletions.
+ */
+export async function drainPreviousRecords(
+  server: HttpSyncAdapter,
+  productKey: ProductKey,
+  previous: CryptoKey,
+  deviceId: string,
+): Promise<Map<string, DrainedRev>> {
+  const currentRecords = await recordsKey(productKey.key);
+  const previousRecords = await recordsKey(previous);
+  const drained = new Map<string, DrainedRev>();
+  const noteDrained = (id: string, fromRev: number, toRev: number) => {
+    const prev = drained.get(id);
+    if (!prev) {
+      drained.set(id, { fromRev, toRev });
+    } else {
+      drained.set(id, {
+        fromRev: fromRev > prev.toRev ? fromRev : prev.fromRev,
+        toRev: Math.max(prev.toRev, toRev),
+      });
+    }
+  };
+  for (let pass = 0; pass < 8; pass++) {
+    let since = 0;
+    let epoch: string | undefined;
+    let complete = false;
+    const pulled: RemoteRecord[] = [];
+    for (let page = 0; page < 40; page++) {
+      const answer = await server.pull(since);
+      if (epoch && answer.epoch && answer.epoch !== epoch) {
+        since = 0;
+        pulled.length = 0;
+        epoch = answer.epoch;
+        continue;
+      }
+      pulled.push(...answer.records);
+      since = answer.serverRev;
+      epoch = answer.epoch ?? epoch;
+      if (!answer.hasMore) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete) throw new Error('Could not finish reading records under the previous key.');
+    const latest = new Map<string, RemoteRecord>();
+    for (const record of pulled) latest.set(`${record.kind}:${record.id}`, record);
+
+    const moved: RemoteRecord[] = [];
+    const candidates = new Map<string, number>();
+    for (const record of latest.values()) {
+      if (record.kind !== RECORD_KIND && record.kind !== WALLET_KIND) continue;
+      if (record.deleted) {
+        if (await tombstoneOpens(currentRecords, record)) continue;
+        if (!(await tombstoneOpens(previousRecords, record))) continue;
+        const rev = record.rev + 1;
+        moved.push({
+          ...record,
+          serverRev: 0,
+          rev,
+          deviceId,
+          box: await sealTombstone(currentRecords, record.kind, record.id, rev),
+        });
+        continue;
+      }
+      if (record.kind === RECORD_KIND) {
+        if (await openLogin(currentRecords, record)) continue;
+        const item = await openLogin(previousRecords, record);
+        if (!item) continue;
+        const rev = record.rev + 1;
+        moved.push({
+          ...record,
+          serverRev: 0,
+          rev,
+          deviceId,
+          box: await sealLogin(currentRecords, item, rev),
+        });
+        candidates.set(record.id, record.rev);
+      } else {
+        if (await openWalletItem(currentRecords, record)) continue;
+        const item = await openWalletItem(previousRecords, record);
+        if (!item) continue;
+        const rev = record.rev + 1;
+        moved.push({
+          ...record,
+          serverRev: 0,
+          rev,
+          deviceId,
+          box: await sealWalletItem(currentRecords, item, rev),
+        });
+        candidates.set(record.id, record.rev);
+      }
+    }
+    if (moved.length === 0) {
+      return drained;
+    }
+    for (let index = 0; index < moved.length; index += 100) {
+      const pushed = await server.push(moved.slice(index, index + 100), since);
+      for (const { id, rev } of pushed.accepted) {
+        const fromRev = candidates.get(id);
+        if (fromRev !== undefined) noteDrained(id, fromRev, rev);
+      }
+      since = pushed.serverRev;
+    }
+  }
+  throw new Error('Could not finish moving records off the previous key.');
 }
 
 // --- families --------------------------------------------------------------------------
@@ -167,6 +350,11 @@ export function familyState(opened: OpenedFamily): FamilyState {
       return { kind: 'needs-root' };
     case 'compare':
       return { kind: 'compare', accountId: opened.accountId, memberKey: opened.memberKey, code: opened.code };
+    case 'compare-own':
+      return { kind: 'compare', accountId: opened.accountId, memberKey: opened.memberKey, code: opened.code, own: opened.ownKey };
+    default:
+      // A status a newer copy of the flows says and this one does not know: nothing was taken, as while waiting.
+      return { kind: 'waiting' };
   }
 }
 
@@ -229,6 +417,12 @@ export interface FamilyKeys {
   productKey: ProductKey;
   previousKey: CryptoKey | undefined;
   deviceId: string;
+  /**
+   * The account's root, opened for this round alone: a family that needs it
+   * (`needs-root`: no box of this product's, or the person made their key
+   * again on the account page) is opened again with it once.
+   */
+  unlockWith?: { root: AccountRoot };
 }
 
 /**
@@ -263,15 +457,21 @@ export async function syncFamilies(api: HttpSyncAdapter, turn: VaultTurn, keys: 
   return again;
 }
 
-async function syncFamily(api: HttpSyncAdapter, turn: VaultTurn, { productKey, previousKey, deviceId }: FamilyKeys, org: { id: string; name: string; role: string }): Promise<boolean> {
+async function syncFamily(api: HttpSyncAdapter, turn: VaultTurn, { productKey, previousKey, deviceId, unlockWith }: FamilyKeys, org: { id: string; name: string; role: string }): Promise<boolean> {
   const read = await turn(async (data) => ({ value: { held: familyLinkOf(data, org.id) } }));
   if (!read) return false;
   const { held } = read;
+  const keyBlocked = productKey.vouched !== true || productKey.mustReplace === true;
   let opened = await openFamily(api, { productKey, orgId: org.id, pinned: held?.pin ?? null, previousKey });
+  // Asked once, with the root this round holds: never kept, never asked of the server, and never while key replacement is required or key is unvouched.
+  if (opened.status === 'needs-root' && unlockWith && !keyBlocked) opened = await openFamily(api, { productKey, orgId: org.id, pinned: held?.pin ?? null, previousKey, unlockWith });
+  // Passhold's key not vouched for here, awaiting replacement, or the person's own member key resting on the server's word alone:
+  // the family is read, and nothing is sealed or sent for it (`ownKey`, `seen`).
+  const readOnly = keyBlocked || (opened.status === 'open' && opened.family.ownKey === 'seen');
   // Each opening names only who is gone since the pin it was given, and opening
   // again below goes from this one's: read from the last alone, someone would go unsaid.
   const left = new Set(opened.status === 'open' ? opened.family.left : []);
-  if (opened.status === 'open') {
+  if (opened.status === 'open' && !readOnly) {
     // Someone went: an organiser's Passhold gives everyone left new keys as it
     // syncs, and reads and writes under them in the same round. One whose key
     // this vault has not taken is compared first (`keyChanged`), and a
@@ -363,7 +563,7 @@ async function syncFamily(api: HttpSyncAdapter, turn: VaultTurn, { productKey, p
     // server refuses it: it waits here, unsent, for the key an organiser gives
     // next. Sent anyway, every round would come back refused, and try again.
     // Nor from a vault this account may only view: the flows sign nothing for it, and the server takes nothing.
-    if (!plan.records.length || due.has(vaultId) || !family.collections.find((collection) => collection.id === vaultId)?.canEdit) continue;
+    if (readOnly || !plan.records.length || due.has(vaultId) || !family.collections.find((collection) => collection.id === vaultId)?.canEdit) continue;
     const sealed = [];
     for (const change of plan.records) {
       sealed.push(await sealFamilyRecord(family, { collectionId: vaultId, id: change.id, kind: change.kind, rev: change.rev, value: change.value, updatedAt: change.updatedAt, deviceId }));

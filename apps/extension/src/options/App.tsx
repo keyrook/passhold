@@ -6,6 +6,7 @@ import type { MessageKey } from '../i18n/locales/en.js';
 import { APP_NAME } from '../lib/name.js';
 import { send } from '../lib/messaging.js';
 import { useVault } from '../ui/hooks.js';
+import { readItemAddress } from '../ui/place.js';
 import { CloudIcon, CodeIcon, KeyIcon, LockIcon, PassholdMark, SettingsIcon, ShareIcon, ShieldIcon, UsersIcon } from '../ui/icons.js';
 import { Callout, cx } from '../ui/primitives.js';
 import { AgentModeScreen } from '../popup/AgentModeScreen.js';
@@ -72,9 +73,9 @@ function fromHash(): { tab: Tab; job: BackupJob | null; view: PasswordsView } {
 
 const START = fromHash();
 /** The login a Send was asked for from the popup, if one was. */
-const SEND_ITEM = location.hash.startsWith('#send=') ? decodeURIComponent(location.hash.slice('#send='.length)) : null;
+const SEND_ITEM = location.hash.startsWith('#send=') ? readItemAddress(location.hash.slice('#send='.length)) : null;
 /** The item the popup sent here to attach a file to, if it did. */
-const FILES_ITEM = location.hash.startsWith('#files=') ? decodeURIComponent(location.hash.slice('#files='.length)) : null;
+const FILES_ITEM = location.hash.startsWith('#files=') ? readItemAddress(location.hash.slice('#files='.length)) : null;
 /** Sent here to see the recovery key again — to print it, say: asked for at once. */
 const SHOW_RECOVERY = location.hash === '#recovery';
 
@@ -341,7 +342,7 @@ export function App() {
             </>
           )}
           {tab === 'agents' && status.account && <AgentsPanel onPendingChange={setAgentPending} />}
-          {tab === 'send' && status.account && <SendPanel data={status.data} secret={status.secret} device={status.device} keys={status.keys} itemId={SEND_ITEM} />}
+          {tab === 'send' && status.account && <SendPanel data={status.data} secret={status.secret} device={status.device} keys={status.keys} item={SEND_ITEM} />}
           {tab === 'family' && <FamilyPanel data={status.data} me={status.account?.accountId ?? null} />}
           {tab === 'general' && <GeneralPanel data={status.data} />}
         </main>

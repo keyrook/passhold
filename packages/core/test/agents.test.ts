@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  checkRecoveryKey,
   approveMachineUse,
   beginLogin,
   beginMachineEnrollment,
@@ -380,7 +381,9 @@ describe.skipIf(!existsSync(KIT))('full agent lifecycle, rekey, key replacement,
       await expect(forgetMachines(api, trusted, pk, [pending.machineId], proof, { keysReplaced: true })).rejects.toThrow(/log is still kept/i);
 
       // 8. Replace Passhold key -> openOrRecoverAgents reports `key-replaced` -> moveAgentsToNewKey moves agents cleanly!
-      const replaced1 = await replaceProductKey(api, pk);
+      // A key is replaced only with the root in hand: the recovery key opens it here.
+      const root = await checkRecoveryKey(api, pk.accountId, made.recoveryKey);
+      const replaced1 = await replaceProductKey(api, pk, root);
       const detected = await openOrRecoverAgents(api, replaced1.productKey, toStoredAgentsState(trusted), { autoMove: false });
       expect(detected).toMatchObject({ status: 'key-replaced', authorityKeyGeneration: pk.keyGeneration });
       const moved = await moveAgentsToNewKey(api, pk, replaced1.productKey, trusted.checkpoint);
@@ -390,7 +393,7 @@ describe.skipIf(!existsSync(KIT))('full agent lifecycle, rekey, key replacement,
       expect(movedItems.items.find((i) => i.item === put.item.item)?.value).toMatchObject({ title: 'Stripe Live', key: FAKE_NEXT });
 
       // Calling `startAgentsAfresh` when already under Passhold's key opens as-is; replacing key again and starting afresh resets cleanly!
-      const replaced2 = await replaceProductKey(api, replaced1.productKey);
+      const replaced2 = await replaceProductKey(api, replaced1.productKey, root);
       const afresh = await startAgentsAfresh(api, replaced2.productKey, proof);
       expect(afresh.keyGeneration).toBe(replaced2.productKey.keyGeneration);
       expect(await openAgentVaults(api, afresh, replaced2.productKey)).toEqual([]);

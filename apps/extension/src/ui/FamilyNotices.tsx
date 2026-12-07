@@ -20,7 +20,18 @@ export function FamilyNotices({ data }: { data: VaultData }) {
   const notices = data.families.flatMap((family) => {
     const out = [];
     if (family.state.kind === 'needs-root') out.push(<UnlockFamily key={`${family.orgId}:unlock`} family={family} />);
-    if (family.state.kind === 'compare') {
+    if (family.state.kind === 'compare' && family.state.own && data.account?.accountId) {
+      // Their own key is not the one this browser pinned: compared with someone it did pin, and trusted under their own id.
+      out.push(
+        <CompareCodes
+          key={`${family.orgId}:own`}
+          family={family}
+          accountId={family.state.accountId}
+          memberKey={family.state.memberKey}
+          own={{ accountId: data.account.accountId, memberKey: family.state.own }}
+        />,
+      );
+    } else if (family.state.kind === 'compare') {
       out.push(<CompareCodes key={`${family.orgId}:sender`} family={family} accountId={family.state.accountId} memberKey={family.state.memberKey} sender />);
     }
     for (const change of family.keyChanged) {
@@ -74,8 +85,23 @@ function UnlockFamily({ family }: { family: FamilyLink }) {
  * Someone whose key this browser does not know: one whose key changed, or
  * (`sender`) the one who sent the family's key. Shown the code, the person
  * says whether it is the one on the other screen; only a match trusts the key.
+ * `own`: the person's own key is the one this browser does not know (they
+ * made it again, or it is not theirs); the code is compared with someone it
+ * does know, and a match trusts their own key.
  */
-function CompareCodes({ family, accountId, memberKey, sender = false }: { family: FamilyLink; accountId: string; memberKey: string; sender?: boolean }) {
+function CompareCodes({
+  family,
+  accountId,
+  memberKey,
+  sender = false,
+  own,
+}: {
+  family: FamilyLink;
+  accountId: string;
+  memberKey: string;
+  sender?: boolean;
+  own?: { accountId: string; memberKey: string };
+}) {
   const t = useT();
   const [code, setCode] = useState<string | null>(null);
   const [differed, setDiffered] = useState(false);
@@ -85,7 +111,9 @@ function CompareCodes({ family, accountId, memberKey, sender = false }: { family
   return (
     <Callout tone="warning">
       <span className="flex flex-col items-start gap-2" data-testid="compare-codes">
-        <span className="font-medium">{sender ? t('family.newSender', { family: family.name, who }) : t('family.keyChanged', { family: family.name, who })}</span>
+        <span className="font-medium">
+          {own ? t('family.ownKeyChanged', { family: family.name, who }) : sender ? t('family.newSender', { family: family.name, who }) : t('family.keyChanged', { family: family.name, who })}
+        </span>
         <span>{t('family.keyChangedBody')}</span>
         {differed ? (
           <span>{t('family.differed')}</span>
@@ -103,7 +131,7 @@ function CompareCodes({ family, accountId, memberKey, sender = false }: { family
               </span>
             </span>
             <span className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => send({ type: 'family/trust', orgId: family.orgId, accountId, memberKey }))}>
+              <Button size="sm" variant="primary" disabled={busy} onClick={() => void run(() => send({ type: 'family/trust', orgId: family.orgId, ...(own ?? { accountId, memberKey }) }))}>
                 {t('family.match')}
               </Button>
               <Button size="sm" variant="ghost" onClick={() => setDiffered(true)}>

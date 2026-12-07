@@ -58,7 +58,7 @@ async function account(email: string) {
 /** The engine with a vault handed to it whole, as an opened one holds it: what it answers is read from that alone. */
 class Held extends WebVault {
   hold(data: VaultData): void {
-    this.open = { productKey: { accountId: 'account' } as ProductKey, records: {} as CryptoKey, previous: null, data, codes: null };
+    this.open = { productKey: { accountId: 'account' } as ProductKey, records: {} as CryptoKey, previous: null, data, codes: null, bound: true, replaceDue: false };
   }
 }
 

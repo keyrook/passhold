@@ -8,6 +8,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { resolve as path } from 'node:path';
 import {
   AUTHENTICATOR,
+  checkRecoveryKey,
   consoleCreateFamily,
   consoleLinkProducts,
   consoleReplaceRoot,
@@ -23,8 +24,12 @@ import {
   openSend,
   passwordKeys,
   readSendLink,
+  replaceAccountRoot,
+  replaceProductKey,
+  sealProductBox,
   sealRootPin,
   startRegistration,
+  type AccountKeysResponse,
   type Fetcher,
   type LoginResponse,
   type Tokens,
@@ -397,24 +402,32 @@ describe.skipIf(!existsSync(KIT))('passhold, signed in', { timeout: 60_000 }, ()
     const pageApi = new HttpSyncAdapter({ baseUrl: '', fetcher: page, tokens: { get: async () => pageTokens, set: async (next) => void (pageTokens = next), clear: async () => void (pageTokens = null) } });
     /** The root replaced on the account's page, as it replaces it: every product's box sealed again to the new root. */
     const replaceRoot = async (leaked: boolean) => {
-      await consoleReplaceRoot(pageApi, { baseUrl: '', fetcher: page }, { proof: { email, password: PASSWORD }, leaked, recoveryKey: generateRecoveryKey() });
+      const recoveryKey = generateRecoveryKey();
+      await consoleReplaceRoot(pageApi, { baseUrl: '', fetcher: page }, { proof: { email, password: PASSWORD }, leaked, recoveryKey });
       // The page ends every session of the account as it replaces the root: the terminal signs in again, as the same account.
       expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+      return recoveryKey;
     };
     const writes = (since: number) => seen.slice(since).filter((line) => line.startsWith('PUT ') || line.startsWith('POST /account/keys') || line === 'POST /sync');
     const locked = async () => expect((await passhold(['get', 'Database'])).err).toMatch(/Passhold is locked/);
 
-    // The recovery key leaked, and the root was replaced: the terminal moves to the new one.
+    // The recovery key leaked, and the root was replaced. The password opens whatever root the server holds, so it
+    // confirms none: the terminal takes the new one on the new recovery key typed here, and writes nothing before.
     const leaked = await asItIs();
-    await replaceRoot(true);
-    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    const newSheet = await replaceRoot(true);
+    let mark = seen.length;
+    const passwordOnly = await unlock([], [PASSWORD]);
+    expect(passwordOnly.code).toBe(1);
+    expect(passwordOnly.err).toMatch(/new here/);
+    expect(writes(mark)).toEqual([]);
+    expect((await unlock(['--recovery-key'], [newSheet])).code).toBe(0);
     expect((await passhold(['lock'])).code).toBe(0);
     const now = await asItIs();
     expect(now.root.public_key).not.toBe(leaked.root.public_key);
 
     // All of it as it was, the key sealed to the old root then: the password opens both, and the terminal does not go back.
     await replay(leaked, { box: true });
-    let mark = seen.length;
+    mark = seen.length;
     const back = await unlock([], [PASSWORD]);
     expect(back.code).toBe(1);
     expect(back.err).toMatch(/moved off/);
@@ -439,7 +452,8 @@ describe.skipIf(!existsSync(KIT))('passhold, signed in', { timeout: 60_000 }, ()
     mark = seen.length;
     const other = await unlock([], [PASSWORD]);
     expect(other.code).toBe(1);
-    expect(other.err).toMatch(/The account’s key was replaced/);
+    // The password opens the root it never pinned, and so confirms nothing: asked first for the recovery key.
+    expect(other.err).toMatch(/new here/);
     expect(writes(mark)).toEqual([]);
     await locked();
 
@@ -650,8 +664,8 @@ describe.skipIf(!existsSync(KIT))('passhold totp and passhold send, on a paid pl
     await running.close();
   });
 
-  it('writes nothing under Passhold’s key while the account asks for a new one, says why, and still reads', async () => {
-    const { running, passhold, email } = await alice();
+  it('writes nothing under Passhold’s key while the account asks for a new one, keeps mustReplace sticky if the server drops it, and writes again only after the key is replaced', async () => {
+    const { running, passhold, unlock, connect, send, made, data, email } = await alice();
     const flag = (on: boolean) => running.sql.query("UPDATE product_keys SET must_replace = $2 WHERE product = 'passhold' AND account_id = (SELECT id FROM accounts WHERE email_normalised = $1)", [email, on]);
     const revisions = () => running.sql.query<{ id: string; rev: number }>("SELECT id, rev FROM records WHERE product = 'passhold' ORDER BY id");
     // What the server sets once an emergency contact who was handed the key is withdrawn.
@@ -664,10 +678,213 @@ describe.skipIf(!existsSync(KIT))('passhold totp and passhold send, on a paid pl
       expect(refused.err).toMatch(/Passhold’s key must be replaced before anything is written here/);
     }
     expect(await revisions()).toEqual(before);
-    // Replaced by a browser, the account asks no more, and the terminal writes again.
+    // Server clearing must_replace without replacing the key MUST NOT clear the terminal's persisted mustReplace flag.
     await flag(false);
+    const stillRefused = await passhold(['edit', 'Bank', 'username=bob']);
+    expect(stillRefused.code).toBe(1);
+    expect(stillRefused.err).toMatch(/Passhold’s key must be replaced before anything is written here/);
+    expect(await revisions()).toEqual(before);
+
+    // Once a browser actually replaces the key (new digest) and re-seals items, signing in & unlocking clears mustReplace.
+    const browserApi = connect(made.session);
+    const root = await checkRecoveryKey(browserApi, made.session.account.id, made.recoveryKey);
+    const replaced = await replaceProductKey(browserApi, made.productKey, root);
+    const pulled = await browserApi.pull(0);
+    const known = Object.fromEntries(pulled.records.map((r) => [r.id, { rev: r.rev, sig: '' }]));
+    const plan = await planPush(data, known, await recordsKey(replaced.productKey.key), DEVICE.deviceId);
+    expect((await browserApi.push(plan.records)).accepted).toHaveLength(plan.records.length);
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
     expect((await passhold(['edit', 'Bank', 'username=bob'])).code).toBe(0);
     expect((await passhold(['get', 'Bank', '--field', 'username'])).out).toBe('bob\n');
+    await running.close();
+  });
+
+  it('opens an unbound key read only, refuses a swapped box, and holds the chain across a replacement', async () => {
+    let bend: ((keys: AccountKeysResponse) => AccountKeysResponse | Promise<AccountKeysResponse>) | null = null;
+    const log: string[] = [];
+    const { running, from, browser, send, connect } = await server(paid);
+    const hostile: Fetcher = async (input, init) => {
+      const pathOnly = String(input).split('?')[0]!;
+      const method = init?.method ?? 'GET';
+      log.push(`${method} ${pathOnly}`);
+      const answer = await from(input, init);
+      if (!bend || method !== 'GET' || !pathOnly.endsWith('/account/keys') || !answer.ok) return answer;
+      return new Response(JSON.stringify(await bend((await answer.json()) as AccountKeysResponse)), {
+        status: answer.status,
+        headers: { 'content-type': 'application/json' },
+      });
+    };
+    const writes = (since: number) => log.slice(since).filter((line) => /^(POST|PUT|DELETE) \/(sync|sends|files|account\/keys|orgs\/)/.test(line));
+    const email = 'bound-cli@example.test';
+    await startRegistration('', email, browser);
+    const made = await createAccount({ baseUrl: '', fetcher: browser }, { email, code: running.codeFor(email)!, password: PASSWORD, product: PRODUCT, ...DEVICE });
+    const data = await contents();
+    await send(made.session, made.productKey.key, data);
+    const reseal = async (api: HttpSyncAdapter, key: CryptoKey) => {
+      const pulled = await api.pull(0);
+      const known = Object.fromEntries(pulled.records.map((r) => [r.id, { rev: r.rev, sig: '' }]));
+      const plan = await planPush(data, known, await recordsKey(key), DEVICE.deviceId);
+      expect((await api.push(plan.records)).accepted).toHaveLength(plan.records.length);
+    };
+
+    // First unlock with binding stripped: opens read only, refuses every write.
+    const stripped = (keys: AccountKeysResponse): AccountKeysResponse => ({ ...keys, box: keys.box && { ...keys.box, binding: null, chain: [] } });
+    bend = stripped;
+    const { passhold, unlock, env } = terminal('binding-cli', hostile);
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    const mark = log.length;
+    expect((await passhold(['get', 'Bank'])).out).toBe('bank-Secret-2!\n');
+    mkdirSync(env.PASSHOLD_HOME!, { recursive: true });
+    const note = path(env.PASSHOLD_HOME!, 'note.txt');
+    writeFileSync(note, 'secret');
+    for (const cmd of [
+      ['edit', 'Bank', 'username=bob'],
+      ['create', 'login', 'title=New', 'username=new'],
+      ['delete', 'Bank'],
+      ['send', 'hello'],
+      ['file', 'add', 'Bank', note],
+    ]) {
+      const refused = await passhold(cmd);
+      expect(refused.code, cmd.join(' ')).toBe(1);
+      expect(refused.err, cmd.join(' ')).toMatch(/isn’t confirmed yet/);
+    }
+    expect(writes(mark)).toEqual([]);
+
+    // Box swapped under the root's word: refused at unlock.
+    bend = async (keys) => {
+      const fake = await generateDataKey();
+      const root = keys.root!.publicKey;
+      return {
+        ...keys,
+        box: {
+          ...keys.box!,
+          box: await sealProductBox(fake, root, keys.accountId, PRODUCT),
+          pin: await sealRootPin(fake, { root, sheetVerifiedAt: null }, keys.accountId, PRODUCT),
+        },
+      };
+    };
+    const swapped = await unlock([], [PASSWORD]);
+    expect(swapped.code).toBe(1);
+    expect(swapped.err).toMatch(/not this account’s/);
+
+    // Honest server: unlock checks the binding, records `held`, and writes work.
+    bend = null;
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    expect((await passhold(['edit', 'Bank', 'username=alice-2'])).code).toBe(0);
+    expect((await passhold(['get', 'Bank', '--field', 'username'])).out).toBe('alice-2\n');
+
+    // Another device replaces Passhold's key: capture the old box first, then replace through the root and re-seal items under the new key.
+    const browserApi = connect(made.session);
+    const beforeReplace = await browserApi.accountKeys();
+    const root = await checkRecoveryKey(browserApi, made.session.account.id, made.recoveryKey);
+    const replaced = await replaceProductKey(browserApi, made.productKey, root);
+    expect(replaced.productKey.keyGeneration).toBe(made.productKey.keyGeneration + 1);
+    await reseal(browserApi, replaced.productKey.key);
+
+    // Replacing the key ends other sessions of Passhold: signing in again keeps `held`, and unlock takes the replacement through the root's chain.
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+
+    // Server replays the pre-replacement box and its valid gen-1 binding: refused now that held moved on.
+    bend = (keys) => ({ ...keys, box: beforeReplace.box });
+    const replayed = await unlock([], [PASSWORD]);
+    expect(replayed.code).toBe(1);
+    expect(replayed.err).toMatch(/not this account’s/);
+
+    // Server swaps in a different unbound key: refused now that held is recorded.
+    bend = async (keys) => {
+      const fake = await generateDataKey();
+      const r = keys.root!.publicKey;
+      return {
+        ...keys,
+        box: {
+          ...keys.box!,
+          box: await sealProductBox(fake, r, keys.accountId, PRODUCT),
+          pin: await sealRootPin(fake, { root: r, sheetVerifiedAt: null }, keys.accountId, PRODUCT),
+          binding: null,
+          chain: [],
+        },
+      };
+    };
+    const unboundSwap = await unlock([], [PASSWORD]);
+    expect(unboundSwap.code).toBe(1);
+    expect(unboundSwap.err).toMatch(/not this account’s/);
+
+    // Server strips binding and changes keyGeneration while keeping the same key digest: refused at unlock.
+    bend = (keys) => ({
+      ...keys,
+      box: { ...keys.box!, keyGeneration: keys.box!.keyGeneration + 1, binding: null, chain: [] },
+    });
+    const bumpedGen = await unlock([], [PASSWORD]);
+    expect(bumpedGen.code).toBe(1);
+    expect(bumpedGen.err).toMatch(/not this account’s/);
+
+    // Item 6 (round 2): Once CLI holds a key (`account.held` recorded), if the server hides `box: null`,
+    // BOTH `prove` (`export`) and `unlock` (`productKey`) MUST refuse and send ZERO `POST /account/keys/box` writes.
+    bend = null;
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    bend = (keys) => ({ ...keys, box: null });
+    const markHiddenProve = log.length;
+    const hiddenProve = await passhold(['export', '--format', 'json'], [PASSWORD]);
+    expect(hiddenProve.code).toBe(1);
+    expect(writes(markHiddenProve)).toEqual([]);
+
+    const markHiddenUnlock = log.length;
+    const hiddenUnlock = await unlock([], [PASSWORD]);
+    expect(hiddenUnlock.code).toBe(1);
+    expect(hiddenUnlock.err).toMatch(/not this account’s/);
+    expect(writes(markHiddenUnlock)).toEqual([]);
+
+    // Honest unlock on the replaced key works; then server flags mustReplace during a write (`refuseOldKey`).
+    bend = null;
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    bend = (keys) => ({ ...keys, box: { ...keys.box!, mustReplace: true } });
+    const markFlag = log.length;
+    const refusedFlag = await passhold(['edit', 'Bank', 'username=alice-flagged']);
+    expect(refusedFlag.code).toBe(1);
+    expect(refusedFlag.err).toMatch(/must be replaced/);
+    expect(writes(markFlag)).toEqual([]);
+
+    // Server clears mustReplace afterwards: both retrying the write AND unlocking again under the same key still refuse writes.
+    bend = null;
+    const markAfterClear = log.length;
+    const stillRefused = await passhold(['edit', 'Bank', 'username=alice-after-clear']);
+    expect(stillRefused.code).toBe(1);
+    expect(stillRefused.err).toMatch(/must be replaced/);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    const stillRefusedAfterReunlock = await passhold(['edit', 'Bank', 'username=alice-reunlock']);
+    expect(stillRefusedAfterReunlock.code).toBe(1);
+    expect(stillRefusedAfterReunlock.err).toMatch(/must be replaced/);
+    expect(writes(markAfterClear)).toEqual([]);
+
+    // Replacing the key (digest changes) clears mustReplace and restores writing.
+    const replacedAgain = await replaceProductKey(browserApi, replaced.productKey, root);
+    await reseal(browserApi, replacedAgain.productKey.key);
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    expect((await passhold(['edit', 'Bank', 'username=alice-3'])).code).toBe(0);
+    expect((await passhold(['get', 'Bank', '--field', 'username'])).out).toBe('alice-3\n');
+
+    // Root changes while keeping the same key, and server strips its binding: both open 1 (recovery key) AND open 2 (password, mustReplace=false) stay read-only.
+    const rotated = await replaceAccountRoot(browserApi, {
+      productKey: replacedAgain.productKey,
+      method: 'password',
+      proof: { keys: (await passwordKeys({ baseUrl: '', fetcher: browser }, email, PASSWORD)).keys },
+    });
+    expect((await passhold(['login', '--email', email], [PASSWORD])).code).toBe(0);
+    bend = (keys) => ({ ...keys, box: { ...keys.box!, binding: null, chain: [], mustReplace: false } });
+    expect((await unlock(['--recovery-key'], [rotated.recoveryKey])).code).toBe(0);
+    const markNewRoot1 = log.length;
+    expect((await passhold(['edit', 'Bank', 'username=alice-new-root-1'])).code).toBe(1);
+    expect(writes(markNewRoot1)).toEqual([]);
+    // Second unlock under the new root: rootChanged is now false, server still sends no binding & mustReplace=false -> STILL refuses writes.
+    expect((await unlock([], [PASSWORD])).code).toBe(0);
+    const markNewRoot2 = log.length;
+    expect((await passhold(['edit', 'Bank', 'username=alice-new-root-2'])).code).toBe(1);
+    expect(writes(markNewRoot2)).toEqual([]);
+
     await running.close();
   });
 });

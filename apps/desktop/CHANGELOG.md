@@ -1,5 +1,24 @@
 # Passhold for desktop: changes
 
+## 0.1.1
+
+Security: Passhold's key is taken on your Keyrook account's word.
+
+- **A key the account never vouched for is refused.** The app takes
+  Passhold's key only when your account's own key has vouched for it, or when
+  this computer already held it; a key the server hands over otherwise opens
+  nothing.
+- **Bound at your next unlock.** A key this computer has held since before
+  this version is vouched for by your account the first time you unlock with
+  the account's password.
+- **Read only until the key is confirmed.** A key with no word of the
+  account's yet reads your vault and changes nothing, and the app says so,
+  with "Secure this vault" to make a new key confirmed by your account and
+  move every item under it.
+- **A key the account asked to replace** writes nothing until the new one is
+  made; the items under the key it replaces are moved first, and changes not
+  yet sent are kept.
+
 ## 0.1.0
 
 The first release of Passhold for desktop, for Windows and Linux: a preview.

@@ -1,5 +1,5 @@
 import { useContext, useMemo, useState, type FormEvent } from 'react';
-import { checkup, everyItem, loginIssues, placeOf, settleFolder, type DeviceCredential, type LoginItem, type VaultData, type VaultPlace, type VaultSecret, type WalletItem, type WalletKind } from '@passhold/core';
+import { checkup, everyItem, loginIssues, settleFolder, type DeviceCredential, type LoginItem, type VaultData, type VaultPlace, type VaultSecret, type WalletItem, type WalletKind } from '@passhold/core';
 import { useT } from '../i18n/react.js';
 import { EditScreen } from '../popup/EditScreen.js';
 import { ItemScreen } from '../popup/ItemScreen.js';
@@ -9,7 +9,7 @@ import { FolderFilter, foldersOf, shownFolder, unfiledCount } from '../ui/Folder
 import { useAction, useCopy } from '../ui/hooks.js';
 import { CheckIcon, CopyIcon, EditIcon, FingerprintIcon, FolderIcon, SearchIcon, StarIcon, UserIcon } from '../ui/icons.js';
 import { AddMenu, KindChips, type Shown } from '../ui/Kinds.js';
-import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext, type SharedVault } from '../ui/place.js';
+import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext, type ItemAddress, type SharedVault } from '../ui/place.js';
 import { FilesContext } from '../ui/Files.js';
 import { Button, Callout, cx } from '../ui/primitives.js';
 import { SiteMark } from '../ui/SiteMark.js';
@@ -49,18 +49,28 @@ export function PasswordsPanel(props: {
   onImport: () => void;
   onSaveKit: () => void;
   onSecurity: () => void;
-  /** An item to open as the page opens: one the popup sent here to attach a file to. */
-  opening?: string | null;
+  /** An item to open as the page opens, at the place the popup showed it: one sent here to attach a file to. */
+  opening?: ItemAddress | null;
 }) {
   const shared = useMemo(() => sharedVaults(props.data), [props.data]);
-  const [chosen, setChosen] = useState<VaultPlace | null>(() => (props.opening ? placeOf(props.data, props.opening) ?? null : null));
+  const [chosen, setChosen] = useState<VaultPlace | null>(() => props.opening?.place ?? null);
   // A shared vault gone from this browser leaves the vault's own shown.
   const place = shared.some((entry) => samePlace(entry.place, chosen)) ? chosen : null;
   return (
     <PlaceContext.Provider value={place}>
       <ViewOnlyContext.Provider value={viewOnlyAt(props.data, place)}>
         <FilesContext.Provider value={{ linked: props.linked, organiser: organiserAt(props.data, place), settings: true }}>
-          <PasswordsAt key={place ? `${place.orgId}:${place.vaultId}` : 'mine'} {...props} vault={props.data} data={atPlace(props.data, place)} shared={shared} place={place} onPlace={setChosen} />
+          <PasswordsAt
+            key={place ? `${place.orgId}:${place.vaultId}` : 'mine'}
+            {...props}
+            vault={props.data}
+            data={atPlace(props.data, place)}
+            shared={shared}
+            place={place}
+            onPlace={setChosen}
+            // Opened only where the popup showed it: a shared vault gone from here opens nothing in the vault's own.
+            opening={props.opening && samePlace(props.opening.place, place) ? props.opening.id : null}
+          />
         </FilesContext.Provider>
       </ViewOnlyContext.Provider>
     </PlaceContext.Provider>

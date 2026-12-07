@@ -1,10 +1,11 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { fileFits, SEND_FILES, type DeviceCredential, type LoginItem, type VaultData, type VaultSecret } from '@passhold/core';
+import { fileFits, liveLoginAt, SEND_FILES, type DeviceCredential, type LoginItem, type VaultData, type VaultPlace, type VaultSecret } from '@passhold/core';
 import { useT } from '../i18n/react.js';
 import { send, type SecurityKey, type SentView } from '../lib/messaging.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
 import { useAction, useCopy } from '../ui/hooks.js';
 import { sizeText } from '../ui/attachments.js';
+import type { ItemAddress } from '../ui/place.js';
 import { CheckIcon, CloseIcon, CopyIcon, UploadIcon } from '../ui/icons.js';
 import { Button, Callout, Spinner } from '../ui/primitives.js';
 import { useProof } from '../ui/Proof.js';
@@ -18,9 +19,10 @@ const FREE_LIFETIMES = [HOUR, 24 * HOUR, 7 * 24 * HOUR] as const;
 const OPENS = [1, 2, 5, 10] as const;
 
 /** The login to send a copy of: the vault's own, or a shared vault's. */
-function loginIn(data: VaultData, id: string | null): LoginItem | null {
-  if (!id) return null;
-  return [...data.items, ...data.families.flatMap((family) => family.vaults.flatMap((vault) => vault.items))].find((item) => item.id === id && item.deletedAt === null) ?? null;
+/** The login a Send was asked for, at the place the popup showed it (`itemAt`): never one found by its id elsewhere. */
+function loginIn(data: VaultData, item: ItemAddress | null): { login: LoginItem; place: VaultPlace | null } | null {
+  const login = item && liveLoginAt(data, item.place, item.id);
+  return login ? { login, place: item.place } : null;
 }
 
 /**
@@ -36,17 +38,17 @@ export function SendPanel({
   secret,
   device,
   keys,
-  itemId,
+  item,
 }: {
   data: VaultData;
   secret: VaultSecret;
   device: DeviceCredential | null;
   keys: SecurityKey[];
-  itemId: string | null;
+  item: ItemAddress | null;
 }) {
   const t = useT();
   const plan = usePlan();
-  const [copyOf, setCopyOf] = useState(() => loginIn(data, itemId));
+  const [copyOf, setCopyOf] = useState(() => loginIn(data, item));
   const proof = useProof({ secret, device, keys });
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
@@ -80,7 +82,8 @@ export function SendPanel({
         copyOf
           ? await send({
               type: 'send/create',
-              itemId: copyOf.id,
+              itemId: copyOf.login.id,
+              place: copyOf.place,
               proof: await proof.get(),
               labels: { username: t('item.username'), password: t('item.password'), website: t('item.website'), notes: t('item.notes') },
               ...terms,
@@ -137,7 +140,7 @@ export function SendPanel({
         <form onSubmit={submit}>
           <Section>
             {copyOf ? (
-              <Row label={t('send.copyOf', { name: copyOf.title || copyOf.username })} />
+              <Row label={t('send.copyOf', { name: copyOf.login.title || copyOf.login.username })} />
             ) : (
               <div className="px-4 py-3.5">
                 <label className="flex flex-col gap-1.5 text-[13px] font-medium">

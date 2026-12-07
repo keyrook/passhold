@@ -265,6 +265,7 @@ function SignIn({
   const [password, setPassword] = useState('');
   const [forgot, setForgot] = useState(false);
   const [needsRoot, setNeedsRoot] = useState(false);
+  const [confirmingRoot, setConfirmingRoot] = useState(false);
   // `next`: the code that making the account's root asks for, after the sign-in's.
   const [step, setStep] = useState<{ passkeys: boolean; next?: boolean } | null>(null);
   // What the sign-in asked for before its second step: a root to be made, with the old sheet or a new one.
@@ -298,11 +299,19 @@ function SignIn({
     );
   }
 
-  const go = async (makeRoot?: { recoveryKey?: string }, secondStep?: SecondStepAnswer) => {
+  const go = async (makeRoot?: { recoveryKey?: string }, secondStep?: SecondStepAnswer, confirmRoot?: { recoveryKey: string }) => {
     root.current = makeRoot;
-    const { recoveryKey } = await send({ type: 'account/signIn', email, password, ...(makeRoot ? { makeRoot } : {}), ...(secondStep ? { secondStep } : {}) });
+    const { recoveryKey } = await send({
+      type: 'account/signIn',
+      email,
+      password,
+      ...(makeRoot ? { makeRoot } : {}),
+      ...(secondStep ? { secondStep } : {}),
+      ...(confirmRoot ? { confirmRoot } : {}),
+    });
     setPassword('');
     setNeedsRoot(false);
+    setConfirmingRoot(false);
     setStep(null);
     if (recoveryKey) onKit(recoveryKey);
   };
@@ -312,6 +321,11 @@ function SignIn({
     if (refusal instanceof BackgroundError && refusal.key === 'error.accountNeedsRoot') {
       setStep(null);
       return setNeedsRoot(true);
+    }
+    // A root new to this vault: the sign-in waits for the recovery key, which alone confirms it.
+    if (refusal instanceof BackgroundError && refusal.key === 'error.accountRootConfirm' && !confirmingRoot) {
+      setStep(null);
+      return setConfirmingRoot(true);
     }
     if (refusal instanceof BackgroundError && refusal.key === 'error.secondStepAsked') return setStep((await send({ type: 'account/secondStepView' })) ?? { passkeys: false });
     if (refusal instanceof BackgroundError && refusal.key === 'error.secondStepNeeded' && root.current) {
@@ -348,6 +362,16 @@ function SignIn({
       <Section>
         <Card>
           <NeedsRoot submit={(recoveryKey) => go({ ...(recoveryKey ? { recoveryKey } : {}) }).catch(asked)} onCancel={() => setNeedsRoot(false)} />
+        </Card>
+      </Section>
+    );
+  }
+
+  if (confirmingRoot) {
+    return (
+      <Section>
+        <Card>
+          <ConfirmRoot submit={(recoveryKey) => go(undefined, undefined, { recoveryKey })} onCancel={() => setConfirmingRoot(false)} />
         </Card>
       </Section>
     );
@@ -418,6 +442,43 @@ export function NeedsRoot({ submit, onCancel }: { submit: (recoveryKey?: string)
           {busy ? t('account.signingIn') : key.trim() ? t('needsRoot.withSheet') : t('needsRoot.newSheet')}
         </Button>
         {/* The sign-in that found no root waits for this choice: not going on ends it. */}
+        <Button variant="ghost" disabled={busy} onClick={() => void send({ type: 'account/cancelRoot' }).finally(onCancel)}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/**
+ * A root new to this vault — the account's keys made again on another
+ * computer or on account.keyrook.com, or one a server hands over that this
+ * vault never had. The password opens an older root's wrap as readily as the
+ * newest, so only the recovery key typed here confirms it;
+ * the sign-in waits for it,
+ * and a key that does not open the root the password opened changes nothing.
+ */
+export function ConfirmRoot({ submit, onCancel }: { submit: (recoveryKey: string) => Promise<void>; onCancel: () => void }) {
+  const t = useT();
+  const [key, setKey] = useState('');
+  const { busy, error, run } = useAction();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && key.trim()) void run(() => submit(key.trim()));
+      }}
+      className="flex flex-col gap-3"
+      data-testid="confirm-root"
+    >
+      <Callout tone="info">{t('error.accountRootConfirm')}</Callout>
+      <Field label={t('account.recoveryKey')} autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono" value={key} onChange={(event) => setKey(event.target.value)} />
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={busy || !key.trim()}>
+          {busy ? t('account.signingIn') : t('provider.useThisKey')}
+        </Button>
+        {/* The sign-in waits for the key: not going on ends it. */}
         <Button variant="ghost" disabled={busy} onClick={() => void send({ type: 'account/cancelRoot' }).finally(onCancel)}>
           {t('common.cancel')}
         </Button>

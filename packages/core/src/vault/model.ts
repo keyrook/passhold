@@ -397,6 +397,13 @@ export interface AccountLink {
    * is no reason to forget. Absent until the root first changes here.
    */
   rootsLeft?: string[];
+  /**
+   * What this device vouches for of `productKey` (account/held.ts): absent on
+   * a link from before the root's word for each key, whose key is taken as
+   * this device's own until a date (`heldOf`). A key nobody vouches for is
+   * read with, and nothing is sealed under it or sent.
+   */
+  held?: HeldBinding;
   keyGeneration: number;
   rootGeneration: number;
   /**
@@ -472,6 +479,36 @@ export interface AccountLink {
    * again at the next sync rather than left taking room. Absent for none.
    */
   filesToDelete?: string[];
+}
+
+/** One link of a key's chain: the root's word for it, as `@keyrook/account`'s `KeyBinding` carries it. */
+export interface HeldChainLink {
+  generation: number;
+  value: string;
+  previous: string;
+  tag: string;
+}
+
+/**
+ * What a device keeps of the root's word for Passhold's key it holds, sealed
+ * with the vault beside the key. `vouched`: it made the key here, was handed
+ * it over a pairing the person confirmed, opened it from a box whose binding
+ * checked, or held it before this build. `generation`: recorded only from a
+ * binding checked or made (or, grandfathered, the one its old build stored);
+ * null for a key handed over whose binding is not checked yet. `chain`: every
+ * binding since the oldest key it keeps a check of, oldest first, the last
+ * naming the key. `replacedChecks`: the checks of the keys it replaced here,
+ * which open nothing and prove a forgotten row after a restore. `bound`: the
+ * root's word for the key is in `chain`, checked or made here.
+ */
+export interface HeldBinding {
+  vouched: boolean;
+  generation: number | null;
+  chain: HeldChainLink[];
+  replacedChecks: string[];
+  bound: boolean;
+  /** The key must be replaced before it is ever bound under its current root. */
+  mustReplace?: boolean;
 }
 
 export type SignInProvider = 'google' | 'github';
@@ -586,7 +623,13 @@ export type FamilyState =
   | { kind: 'open' }
   | { kind: 'waiting' }
   | { kind: 'needs-root' }
-  | { kind: 'compare'; accountId: string; memberKey: string; code: string };
+  /**
+   * `own`: the person's own key in the family is not the one this browser
+   * pinned (they made it again, or it is not theirs). They compare `code`
+   * with `accountId`, whom this browser pinned with `memberKey`; on a match,
+   * their own key `own` is trusted, never a key the server names after.
+   */
+  | { kind: 'compare'; accountId: string; memberKey: string; code: string; own?: string };
 
 /** Someone a family's roster stopped listing, as this browser last knew them: `email` empty and `name` null where it never did. */
 export interface FamilyDeparture {

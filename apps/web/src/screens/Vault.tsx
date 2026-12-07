@@ -9,6 +9,7 @@ import { EditScreen } from '../../../extension/src/popup/EditScreen.js';
 import { ItemScreen } from '../../../extension/src/popup/ItemScreen.js';
 import { WalletEditScreen, WalletItemScreen } from '../../../extension/src/popup/WalletScreens.js';
 import { FamilyNotices } from '../../../extension/src/ui/FamilyNotices.js';
+import { KeyNotices } from '../../../extension/src/ui/KeyNotices.js';
 import { FilesContext } from '../../../extension/src/ui/Files.js';
 import { FolderFilter, foldersOf, shownFolder, unfiledCount } from '../../../extension/src/ui/Folders.js';
 import { useAction, useCopy } from '../../../extension/src/ui/hooks.js';
@@ -109,7 +110,8 @@ export function VaultScreen({
     <RevealContext.Provider value={reveal}>
     <PlanContext.Provider value={status.plan}>
       <PlaceContext.Provider value={place}>
-        <ViewOnlyContext.Provider value={viewOnlyAt(vault, place)}>
+        {/* A key the account's root has not vouched for writes nothing here: every vault is shown as it is, unchanged (KeyNotices). */}
+        <ViewOnlyContext.Provider value={viewOnlyAt(vault, place) || status.account?.key !== 'bound'}>
           {/* Files are chosen here, in the page itself: nothing closes when a file chooser opens. */}
           <FilesContext.Provider value={{ linked: true, organiser: organiserAt(vault, place), settings: true }}>
             <div className="safe h-dvh print:h-auto print:p-0">
@@ -455,7 +457,8 @@ function List({
         {folders.length > 0 && <FolderFilter folders={folders} unfiled={unfiledCount(data)} value={folder} onChange={setFolder} />}
       </div>
       <div className="scrollarea min-h-0 flex-1 overflow-y-auto px-2 pb-4 pt-2">
-        {viewOnly && !query && (
+        {!query && <KeyNoticesAbove account={account} />}
+        {viewOnly && account.key === 'bound' && !query && (
           <div className="mx-1 mb-2" data-testid="view-only">
             <Callout tone="info">{t('family.viewOnly')}</Callout>
           </div>
@@ -890,6 +893,16 @@ function WithCopyBar({ copies, children }: { copies: (t: ReturnType<typeof useT>
           {copied && <p className="text-[12px] text-neutral-600 dark:text-neutral-400" role="status">{WORDS.copyNote}</p>}
         </footer>
       )}
+    </div>
+  );
+}
+
+/** Passhold's key, when the account's root has not vouched for it here, or the account asked for a new one. */
+function KeyNoticesAbove({ account }: { account: AccountView }) {
+  if (account.key === 'bound') return null;
+  return (
+    <div className="mx-1 mb-2">
+      <KeyNotices account={account} />
     </div>
   );
 }

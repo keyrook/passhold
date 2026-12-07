@@ -25,9 +25,11 @@
  * fingerprint opens the vault, a yes is the fingerprint's: what it hands back
  * must open its copy of the data key here, which no click can fake.
  */
-import { type ProductKey } from '@keyrook/account';
+import { deriveAccountKeys, openProductKey, prelogin, type ProductKey } from '@keyrook/account';
 import {
+  accountRootFor,
   createVault,
+  exportDataKey,
   fromBase64,
   newPairingKeys,
   planAllows,
@@ -39,6 +41,9 @@ import {
   type Plan,
   type SshSigner,
   type SshSignerResult,
+  heldAfter,
+  heldKeyOf,
+  heldOf,
   helloChallenge,
   helloSecret,
   importDataKey,
@@ -46,9 +51,11 @@ import {
   isPassholdError,
   isVaultFile,
   openWithDevice,
+  pinnedOf,
   PRODUCT,
   readPayload,
   recordsKey,
+  rootsOf,
   sealVault,
   sealWithDevice,
   toBase64,
@@ -80,6 +87,12 @@ export interface Kept {
   hello?: DeviceUnlock;
   /** Touch ID's, on a Mac. */
   touch?: TouchCopy;
+  /**
+   * When a build that binds Passhold's key first ran with this file: a key
+   * held from before is this computer's own only if that was before the date
+   * the build carries (`heldOf`). Never the server's clock.
+   */
+  firstRun?: number;
 }
 
 /**
@@ -174,7 +187,8 @@ function isKept(value: unknown): value is Kept {
     typeof kept.accountId === 'string' &&
     isVaultFile(kept.vault) &&
     (kept.hello === undefined || isDeviceUnlock(kept.hello)) &&
-    (kept.touch === undefined || isTouchCopy(kept.touch))
+    (kept.touch === undefined || isTouchCopy(kept.touch)) &&
+    (kept.firstRun === undefined || (typeof kept.firstRun === 'number' && Number.isFinite(kept.firstRun)))
   );
 }
 
@@ -193,6 +207,7 @@ export class DesktopVault extends WebVault {
   private typed: string | null = null;
   private saving: Promise<void> = Promise.resolve();
   private queued = false;
+  private binding: Promise<void> | null = null;
   /** Each SSH key's signer, made once per worker. */
   private signers = new Map<string, Promise<SshSignerResult>>();
   /** What its owner allowed until Passhold locks: gone with this worker. */
@@ -310,6 +325,11 @@ export class DesktopVault extends WebVault {
       parsed = null;
     }
     this.kept = isKept(parsed) ? parsed : null;
+    if (this.kept && this.kept.firstRun === undefined) {
+      // The first time this build reads a file kept by one before it: recorded now, once.
+      this.kept = { ...this.kept, firstRun: Date.now() };
+      await this.write();
+    }
     return this.kept;
   }
 
@@ -334,7 +354,7 @@ export class DesktopVault extends WebVault {
     }
     this.dataKey = made.dataKey;
     const vault = await sealVault({ ...made.file, passwordIs: 'account' }, made.dataKey, this.snapshot(open));
-    this.kept = { format: KEPT_FORMAT, version: KEPT_VERSION, email: this.session.email, accountId: this.session.accountId, vault };
+    this.kept = { format: KEPT_FORMAT, version: KEPT_VERSION, email: this.session.email, accountId: this.session.accountId, vault, firstRun: Date.now() };
     await this.write();
   }
 
@@ -372,6 +392,8 @@ export class DesktopVault extends WebVault {
     const link = data.account;
     if (!link?.productKey || !link.accountId || !link.tokens) throw new AppError('error.vaultCorrupt');
     const key = await importDataKey(link.productKey);
+    // What this computer vouches for of its key: what it kept, or a key held from before this build's date.
+    const held = heldOf(link, this.kept?.firstRun ?? Date.now());
     const productKey: ProductKey = {
       accountId: link.accountId,
       product: PRODUCT,
@@ -380,16 +402,25 @@ export class DesktopVault extends WebVault {
       root: link.root ?? '',
       rootGeneration: link.rootGeneration,
       sheetVerifiedAt: link.sheetVerifiedAt,
+      vouched: held?.vouched === true,
+      chain: held?.chain ?? [],
+      roots: rootsOf(link),
+      replacedChecks: held?.replacedChecks ?? [],
+      ...(held?.mustReplace ? { mustReplace: true } : {}),
     };
     const before = link.previousKey ? await importDataKey(link.previousKey) : null;
     this.session = { accessToken: link.tokens.accessToken, refreshToken: link.tokens.refreshToken, accountId: link.accountId, email: link.email, deviceId: link.deviceId, provider: link.provider };
     this.api = this.adapter();
+    if (held?.mustReplace) this.rememberReplaceDue(link.productKey);
     this.open = {
       productKey,
       records: await recordsKey(key),
-      previous: before ? { key: before, records: await recordsKey(before), keyGeneration: link.previousKeyGeneration ?? link.keyGeneration - 1 } : null,
+      previous: before ? { key: before, records: await recordsKey(before), keyGeneration: link.previousKeyGeneration ?? link.keyGeneration - 1, vouched: held?.vouched === true } : null,
       data,
       codes: null,
+      // Kept on this computer's disk, the key is one it vouches for, or it writes nothing until it does.
+      bound: held?.vouched === true,
+      replaceDue: held?.mustReplace === true,
     };
     this.dataKey = dataKey;
     this.options.emit({ event: 'changed' });
@@ -406,7 +437,59 @@ export class DesktopVault extends WebVault {
       if (isPassholdError(error) && error.code === 'wrongPassword') throw wrongPassword();
       throw error;
     }
-    return this.openFrom(opened.data, opened.dataKey);
+    const step = await this.openFrom(opened.data, opened.dataKey);
+    // At the first password unlock after this build, bind a grandfathered key this computer vouches for.
+    void this.bindAfterUnlock(password);
+    return step;
+  }
+
+  /**
+   * Binds a key this computer vouches for (e.g. held from before this build)
+   * on its first local unlock with the account's password: opens the root once
+   * and lets `openProductKey` make or check the binding, keeping the chain on disk.
+   */
+  bindAfterUnlock(password: string): Promise<void> {
+    this.binding ??= this.runBindAfterUnlock(password).finally(() => {
+      this.binding = null;
+    });
+    return this.binding;
+  }
+
+  private async runBindAfterUnlock(password: string): Promise<void> {
+    const open = this.open;
+    const link = open?.data.account;
+    if (!open || !link?.productKey || !link.accountId || !this.session) return;
+    const firstRun = this.kept?.firstRun ?? Date.now();
+    const before = heldOf(link, firstRun);
+    if (!before?.vouched || before.bound || before.mustReplace || open.replaceDue) return;
+    const api = this.api ?? this.adapter();
+    const previousProductKey = open.productKey;
+    try {
+      const kdf = await prelogin(this.options.baseUrl, link.email, this.options.fetcher);
+      const keys = await deriveAccountKeys(password, kdf);
+      const root = await accountRootFor(api, link.accountId, { keys });
+      const heldKey = await heldKeyOf(link, before);
+      const pinned = pinnedOf(link);
+      const opened = await openProductKey(api, {
+        accountId: link.accountId,
+        product: PRODUCT,
+        unlockWith: { root },
+        ...(heldKey ? { held: heldKey } : {}),
+        ...(pinned ? { pinned } : {}),
+      });
+      if (opened.status !== 'open' || this.open !== open || (await exportDataKey(opened.productKey.key)) !== link.productKey) return;
+      if (opened.mustReplace) this.flagReplaceDue(open);
+      await this.turn(previousProductKey)(async (data) => {
+        if (!data.account || data.account.productKey !== link.productKey) return { value: undefined };
+        const latestHeld = heldOf(data.account, firstRun);
+        const nextHeld = heldAfter(opened.productKey, opened.outcome, latestHeld);
+        const finalHeld = latestHeld?.mustReplace || open.replaceDue ? { ...nextHeld, mustReplace: true } : nextHeld;
+        open.productKey = finalHeld.mustReplace ? { ...opened.productKey, mustReplace: true } : opened.productKey;
+        return { data: { ...data, account: { ...data.account, held: finalHeld } }, value: undefined };
+      });
+    } catch {
+      // Offline or refused: tried again at the next unlock or sign-in.
+    }
   }
 
   /** The fingerprint's copy of the data key in this file: Touch ID's on a Mac, Windows Hello's on Windows. */
@@ -588,6 +671,8 @@ export class DesktopVault extends WebVault {
     if (!open || !this.session) return refusal('locked', 'Passhold is locked on this computer: unlock it there, or type the password here.');
     if (ask.v !== 1 || ask.ask !== 'unlock' || typeof ask.publicKey !== 'string' || !/^[A-Za-z0-9+/]{40,200}={0,2}$/.test(ask.publicKey)) return refusal('broken', 'Passhold did not understand this terminal’s question.');
     if (ask.accountId !== open.productKey.accountId) return refusal('otherAccount', 'Passhold on this computer is signed in to another account: type this account’s password.');
+    // A terminal takes what it is handed as the account's key: only one the root's word names, and none the account asked to replace.
+    if (!open.bound || open.replaceDue) return refusal('refused', 'Passhold on this computer cannot confirm this account’s key yet: type this account’s password here.');
     if (!(await this.allowed())) return refusal('plan', 'Unlocking the command line through Passhold is part of Premium, which this Keyrook account is not on.');
     return null;
   }

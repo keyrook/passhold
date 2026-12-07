@@ -45,7 +45,13 @@ export type ErrorCode =
   /** The alias service did not answer: offline, down, or too slow. */
   | 'aliasUnreachable'
   /** The alias service refused otherwise, or answered with no address Passhold can use. */
-  | 'aliasRefused';
+  | 'aliasRefused'
+  /** The key Keyrook's server handed over for Passhold is not one the account's root vouches for, or not this device's: nothing was taken. */
+  | 'keyRefused'
+  /** Passhold's key in the account is not confirmed by the account's root yet: nothing is sealed under it or sent. */
+  | 'keyUnconfirmed'
+  /** Passhold's key must be replaced, and the account's root is not open here: nothing is sent until it is. */
+  | 'keyReplaceDue';
 
 export class PassholdError extends Error {
   override readonly name = 'PassholdError';

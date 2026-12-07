@@ -34,6 +34,7 @@ export * from './account/family.js';
 export * from './account/round.js';
 export * from './account/kit.js';
 export * from './account/product.js';
+export * from './account/held.js';
 export * from './account/provider.js';
 export * from './account/passkey.js';
 export * from './account/paid.js';

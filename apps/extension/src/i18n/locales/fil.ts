@@ -223,12 +223,30 @@ export const dictionary: Dictionary = {
   'move.confirm':
     'Makikita ng lahat sa {family} ito sa {vault}, at maaari nila itong baguhin. Aalis ito sa sarili mong vault; mananatili sa dating lugar ang mga naunang password nito.',
   'move.do': 'Ilipat',
+  'key.unconfirmedTitle': 'Hindi pa nakukumpirma ang key ng vault na ito',
+  'key.unconfirmedBody': 'Buksan ang Passhold sa iyong computer o phone para kumpirmahin ito, o i-secure ang vault dito. Hanggang doon, walang mababago rito.',
+  'key.secureOffer': 'Kung hindi mo ginagamit ang Passhold saanman, i-secure ang vault na ito dito.',
+  'key.secure': 'I-secure ang vault na ito',
+  'key.secureBody': 'Gagawa ang Passhold dito ng bagong key, kinumpirma ng iyong account, at ililipat ang bawat item sa ilalim nito. I-type ang password ng iyong account o ang iyong recovery key.',
+  'key.secureEndsAgents': 'Ginagamit ng iyong mga agent ang lumang key. Tatapusin sila ng pag-secure dito: ang laman ng iyong mga agent vault ay papasok sa vault na ito, at kailangang i-enroll muli ang bawat machine.',
+  'key.secureEndsLink': 'Ginagamit ng link sa Keyrook Authenticator ang lumang key. Tatapusin ito ng pag-secure dito, at maaari mo itong i-on muli pagkatapos.',
+  'key.secureEndsLinkUnread': 'Hindi pinapayagan ng plan mo ang Passhold na makita kung naka-link ang vault na ito sa Keyrook Authenticator. Kung oo, tatapusin ng pag-secure dito ang link.',
+  'key.secureAndEnd': 'I-secure at tapusin',
+  'key.secureSkipped': {
+    one: 'Mga item na hindi nabuksan: {count}. Hindi ma-secure dito ang vault na ito, o maiiwan sila. Buksan ang Passhold kung saan ka naka-sign in.',
+    other: 'Mga item na hindi nabuksan: {count}. Hindi ma-secure dito ang vault na ito, o maiiwan sila. Buksan ang Passhold kung saan ka naka-sign in.',
+  },
+  'key.replaceTitle': 'Humingi ng bagong key ang iyong account',
+  'key.replaceBody': 'Walang mase-save hangga’t hindi ito ginagawa ng Passhold. I-type ang password ng iyong account o ang iyong recovery key.',
+  'key.replace': 'Gawin ang bagong key',
+  'key.usePassword': 'Gamitin na lang ang password ng account',
   'family.unlockTitle': 'Buksan ang shared vault ng {family} sa browser na ito',
   'family.unlockOnPage':
     'Buksan ang “Family” page sa account.keyrook.com, at ibigay doon ang iyong key sa pamilya sa Passhold.',
   'family.openPage': 'Buksan ang “Family” page',
   'family.keyChanged': 'Nagbago ang key ni {who} sa {family}',
   'family.newSender': 'Ang key ng {family} ay galing kay {who}, na hindi pa kilala ng browser na ito',
+  'family.ownKeyChanged': 'Ang key mo sa {family} ay hindi ang kilala ng browser na ito. Maghambing ng code kay {who} para matiyak na sa iyo ito',
   'family.keyChangedBody':
     'Wala munang kukunin ang Passhold mula sa kanila hangga’t hindi kayo nagkukumpara ng code. Tawagan o puntahan sila: pinipili nilang magkumpara ng code sa tabi ng pangalan mo sa “Family” page ng account.keyrook.com.',
   'family.showCode': 'Ipakita ang code',
@@ -1109,6 +1127,15 @@ export const dictionary: Dictionary = {
     'Hindi maipakita ng computer na ito na hawak nito ang key ng account. Mag-sign in muli gamit ang password o recovery key.',
   'error.accountRootChanged':
     'Napalitan sa ibang computer ang mga key ng account na ito. Mag-sign in sa computer kung saan naka-sign in pa ang Passhold, o simulan muli ang account.',
+  'error.accountRootConfirm': 'Bago sa browser na ito ang key ng account na ito. Mag-sign in gamit ang iyong recovery key para kumpirmahin ito.',
+  'error.keyRefused': 'Ang key na ipinadala ng Keyrook ay hindi sa account na ito ayon sa pagkakakilala ng Passhold, kaya walang nabuksan. Buksan ang Passhold kung saan ka naka-sign in.',
+  'error.keyUnconfirmed': 'Hindi pa nakukumpirma ang key ng vault na ito, kaya walang mababago. Buksan ang Passhold sa iyong computer o phone para kumpirmahin ito, o i-secure ang vault dito.',
+  'error.keyReplaceDue': 'Humingi ng bagong key ang iyong account. I-type ang password ng iyong account o recovery key para gawin ito bago magbago ng anuman.',
+  'error.keySecureSkipped': {
+    one: 'Mga item na hindi nabuksan: {count}. Hindi ma-secure dito ang vault na ito.',
+    other: 'Mga item na hindi nabuksan: {count}. Hindi ma-secure dito ang vault na ito.',
+  },
+  'error.keySecureEnds': 'Ginagamit ng mga agent o ng link sa Keyrook Authenticator ang key na ito. Tatapusin sila ng pag-secure nito dito: piliin ang “I-secure at tapusin”.',
   'error.accountKeyReplaced': 'Napalitan sa ibang computer ang key ng Passhold sa account na ito. Mag-sign in muli.',
   'error.accountSessionStolen':
     'Na-sign out ang computer na ito dahil ginamit ang session nito mula sa ibang lugar. Mag-sign in muli.',

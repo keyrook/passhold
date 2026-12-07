@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useState, type FormEvent } from 'react';
 import type { LoginItem } from '@passhold/core';
 import { useT } from '../i18n/react.js';
 import { send, type CodesView } from '../lib/messaging.js';
 import { useAction, useCopy } from '../ui/hooks.js';
 import { CheckIcon, CopyIcon, ExternalIcon, TimerIcon } from '../ui/icons.js';
+import { PlaceContext } from '../ui/place.js';
 import { usePlan } from '../ui/plan.js';
 import { Button, Callout } from '../ui/primitives.js';
 import { FieldRow } from './Fields.js';
@@ -31,10 +32,11 @@ export function Codes({ item, canAdd: canAddHere }: { item: LoginItem; canAdd: b
   const { copied, copy } = useCopy();
   const { busy, error, run } = useAction();
   const plan = usePlan();
+  const place = useContext(PlaceContext);
 
   useEffect(() => {
     let alive = true;
-    send({ type: 'codes/forLogin', id: item.id })
+    send({ type: 'codes/forLogin', id: item.id, place })
       .then((next) => alive && setView(next))
       .catch(() => alive && setView({ status: 'none' }));
     const tick = setInterval(() => setNow(Date.now()), 1000);
@@ -42,14 +44,14 @@ export function Codes({ item, canAdd: canAddHere }: { item: LoginItem; canAdd: b
       alive = false;
       clearInterval(tick);
     };
-  }, [item.id]);
+  }, [item.id, place]);
 
   // A code past its time: the next one is asked for.
   const stale = view?.status === 'open' && view.codes.some((code) => code.expiresAt <= now);
   useEffect(() => {
     if (!stale) return;
-    void send({ type: 'codes/forLogin', id: item.id }).then(setView, () => undefined);
-  }, [stale, item.id]);
+    void send({ type: 'codes/forLogin', id: item.id, place }).then(setView, () => undefined);
+  }, [stale, item.id, place]);
 
   if (!view || view.status === 'none') return null;
   // Codes held already show on any plan; the way to add one, which a paid plan
@@ -60,7 +62,7 @@ export function Codes({ item, canAdd: canAddHere }: { item: LoginItem; canAdd: b
     event.preventDefault();
     if (!setup.trim() || busy) return;
     void run(async () => {
-      setView(await send({ type: 'codes/add', id: item.id, setup }));
+      setView(await send({ type: 'codes/add', id: item.id, place, setup }));
       setSetup('');
       setAdding(false);
     });

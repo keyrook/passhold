@@ -7,7 +7,7 @@
  */
 import { PassholdError } from '../errors.js';
 import { planAllows, type Plan } from '../plan.js';
-import { detachFile, withoutFileKeys } from './attachments.js';
+import { detachFile, findAttachment, withoutFileKeys } from './attachments.js';
 import { emptyFamilyTrash, familyVault, inFamilyVault, moveToFamily, purgeFromFamily, readDeparture, type VaultPlace } from './family.js';
 import { renameFolder } from './folders.js';
 import {
@@ -24,7 +24,7 @@ import {
   updateLogin,
   updateSettings,
 } from './items.js';
-import type { CustomField, ImportedLogin, Items, LoginDraft, LoginItem, PasskeyFor, VaultData, VaultSettings, WalletDraft, WalletItem } from './model.js';
+import type { Attachment, CustomField, ImportedLogin, Items, LoginDraft, LoginItem, PasskeyFor, VaultData, VaultSettings, WalletDraft, WalletItem } from './model.js';
 import type { ItemVersion } from './versions.js';
 import {
   addWalletItem,
@@ -279,8 +279,36 @@ export function anyItem(data: VaultData, id: string): LoginItem | WalletItem | u
  * password included, into the family.
  */
 export function itemAt(data: VaultData, place: VaultPlace | null, id: string): LoginItem | WalletItem | undefined {
-  const held = place === null ? data : data.families.find((family) => family.orgId === place.orgId)?.vaults.find((vault) => vault.id === place.vaultId);
+  const held = itemsAt(data, place);
   return held?.items.find((item) => item.id === id) ?? held?.wallet.find((item) => item.id === id);
+}
+
+/** What one place holds: the vault's own (null), or one shared vault this vault has; nothing for any other. */
+function itemsAt(data: VaultData, place: VaultPlace | null): Items | undefined {
+  return place === null ? data : data.families.find((family) => family.orgId === place.orgId)?.vaults.find((vault) => vault.id === place.vaultId);
+}
+
+/** A live item at the place a screen shows (`itemAt`): one in the trash is not offered codes or files. */
+export function liveItemAt(data: VaultData, place: VaultPlace | null, id: string): LoginItem | WalletItem | undefined {
+  const item = itemAt(data, place, id);
+  return item && item.deletedAt === null ? item : undefined;
+}
+
+/** A live login at the place a screen shows (`itemAt`): what its 2FA codes are matched against. */
+export function liveLoginAt(data: VaultData, place: VaultPlace | null, id: string): LoginItem | undefined {
+  const login = itemsAt(data, place)?.items.find((item) => item.id === id);
+  return login && login.deletedAt === null ? login : undefined;
+}
+
+/**
+ * A file an item names, looked for at the place the screen shows and nowhere
+ * else (`itemAt`): an item of a shared vault given the id of one of this
+ * member's own, with a file of the same id, must not be handed this member's
+ * file's key — nor the other way round.
+ */
+export function fileAt(data: VaultData, place: VaultPlace | null, itemId: string, fileId: string): { item: LoginItem | WalletItem; file: Attachment } | null {
+  const held = itemsAt(data, place);
+  return held ? findAttachment(held, itemId, fileId) : null;
 }
 
 /**

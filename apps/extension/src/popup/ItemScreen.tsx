@@ -6,7 +6,7 @@ import { useT } from '../i18n/react.js';
 import { useAction, useCopy } from '../ui/hooks.js';
 import { BackIcon, CheckIcon, CopyIcon, EditIcon, ExternalIcon, EyeIcon, EyeOffIcon, ShareIcon, StarIcon, TrashIcon } from '../ui/icons.js';
 import { Button, Callout, cx } from '../ui/primitives.js';
-import { MoveToFamily, useChange, ViewOnlyContext, type SharedVault } from '../ui/place.js';
+import { itemAddress, MoveToFamily, PlaceContext, useChange, ViewOnlyContext, type SharedVault } from '../ui/place.js';
 import { sendShown, usePlan } from '../ui/plan.js';
 import { Codes } from './Codes.js';
 import { SiteMark } from '../ui/SiteMark.js';
@@ -37,6 +37,7 @@ export function ItemScreen({
   const t = useT();
   const change = useChange();
   const viewOnly = useContext(ViewOnlyContext);
+  const place = useContext(PlaceContext);
   const plan = usePlan();
   const [shown, setShown] = useState<string | null>(null);
   const { copied, copy } = useCopy();
@@ -71,7 +72,7 @@ export function ItemScreen({
             variant="ghost"
             aria-label={t('send.copy')}
             title={t('send.copy')}
-            onClick={() => currentHost().openSettings(`send=${encodeURIComponent(item.id)}`)}
+            onClick={() => currentHost().openSettings(`send=${itemAddress(item.id, place)}`)}
           >
             <ShareIcon className="h-[18px] w-[18px]" />
           </Button>

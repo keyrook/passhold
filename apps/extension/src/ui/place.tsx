@@ -58,6 +58,35 @@ export function sharedVaults(data: VaultData): SharedVault[] {
 
 export const samePlace = (a: VaultPlace | null, b: VaultPlace | null) => a?.orgId === b?.orgId && a?.vaultId === b?.vaultId;
 
+/** An item as the settings tab's address names it (`files=`, `send=`): its id, and the place its screen showed. */
+export interface ItemAddress {
+  id: string;
+  place: VaultPlace | null;
+}
+
+/**
+ * The address of an item at its place: `<id>`, or `<id>@<org>/<vault>` for a
+ * shared vault's. The id alone would be looked for in the vault's own first,
+ * and a shared item may carry the id of one of this vault's own (`itemAt`).
+ */
+export function itemAddress(id: string, place: VaultPlace | null): string {
+  return place ? `${encodeURIComponent(id)}@${encodeURIComponent(place.orgId)}/${encodeURIComponent(place.vaultId)}` : encodeURIComponent(id);
+}
+
+/** An address `itemAddress` made, read back; null for anything else. */
+export function readItemAddress(text: string): ItemAddress | null {
+  const [id, at, ...more] = text.split('@');
+  if (!id || more.length) return null;
+  try {
+    if (at === undefined) return { id: decodeURIComponent(id), place: null };
+    const [orgId, vaultId, ...rest] = at.split('/');
+    if (!orgId || !vaultId || rest.length) return null;
+    return { id: decodeURIComponent(id), place: { orgId: decodeURIComponent(orgId), vaultId: decodeURIComponent(vaultId) } };
+  } catch {
+    return null;
+  }
+}
+
 /** The vault as a screen of one place sees it: a shared vault's items in place of the vault's own. */
 export function atPlace(data: VaultData, place: VaultPlace | null): VaultData {
   if (!place) return data;

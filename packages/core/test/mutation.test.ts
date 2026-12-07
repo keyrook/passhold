@@ -18,7 +18,11 @@ import {
   createPasskey,
   emptyData,
   forEditing,
+  fileAt,
   itemAt,
+  liveItemAt,
+  liveLoginAt,
+  readPlace,
   isPassholdError,
   pageView,
   savePasskey,
@@ -159,6 +163,34 @@ describe('an item a page names, in the place it shows', () => {
     // A place that is not there holds nothing: never the vault's own instead.
     expect(itemAt(data, { orgId: place.orgId, vaultId: 'elsewhere' }, id)).toBeUndefined();
     expect(itemAt(data, { orgId: 'another-family', vaultId: place.vaultId }, id)).toBeUndefined();
+  });
+
+  it('hands a file’s key, a login for its codes or a Send, only at the place shown: a shared item under the id of one of the vault’s own gets none of its own', () => {
+    const { data: held, id } = collided();
+    const file = (key: string) => ({ id: 'file-1', key, name: 'deed.txt', type: 'text/plain', size: 10, addedAt: 1 });
+    const vault = held.families[0]!.vaults[0]!;
+    const data: VaultData = {
+      ...held,
+      items: [{ ...held.items[0]!, urls: ['https://bank.example.test'], attachments: [file('my-own-file-key')] }],
+      families: [{ ...held.families[0]!, vaults: [{ ...vault, items: [{ ...vault.items[0]!, urls: ['https://their.example.test'], attachments: [file('their-file-key')] }] }] }],
+    };
+    expect(fileAt(data, place, id, 'file-1')?.file.key).toBe('their-file-key');
+    expect(fileAt(data, null, id, 'file-1')?.file.key).toBe('my-own-file-key');
+    expect(fileAt(data, { orgId: place.orgId, vaultId: 'elsewhere' }, id, 'file-1')).toBeNull();
+    expect(liveLoginAt(data, place, id)?.urls).toEqual(['https://their.example.test']);
+    expect(liveLoginAt(data, null, id)?.password).toBe('my-Own-Pass-2!');
+    expect(liveLoginAt(data, { orgId: 'another-family', vaultId: place.vaultId }, id)).toBeUndefined();
+    // One in the trash is not offered either: not the one at the other place in its stead.
+    const trashed: VaultData = { ...data, families: [{ ...data.families[0]!, vaults: [{ ...data.families[0]!.vaults[0]!, items: [{ ...data.families[0]!.vaults[0]!.items[0]!, deletedAt: 5 }] }] }] };
+    expect(liveLoginAt(trashed, place, id)).toBeUndefined();
+    expect(liveItemAt(trashed, place, id)).toBeUndefined();
+    expect(liveItemAt(trashed, null, id)?.title).toBe('Mine');
+  });
+
+  it('reads a place a page sends only as null or a shared vault’s two ids', () => {
+    expect(readPlace(null)).toBeNull();
+    expect(readPlace({ orgId: 'o', vaultId: 'v', extra: 1 })).toEqual({ orgId: 'o', vaultId: 'v' });
+    for (const bad of [undefined, 'o/v', { orgId: 'o' }, { orgId: 1, vaultId: 'v' }, []]) expect(readPlace(bad)).toBeUndefined();
   });
 
   it('comes to its edit screen with its own values whole, and without the passwords it replaced or its versions', () => {

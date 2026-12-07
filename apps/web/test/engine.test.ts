@@ -153,8 +153,8 @@ describe.skipIf(!existsSync(KIT))('the web vault’s worker, on the account’s 
     expect((await next.ask<VaultStatus>({ type: 'vault/status' })).state).toBe('locked');
     const asked: Parameters<WebVault['answer']>[0][] = [
       { type: 'vault/mutate', mutation: { op: 'login/add', draft: { title: 'x', username: '', password: 'x', urls: [], notes: '' } } },
-      { type: 'files/open', itemId: owner.data.items[0]!.id, fileId: 'f' },
-      { type: 'codes/forLogin', id: owner.data.items[0]!.id },
+      { type: 'files/open', itemId: owner.data.items[0]!.id, place: null, fileId: 'f' },
+      { type: 'codes/forLogin', id: owner.data.items[0]!.id, place: null },
       { type: 'account/sync' },
     ];
     for (const request of asked) {

@@ -22,13 +22,18 @@ import {
   consoleSetCollectionAccess,
   consoleSignIn,
   createAccount,
+  beginLogin,
   createProviderAccount,
+  deriveAccountKeys,
+  openProductKey,
+  prelogin,
   providerSession,
   HttpSyncAdapter,
   namedClient,
   passwordKeys,
   PASSKEY_PRF_INPUT,
   startRegistration,
+  type AccountKeysResponse,
   type Fetcher,
   type LoginResponse,
   type Tokens,
@@ -408,11 +413,64 @@ describe.skipIf(!existsSync(KIT))('a family’s shared vaults, in the web vault'
     expect(await viewer.refused({ type: 'vault/mutate', mutation: { op: 'family/move', id: unlocked(await viewer.status()).data.items[0]!.id, place } })).toBe('error.viewOnly');
   });
 
-  it('never seals the person’s key to a family under the key it opened this sitting: a family it has no copy for opens once the account’s page gives Passhold one', async () => {
-    const minh = await passholdAccount('minh-later@example.test');
-    // Lan made her account on the account's page and joined there, before any Passhold had a key in it: her key to
-    // the family is sealed to the account's root alone.
-    const email = 'lan-later@example.test';
+  it('finds what a screen names at the place it shows: a shared item under the id of one of Alice’s own takes her file to the family, and hands back none of hers', async () => {
+    const minh = await passholdAccount('minh-at@example.test');
+    const alice = await passholdAccount('alice-at@example.test');
+    const proof = (email: string) => ({ email, password: PASSWORD });
+    const orgId = (await consoleCreateFamily(await pageSession(minh.email), page, { name: 'Home', collectionName: 'Shared', proof: proof(minh.email) })).org.id;
+    await (await pageSession(minh.email)).inviteToOrg(orgId, { email: alice.email, role: 'member' });
+    await consoleAcceptInvite(await pageSession(alice.email), page, { orgId, proof: proof(alice.email) });
+    await consoleConfirmMember(await pageSession(minh.email), page, { orgId, accountId: alice.id, proof: proof(minh.email), compare: async () => 'match' });
+    const minhTab = worker();
+    await minhTab.ask({ type: 'web/signIn', email: minh.email, password: PASSWORD });
+    const mine = unlocked(await minhTab.status());
+    const place = { orgId, vaultId: mine.data.families[0]!.vaults[0]!.id };
+    await minhTab.ask({ type: 'vault/mutate', mutation: { op: 'family/move', id: mine.data.items[0]!.id, place } });
+    await minhTab.ask({ type: 'account/sync' });
+    const id = unlocked(await minhTab.status()).data.families[0]!.vaults[0]!.items[0]!.id;
+
+    // A login of Alice's own under the shared one's id, sealed and sent from her browser: ids are unique in a place, not across them.
+    const own = addLogin(emptyData(), { title: 'Alice’s own', username: 'alice', password: 'own-Secret-8!', urls: ['https://own.example.test'], notes: '' }).data;
+    const plan = await planPush({ ...own, items: [{ ...own.items[0]!, id }] }, {}, await recordsKey(alice.made.productKey.key), 'browser');
+    await connect(browser, alice.made.session).push(plan.records);
+
+    const tab = worker();
+    await tab.ask({ type: 'web/signIn', email: alice.email, password: PASSWORD });
+    const both = unlocked(await tab.status()).data;
+    expect(both.items.find((item) => item.id === id)?.title).toBe('Alice’s own');
+    expect(both.families[0]!.vaults[0]!.items.find((item) => item.id === id)?.title).toBe('Bank');
+
+    // A file added on the shared item's screen goes to the shared item, in the family's store.
+    const store: typeof fetch = (input, init) => running.fetcherFrom(WEB)(String(input).replace(BASE, ''), init) as never;
+    const calls: FileCalls = {
+      beginFile: ({ id: fileId, size }) => tab.ask({ type: 'files/begin', itemId: id, place, id: fileId, size }),
+      finishFile: async (fileId) => (await tab.ask({ type: 'files/finish', id: fileId })) as never,
+      deleteFile: (fileId) => tab.ask({ type: 'files/cancel', id: fileId }),
+    };
+    const added = await storeFile(calls, { bytes: new TextEncoder().encode('the family’s lease'), name: 'lease.txt', type: 'text/plain', place }, store as never);
+    await tab.ask({ type: 'files/attach', id: added.id, key: added.key, name: added.name, fileType: added.type, size: added.size });
+    const after = unlocked(await tab.status()).data;
+    expect(after.families[0]!.vaults[0]!.items.find((item) => item.id === id)?.attachments?.map((file) => file.name)).toEqual(['lease.txt']);
+    expect(after.items.find((item) => item.id === id)?.attachments ?? []).toEqual([]);
+    const [kept] = await running.sql.query<{ org_id: string | null }>('SELECT org_id FROM files WHERE id = $1', [added.id]);
+    expect(kept!.org_id).toBe(orgId);
+
+    // Opened at its place; asked of Alice's own item under the same id, it is not there.
+    const opened = await tab.ask<OpenedFile>({ type: 'files/open', itemId: id, place, fileId: added.id });
+    expect(new TextDecoder().decode(await fetchFile(async () => ({ url: opened.url, size: opened.file.size, expiresAt: opened.expiresAt }), opened.file, store as never))).toBe('the family’s lease');
+    expect(await tab.refused({ type: 'files/open', itemId: id, place: null, fileId: added.id })).toBe('error.fileGone');
+    // A place that is not this vault's, or not a place at all, finds nothing: never the vault's own instead.
+    const elsewhere = { orgId, vaultId: 'elsewhere' };
+    expect(await tab.refused({ type: 'files/open', itemId: id, place: elsewhere, fileId: added.id })).toBe('error.fileGone');
+    expect(await tab.refused({ type: 'files/begin', itemId: id, place: elsewhere, id: 'f'.repeat(26), size: 100 })).toBe('error.itemNotFound');
+    expect(await tab.refused({ type: 'codes/forLogin', id, place: elsewhere })).toBe('error.itemNotFound');
+    expect(await tab.refused({ type: 'codes/forLogin', id, place: 'shared' as never })).toBe('error.itemNotFound');
+  });
+
+  /** Lan made her account on the account's page and joined Minh's family there, before any Passhold had a key in it: her key to the family is sealed to the account's root alone. */
+  async function lanInMinhsFamily(tag: string) {
+    const minh = await passholdAccount(`minh-${tag}@example.test`);
+    const email = `lan-${tag}@example.test`;
     await startRegistration('', email, page.fetcher);
     const lan = await consoleCreateAccount(page, { email, code: running.codeFor(email)!, password: PASSWORD, deviceId: 'page', deviceName: 'Chrome' }, (answer) => connect(page.fetcher, answer));
     const proof = (who: string) => ({ email: who, password: PASSWORD });
@@ -420,25 +478,53 @@ describe.skipIf(!existsSync(KIT))('a family’s shared vaults, in the web vault'
     await (await pageSession(minh.email)).inviteToOrg(orgId, { email, role: 'member' });
     await consoleAcceptInvite(await pageSession(email), page, { orgId, proof: proof(email) });
     await consoleConfirmMember(await pageSession(minh.email), page, { orgId, accountId: lan.session.account.id, proof: proof(minh.email), compare: async () => 'match' });
+    return { email, orgId, accountId: lan.session.account.id };
+  }
 
-    // Every member key the web vault would seal, under whatever key: the Passhold key a sitting opens is the one the
-    // server boxed for it, so one sealed here may be sealed under a key of the server's choosing.
-    const sealed: string[] = [];
-    const tab = worker(async (input, init) => {
+  /** The web vault's fetcher, with every member key it seals to a family noted, and what the server says of Passhold's key bent. */
+  function watched(sealed: string[], bend?: (keys: AccountKeysResponse) => AccountKeysResponse): Fetcher {
+    return async (input, init) => {
       const path = String(input).replace(BASE, '').split('?')[0]!;
       if (/^\/orgs\/[^/]+\/me\/boxes\//.test(path) && init?.method === 'PUT') sealed.push(path);
-      return web(input, init);
-    });
+      const answer = await web(input, init);
+      if (!bend || (init?.method ?? 'GET') !== 'GET' || path !== '/account/keys' || !answer.ok) return answer;
+      return new Response(JSON.stringify(bend((await answer.json()) as AccountKeysResponse)), { status: answer.status, headers: { 'content-type': 'application/json' } });
+    };
+  }
+
+  it('opens a family it has no copy for with the root the password opened, once, and seals its key only under a Passhold key the root vouches for', async () => {
+    const { email, orgId } = await lanInMinhsFamily('later');
+    // Her Passhold key is made at this sign-in and bound in the same request by the root her password opened: the
+    // root's word names it, so the family she joined is opened with that root and her key to it sealed under it.
+    const sealed: string[] = [];
+    const tab = worker(watched(sealed));
     await tab.ask({ type: 'web/signIn', email, password: PASSWORD });
-    expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'needs-root' }, vaults: [] }]);
-    // Asked to open the family with the account's password, the right one: refused, and nothing sealed.
-    // No page sends it any more: as a page that took over its renderer might.
+    expect(unlocked(await tab.status()).account?.key).toBe('bound');
+    expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'open' } }]);
+    expect(sealed).toEqual([`/orgs/${orgId}/me/boxes/passhold`]);
+    // No page asks to open a family with the password: one that took over its renderer might, and is refused.
     expect(await tab.refused({ type: 'family/unlock', orgId, password: PASSWORD } as unknown as Parameters<typeof tab.refused>[0])).toBe('error.unknown');
+    // The root is not held after the sitting opened: a later sync seals nothing more.
+    await tab.ask({ type: 'account/sync' });
+    expect(sealed).toHaveLength(1);
+  });
+
+  it('never seals the person’s key to a family under a Passhold key the root does not vouch for: the family waits for the account’s page', async () => {
+    const { email, orgId, accountId } = await lanInMinhsFamily('unbound');
+    // A Passhold browser made her key, bound by the root; the server hands the web vault that box without the binding.
+    const fromBrowser = namedClient(running.fetcherFrom(EXTENSION), 'passhold/0.3.0');
+    const keys = await deriveAccountKeys(PASSWORD, await prelogin('', email, fromBrowser));
+    const answer = (await beginLogin('', { email, authHash: keys.authHash, deviceId: 'lan-browser', deviceName: 'Passhold · test' }, fromBrowser)) as LoginResponse;
+    expect((await openProductKey(connect(fromBrowser, answer), { accountId, product: PRODUCT, unlockWith: { keys } })).status).toBe('joined');
+    const sealed: string[] = [];
+    const tab = worker(watched(sealed, (served) => ({ ...served, box: served.box && { ...served.box, binding: null, chain: [] } })));
+    await tab.ask({ type: 'web/signIn', email, password: PASSWORD });
+    expect(unlocked(await tab.status()).account?.key).toBe('unconfirmed');
+    expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'needs-root' }, vaults: [] }]);
     expect(sealed).toEqual([]);
-    expect(unlocked(await tab.status()).data.families).toMatchObject([{ state: { kind: 'needs-root' } }]);
 
     // The account's page gives Passhold her key: the vault opens the family at its next sync, sealing nothing itself.
-    expect(await consoleFamilyKeyToApps(await pageSession(email), page, { orgId, proof: proof(email) })).toEqual(['passhold']);
+    expect(await consoleFamilyKeyToApps(await pageSession(email), page, { orgId, proof: { email, password: PASSWORD } })).toEqual(['passhold']);
     await tab.ask({ type: 'account/sync' });
     expect(unlocked(await tab.status()).data.families).toMatchObject([{ orgId, state: { kind: 'open' } }]);
     expect(sealed).toEqual([]);
@@ -477,7 +563,7 @@ describe.skipIf(!existsSync(KIT))('what a paid plan adds, in the web vault', () 
     const store: typeof fetch = (input, init) => running.fetcherFrom(WEB)(String(input).replace(BASE, ''), init) as never;
     // As the page does it (ui/attachments.ts): the worker makes every call to the account, the page moves the bytes.
     const calls: FileCalls = {
-      beginFile: ({ id, size }) => tab.ask({ type: 'files/begin', itemId, id, size }),
+      beginFile: ({ id, size }) => tab.ask({ type: 'files/begin', itemId, place: null, id, size }),
       finishFile: async (id) => (await tab.ask({ type: 'files/finish', id })) as never,
       deleteFile: (id) => tab.ask({ type: 'files/cancel', id }),
     };
@@ -487,7 +573,7 @@ describe.skipIf(!existsSync(KIT))('what a paid plan adds, in the web vault', () 
     const shown = unlocked(await tab.status()).data.items[0]!;
     // The page is handed the file by name, never its key.
     expect(shown.attachments?.map((file) => [file.name, file.key])).toEqual([['deed.txt', '']]);
-    const opened = await tab.ask<OpenedFile>({ type: 'files/open', itemId, fileId: added.id });
+    const opened = await tab.ask<OpenedFile>({ type: 'files/open', itemId, place: null, fileId: added.id });
     expect(new TextDecoder().decode(await fetchFile(async () => ({ url: opened.url, size: opened.file.size, expiresAt: opened.expiresAt }), opened.file, store as never))).toBe('the deed to the house');
     await tab.ask({ type: 'vault/mutate', mutation: { op: 'file/detach', id: itemId, fileId: added.id } });
     await tab.ask({ type: 'account/sync' });
@@ -502,6 +588,6 @@ describe.skipIf(!existsSync(KIT))('what a paid plan adds, in the web vault', () 
     await tab.ask({ type: 'web/signIn', email: owner.email, password: PASSWORD });
     const id = unlocked(await tab.status()).data.items[0]!.id;
     // Nobody turned the link on: it is turned on on the account's page alone.
-    expect(await tab.ask<CodesView>({ type: 'codes/forLogin', id })).toEqual({ status: 'off' });
+    expect(await tab.ask<CodesView>({ type: 'codes/forLogin', id, place: null })).toEqual({ status: 'off' });
   });
 });

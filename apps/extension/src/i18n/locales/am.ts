@@ -223,12 +223,30 @@ export const dictionary: Dictionary = {
   'move.confirm':
     'በ{family} ያሉ ሁሉ በ{vault} ውስጥ ያዩታል፤ መቀየርም ይችላሉ። ከእርስዎ ካዝና ይወጣል፤ የቀድሞ የይለፍ ቃሎቹ ግን ይቀራሉ።',
   'move.do': 'ውሰድ',
+  'key.unconfirmedTitle': 'የዚህ ማስቀመጫ ቁልፍ ገና አልተረጋገጠም',
+  'key.unconfirmedBody': 'ለማረጋገጥ Passholdን በኮምፒውተርዎ ወይም በስልክዎ ይክፈቱ፣ ወይም ማስቀመጫውን እዚህ ያስጠብቁ። እስከዚያ ድረስ እዚህ ምንም ሊቀየር አይችልም።',
+  'key.secureOffer': 'Passholdን ሌላ ቦታ የማይጠቀሙ ከሆነ ይህን ማስቀመጫ እዚህ ያስጠብቁ።',
+  'key.secure': 'ይህን ማስቀመጫ ያስጠብቁ',
+  'key.secureBody': 'Passhold እዚህ በመለያዎ የተረጋገጠ አዲስ ቁልፍ ይሠራል፣ እና እያንዳንዱን ንጥል ወደ እሱ ያዛውራል። የመለያዎን የይለፍ ቃል ወይም የመልሶ ማግኛ ቁልፍዎን ይተይቡ።',
+  'key.secureEndsAgents': 'ወኪሎችዎ የድሮውን ቁልፍ ይጠቀማሉ። እዚህ ማስጠበቅ ያቆማቸዋል፦ የወኪል ማስቀመጫዎችዎ የያዙት ወደዚህ ማስቀመጫ ይመጣል፣ እና እያንዳንዱ ማሽን እንደገና መመዝገብ አለበት።',
+  'key.secureEndsLink': 'ከKeyrook Authenticator ጋር ያለው ግንኙነት የድሮውን ቁልፍ ይጠቀማል። እዚህ ማስጠበቅ ያቆመዋል፣ ከዚያ በኋላ እንደገና ማብራት ይችላሉ።',
+  'key.secureEndsLinkUnread': 'የእርስዎ ዕቅድ ይህ ቮልት ከKeyrook Authenticator ጋር የተገናኘ መሆኑን Passhold እንዲያይ አይፈቅድም። ከተገናኘ፣ እዚህ ማስጠበቅ ግንኙነቱን ያቆመዋል።',
+  'key.secureAndEnd': 'አስጠብቅና አቁም',
+  'key.secureSkipped': {
+    one: 'ያልተከፈቱ ንጥሎች፦ {count}። ይህ ማስቀመጫ እዚህ ሊጠበቅ አይችልም፣ አለበለዚያ እነሱ ይቀራሉ። Passhold በገቡበት ቦታ ይክፈቱት።',
+    other: 'ያልተከፈቱ ንጥሎች፦ {count}። ይህ ማስቀመጫ እዚህ ሊጠበቅ አይችልም፣ አለበለዚያ እነሱ ይቀራሉ። Passhold በገቡበት ቦታ ይክፈቱት።',
+  },
+  'key.replaceTitle': 'መለያዎ አዲስ ቁልፍ ጠይቋል',
+  'key.replaceBody': 'Passhold እስኪሠራው ድረስ ምንም አይቀመጥም። የመለያዎን የይለፍ ቃል ወይም የመልሶ ማግኛ ቁልፍዎን ይተይቡ።',
+  'key.replace': 'አዲሱን ቁልፍ ሥራ',
+  'key.usePassword': 'በምትኩ የመለያውን የይለፍ ቃል ይጠቀሙ',
   'family.unlockTitle': 'የ{family} የተጋራ ካዝና በዚህ አሳሽ ላይ ይክፈቱ',
   'family.unlockOnPage':
     'በaccount.keyrook.com ላይ የ“Family” ገጽን ይክፈቱ፤ እዚያም ለቤተሰቡ ያለዎትን ቁልፍ ለPasshold ይስጡ።',
   'family.openPage': 'የቤተሰብ ገጽን ክፈት',
   'family.keyChanged': 'የ{who} ቁልፍ በ{family} ተቀይሯል',
   'family.newSender': 'የ{family} ቁልፍ ከ{who} መጣ፤ ይህ አሳሽ እስካሁን አያውቃቸውም',
+  'family.ownKeyChanged': 'በ{family} ውስጥ ያለው ቁልፍዎ ይህ አሳሽ የሚያውቀው አይደለም። የእርስዎ መሆኑን ለማረጋገጥ ከ{who} ጋር ኮድ ያነጻጽሩ',
   'family.keyChangedBody':
     'ሁለታችሁ ኮድ እስካነጻጸራችሁ ድረስ Passhold ከእነሱ ምንም አይወስድም። ደውሉላቸው ወይም ተገናኙ፤ በaccount.keyrook.com ላይ በ“Family” ገጽ ላይ ከስምዎ ቀጥሎ ኮዶችን ለማነጻጸር ይመርጣሉ።',
   'family.showCode': 'ኮዱን አሳይ',
@@ -1107,6 +1125,15 @@ export const dictionary: Dictionary = {
     'ይህ ኮምፒውተር የመለያውን ቁልፍ እንደያዘ ማሳየት አልቻለም። በይለፍ ቃሉ ወይም በመልሶ ማግኛ ቁልፉ እንደገና ይግቡ።',
   'error.accountRootChanged':
     'የዚህ መለያ ቁልፎች በሌላ ኮምፒውተር ተተክተዋል። Passhold አሁንም የገባበት ኮምፒውተር ላይ ይግቡ፣ ወይም መለያውን ከመጀመሪያ ይጀምሩ።',
+  'error.accountRootConfirm': 'የዚህ መለያ ቁልፍ ለዚህ አሳሽ አዲስ ነው። ለማረጋገጥ በመልሶ ማግኛ ቁልፍዎ ይግቡ።',
+  'error.keyRefused': 'Keyrook የላከው ቁልፍ Passhold እንደሚያውቀው የዚህ መለያ አይደለም፣ ስለዚህ ምንም አልተከፈተም። Passhold በገቡበት ቦታ ይክፈቱት።',
+  'error.keyUnconfirmed': 'የዚህ ማስቀመጫ ቁልፍ ገና አልተረጋገጠም፣ ስለዚህ ምንም ሊቀየር አይችልም። ለማረጋገጥ Passholdን በኮምፒውተርዎ ወይም በስልክዎ ይክፈቱ፣ ወይም ማስቀመጫውን እዚህ ያስጠብቁ።',
+  'error.keyReplaceDue': 'መለያዎ አዲስ ቁልፍ ጠይቋል። ማንኛውንም ነገር ከመቀየርዎ በፊት እሱን ለመሥራት የመለያዎን የይለፍ ቃል ወይም የመልሶ ማግኛ ቁልፍ ይተይቡ።',
+  'error.keySecureSkipped': {
+    one: 'ያልተከፈቱ ንጥሎች፦ {count}። ይህ ማስቀመጫ እዚህ ሊጠበቅ አይችልም።',
+    other: 'ያልተከፈቱ ንጥሎች፦ {count}። ይህ ማስቀመጫ እዚህ ሊጠበቅ አይችልም።',
+  },
+  'error.keySecureEnds': 'ወኪሎች ወይም ከKeyrook Authenticator ጋር ያለው ግንኙነት ይህን ቁልፍ ይጠቀማሉ። እዚህ ማስጠበቅ ያቆማቸዋል፦ «አስጠብቅና አቁም»ን ይምረጡ።',
   'error.accountKeyReplaced': 'በዚህ መለያ ያለው የPasshold ቁልፍ በሌላ ኮምፒውተር ተተክቷል። እንደገና ይግቡ።',
   'error.accountSessionStolen': 'ክፍለ ጊዜው ከሌላ ቦታ ስለተጠቀመበት ይህ ኮምፒውተር ወጥቷል። እንደገና ይግቡ።',
   'error.accountOld':

@@ -1,5 +1,20 @@
 # Passhold CLI: changes
 
+## 0.7.2
+
+- **Passhold's key taken on your account's word:** the terminal now takes
+  Passhold's key only when your Keyrook account's own key has vouched for it,
+  or when this terminal already held it. A key the server hands over that the
+  account never vouched for is refused, and nothing is opened.
+- **Read only until the key is confirmed:** a key with no word of the
+  account's yet is used to read and never to write. `create`, `edit`,
+  `delete` and the agents' commands say so and send you to a Passhold
+  browser, where the key is confirmed or secured; reading works as before.
+- **A key the account asked to replace writes nothing** until a Passhold
+  browser has made the new one.
+- `passhold unlock` through Passhold for desktop checks the account keys this
+  terminal has moved off as well, and refuses an older one.
+
 ## 0.7.1
 
 - **A browser's key only from the browser whose code you checked:**

@@ -63,6 +63,15 @@ export interface StoredAccount {
    * replaying the root from before a leak.
    */
   rootsLeft?: string[];
+  /**
+   * The key this terminal vouches for: its digest, and the generation a
+   * binding it checked named — never the key itself, which is kept only while
+   * unlocked. A key the root's word checks for, or one handed over by a
+   * Passhold that vouches for it, is recorded; after that, another key is
+   * taken only through the chain from this one, or under a root confirmed
+   * here just now. Until there is one, every unlock is a first sign-in.
+   */
+  held?: StoredHeld;
   /** Passhold's current key generation in this account (1+). */
   keyGeneration?: number;
   /** Previous Passhold key (raw base64) kept while moving agents after a key replacement. */
@@ -92,6 +101,21 @@ export interface Unlocked {
   /** Key generation of `productKey`, when known. */
   keyGeneration?: number;
   expiresAt: number;
+  /**
+   * Whether this terminal vouches for `productKey`: a key the box alone gave,
+   * with no word of the root's for it, is read with and never written under.
+   * Sealed with the unlock; an unlock made before this build says nothing,
+   * and writes nothing until the next.
+   */
+  bound?: boolean;
+}
+
+/** What this terminal keeps of the key it vouches for: `productKeyDigest`, the generation a binding it checked named, the root under which it was vouched, and whether replacement was required. */
+export interface StoredHeld {
+  digest: string;
+  generation: number | null;
+  root?: string;
+  mustReplace?: boolean;
 }
 
 interface StoredSession {

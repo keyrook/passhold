@@ -629,7 +629,7 @@ async function command(context: Context): Promise<number> {
         return 0;
       }
       if (!which) throw new CliError(verb === 'add' ? 'Say which file: passhold file add <item> <path>' : `Say which file: passhold file ${verb} <item> <file>`);
-      const { api } = await account.paid(unlocked);
+      const { api } = await account.paid(unlocked, { reads: verb === 'get' });
       if (verb === 'add') {
         const size = statSync(which).size;
         if (!fileFits(size)) throw new CliError('That file is too large: Passhold keeps files of up to 500 MB.');
@@ -798,7 +798,7 @@ async function command(context: Context): Promise<number> {
       const { data, unlocked } = await open(reachesShared([target]));
       const item = itemNamed(data, target);
       if (!isLogin(item)) throw new CliError('A 2FA code goes with a login.');
-      const { api, productKey } = await account.paid(unlocked);
+      const { api, productKey } = await account.paid(unlocked, { reads: true });
       const linked = await readLinkedCodes(api, productKey);
       if (linked.status === 'off') throw new CliError('Passhold and Keyrook Authenticator are not linked. Link them on account.keyrook.com/#links.');
       if (linked.status === 'premium') throw new CliError('2FA codes in Passhold are part of Premium. Every code is still in Keyrook Authenticator.');

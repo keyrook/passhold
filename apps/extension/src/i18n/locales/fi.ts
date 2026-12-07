@@ -223,12 +223,30 @@ export const dictionary: Dictionary = {
   'move.confirm':
     'Kaikki perheessä {family} näkevät sen kohteessa {vault} ja voivat muuttaa sitä. Se poistuu omasta holvistasi; sen aiemmat salasanat jäävät sinne.',
   'move.do': 'Siirrä',
+  'key.unconfirmedTitle': 'Tämän holvin avainta ei ole vielä vahvistettu',
+  'key.unconfirmedBody': 'Avaa Passhold tietokoneellasi tai puhelimellasi vahvistaaksesi sen, tai suojaa holvi tässä. Siihen asti täällä ei voi muuttaa mitään.',
+  'key.secureOffer': 'Jos et käytä Passholdia missään muualla, suojaa tämä holvi tässä.',
+  'key.secure': 'Suojaa tämä holvi',
+  'key.secureBody': 'Passhold tekee tässä uuden avaimen, jonka tilisi vahvistaa, ja siirtää kaikki kohteet sen alle. Kirjoita tilisi salasana tai palautusavaimesi.',
+  'key.secureEndsAgents': 'Agenttisi käyttävät vanhaa avainta. Suojaaminen tässä lopettaa ne: agenttiholviesi sisältö tulee tähän holviin, ja jokainen kone on rekisteröitävä uudelleen.',
+  'key.secureEndsLink': 'Yhteys Keyrook Authenticatoriin käyttää vanhaa avainta. Suojaaminen tässä lopettaa sen, ja voit ottaa sen myöhemmin uudelleen käyttöön.',
+  'key.secureEndsLinkUnread': 'Tilauksesi ei anna Passholdin nähdä, onko tämä holvi yhdistetty Keyrook Authenticatoriin. Jos on, suojaaminen tässä lopettaa yhteyden.',
+  'key.secureAndEnd': 'Suojaa ja lopeta',
+  'key.secureSkipped': {
+    one: 'Kohteita, jotka eivät auenneet: {count}. Tätä holvia ei voi suojata tässä, muuten ne jäisivät jälkeen. Avaa Passhold siellä, missä olet kirjautuneena.',
+    other: 'Kohteita, jotka eivät auenneet: {count}. Tätä holvia ei voi suojata tässä, muuten ne jäisivät jälkeen. Avaa Passhold siellä, missä olet kirjautuneena.',
+  },
+  'key.replaceTitle': 'Tilisi pyysi uutta avainta',
+  'key.replaceBody': 'Mitään ei tallenneta ennen kuin Passhold tekee sen. Kirjoita tilisi salasana tai palautusavaimesi.',
+  'key.replace': 'Tee uusi avain',
+  'key.usePassword': 'Käytä sen sijaan tilin salasanaa',
   'family.unlockTitle': 'Avaa perheen {family} jaettu holvi tässä selaimessa',
   'family.unlockOnPage':
     'Avaa ”Family”-sivu osoitteessa account.keyrook.com ja anna perheesi avain Passholdille siellä.',
   'family.openPage': 'Avaa ”Family”-sivu',
   'family.keyChanged': 'Henkilön {who} avain perheessä {family} on vaihtunut',
   'family.newSender': 'Perheen {family} avain tuli henkilöltä {who}, jota tämä selain ei vielä tunne',
+  'family.ownKeyChanged': 'Avaimesi perheessä {family} ei ole se, jonka tämä selain tuntee. Vertaa koodia henkilön {who} kanssa varmistaaksesi, että se on sinun',
   'family.keyChangedBody':
     'Passhold ei ota häneltä mitään, ennen kuin te molemmat vertaatte koodia. Soita tai tapaa hänet: hän valitsee vertaamaan koodeja nimesi vierestä sivulla ”Family” osoitteessa account.keyrook.com.',
   'family.showCode': 'Näytä koodi',
@@ -1111,6 +1129,15 @@ export const dictionary: Dictionary = {
     'Tämä tietokone ei voinut näyttää, että sillä on tilin avain. Kirjaudu uudelleen salasanalla tai palautusavaimella.',
   'error.accountRootChanged':
     'Tämän tilin avaimet vaihdettiin toisella tietokoneella. Kirjaudu tietokoneella, jossa Passhold on yhä kirjautuneena, tai aloita tili alusta.',
+  'error.accountRootConfirm': 'Tämän tilin avain on uusi tälle selaimelle. Vahvista se kirjautumalla palautusavaimellasi.',
+  'error.keyRefused': 'Keyrookin lähettämä avain ei ole tämän tilin avain sellaisena kuin Passhold sen tuntee, joten mitään ei avattu. Avaa Passhold siellä, missä olet kirjautuneena.',
+  'error.keyUnconfirmed': 'Tämän holvin avainta ei ole vielä vahvistettu, joten mitään ei voi muuttaa. Avaa Passhold tietokoneellasi tai puhelimellasi vahvistaaksesi sen, tai suojaa holvi tässä.',
+  'error.keyReplaceDue': 'Tilisi pyysi uutta avainta. Kirjoita tilisi salasana tai palautusavaimesi tehdäksesi sen ennen kuin muutat mitään.',
+  'error.keySecureSkipped': {
+    one: 'Kohteita, jotka eivät auenneet: {count}. Tätä holvia ei voi suojata tässä.',
+    other: 'Kohteita, jotka eivät auenneet: {count}. Tätä holvia ei voi suojata tässä.',
+  },
+  'error.keySecureEnds': 'Agentit tai yhteys Keyrook Authenticatoriin käyttävät tätä avainta. Sen suojaaminen tässä lopettaa ne: valitse ”Suojaa ja lopeta”.',
   'error.accountKeyReplaced': 'Passholdin avain tällä tilillä vaihdettiin toisella tietokoneella. Kirjaudu uudelleen.',
   'error.accountSessionStolen': 'Tämä tietokone kirjattiin ulos, koska sen istuntoa käytettiin muualta. Kirjaudu uudelleen.',
   'error.accountOld':

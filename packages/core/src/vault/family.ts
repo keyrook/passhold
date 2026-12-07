@@ -82,6 +82,14 @@ export function everyItem(data: VaultData): VaultData {
 }
 
 /** Where the item with that id is: the vault's own (null), or the shared vault holding it. */
+/** A place as a page sends it: null, the vault's own; a shared vault's two ids; undefined for anything else. */
+export function readPlace(value: unknown): VaultPlace | null | undefined {
+  if (value === null) return null;
+  const place = value as Partial<VaultPlace> | undefined;
+  if (typeof place?.orgId !== 'string' || typeof place.vaultId !== 'string') return undefined;
+  return { orgId: place.orgId, vaultId: place.vaultId };
+}
+
 export function placeOf(data: VaultData, id: string): VaultPlace | null | undefined {
   if ([...data.items, ...data.wallet].some((item) => item.id === id)) return null;
   for (const family of data.families) {

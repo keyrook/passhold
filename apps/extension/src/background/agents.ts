@@ -73,6 +73,7 @@ import {
   type NoteItem,
   type SshKeyItem,
   type StoredAgentsState,
+  type VaultData,
   type WalletItem,
 } from '@passhold/core';
 import { fail } from '../i18n/errors.js';
@@ -91,6 +92,8 @@ export interface AgentWorkerContext {
   deviceId: string;
   stored: StoredAgentsState | undefined;
   save: (agents: StoredAgentsState, options?: { clearMove?: boolean }) => Promise<void>;
+  /** Re-checked right before sealing or sending an agent write so a key flagged mid-flight never writes. */
+  assertWritable?: () => void | Promise<void>;
 }
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -286,6 +289,7 @@ export async function agentsView(ctx: AgentWorkerContext): Promise<AgentsOvervie
 export async function agentsTurnOn(ctx: AgentWorkerContext): Promise<AgentsOverview> {
   const opened = await openOrRecoverAgents(ctx.api, ctx.productKey, ctx.stored, { previous: ctx.previous, autoMove: false });
   if (opened.status === 'not-offered') fail('error.agentNotOffered');
+  if (opened.status === 'off') await ctx.assertWritable?.();
   const trusted = opened.status === 'off' ? await turnOnAgents(ctx.api, ctx.productKey) : await openTrusted(ctx);
   await ctx.save(toStoredAgentsState(trusted, ctx.stored));
   return buildOverview(ctx, trusted);
@@ -293,6 +297,7 @@ export async function agentsTurnOn(ctx: AgentWorkerContext): Promise<AgentsOverv
 
 export async function agentsCreateVault(ctx: AgentWorkerContext, name: string): Promise<AgentsOverview> {
   const trusted = await openTrusted(ctx);
+  await ctx.assertWritable?.();
   const made = await createAgentVault(ctx.api, trusted, ctx.productKey, name.trim());
   const next = await openAgents(ctx.api, ctx.productKey, made.checkpoint);
   await ctx.save(toStoredAgentsState(next, ctx.stored));
@@ -315,6 +320,7 @@ export async function agentsPutItem(
     current = synced.items.find((entry) => entry.item === itemId) ?? null;
     if (!current) fail('error.itemNotFound');
   }
+  await ctx.assertWritable?.();
   const saved = await putAgentItem(ctx.api, trusted, ctx.productKey, vault, current, value);
   const vaultNames = new Map(vaults.map((v) => [v.id, v.name]));
   const updated = await refreshEditedAgentItemGrants(ctx.api, trusted, ctx.productKey, vault, current, saved.item, {
@@ -687,13 +693,33 @@ export async function readArchivedAgentsToVault(
   accountId: string,
   oldKey: CryptoKey,
 ): Promise<{ items: LoginItem[]; wallet: WalletItem[] }> {
+  const archived = await openArchivedAgents(api, archive, accountId, oldKey).catch(() => null);
+  if (!archived) return { items: [], wallet: [] };
+  const read: { folder: string; records: AgentItem<AgentItemValue>[] }[] = [];
+  for (const vault of archived.vaults) read.push({ folder: vault.name, records: await readArchivedAgentVault<AgentItemValue>(api, archived, vault) });
+  return agentItemsToVault(read);
+}
+
+/**
+ * Every item the agent vaults hold now, read with the key they are under, as
+ * the person's own items: what "Secure and end" brings across before it ends
+ * the agents. One that cannot be read stops it, before anything is ended.
+ */
+export async function readAgentsToVault(api: HttpSyncAdapter, productKey: ProductKey): Promise<{ items: LoginItem[]; wallet: WalletItem[] }> {
+  const trusted = await openAgents(api, productKey, null);
+  const read: { folder: string; records: AgentItem<AgentItemValue>[] }[] = [];
+  for (const vault of await openAgentVaults(api, trusted, productKey)) {
+    read.push({ folder: vault.name, records: (await syncAgentVault<AgentItemValue>(api, trusted, productKey, vault)).items });
+  }
+  return agentItemsToVault(read);
+}
+
+/** Agent vaults' records as the vault's own items, each in a folder named after its agent vault. */
+function agentItemsToVault(read: { folder: string; records: AgentItem<AgentItemValue>[] }[]): { items: LoginItem[]; wallet: WalletItem[] } {
   const items: LoginItem[] = [];
   const wallet: WalletItem[] = [];
-  const archived = await openArchivedAgents(api, archive, accountId, oldKey).catch(() => null);
-  if (!archived) return { items, wallet };
   const now = Date.now();
-  for (const vault of archived.vaults) {
-    const records = await readArchivedAgentVault<AgentItemValue>(api, archived, vault);
+  for (const { folder, records } of read) {
     for (const record of records) {
       if (record.deleted || !record.value) continue;
       const val = record.value;
@@ -705,7 +731,7 @@ export async function readArchivedAgentsToVault(
         updatedAt: now,
         lastUsedAt: null,
         deletedAt: null,
-        folder: vault.name,
+        folder,
         fields: val.fields ?? [],
       };
       if (val.kind === 'login') {
@@ -742,4 +768,14 @@ export async function readArchivedAgentsToVault(
     }
   }
   return { items, wallet };
+}
+
+/** Items brought into a vault: each one it does not hold already, by id. */
+export function withItemsFrom(data: VaultData, brought: { items: LoginItem[]; wallet: WalletItem[] }): VaultData {
+  const ids = new Set([...data.items, ...data.wallet].map((item) => item.id));
+  return {
+    ...data,
+    items: [...data.items, ...brought.items.filter((item) => !ids.has(item.id))],
+    wallet: [...data.wallet, ...brought.wallet.filter((item) => !ids.has(item.id))],
+  };
 }

@@ -21,6 +21,7 @@ import {
   openFamily,
   openProductKey,
   passwordKeys,
+  productKeyDigest,
   providerSession,
   pullFamily,
   pushFamily,
@@ -33,6 +34,7 @@ import {
   type AccountServer,
   type Fetcher,
   type LoginResponse,
+  type OpenedProductKey,
   type OrgRecord,
   type OwnerProofFields,
   type ProductFamily,
@@ -77,9 +79,9 @@ import {
 } from '@passhold/core';
 import { askTheApp, sessionFile } from './app.js';
 import { CliError, type Vault } from './reference.js';
-import { UNLOCK_MINUTES, type Store, type StoredAccount, type StoredFamily, type Unlocked } from './store.js';
+import { UNLOCK_MINUTES, type Store, type StoredAccount, type StoredFamily, type StoredHeld, type Unlocked } from './store.js';
 
-export const VERSION = '0.7.1';
+export const VERSION = '0.7.2';
 export const OFFICIAL_API = 'https://api.keyrook.com';
 
 /**
@@ -153,8 +155,27 @@ const ROOTS_LEFT_KEPT = 256;
  */
 function refuseLeft(account: StoredAccount, root: string): void {
   if (Array.isArray(account.rootsLeft) && account.rootsLeft.includes(root)) {
-    throw new CliError('The account’s server handed back an older account key, one this terminal has moved off. Nothing was taken.');
+    throw new CliError(OLDER_ROOT);
   }
+}
+
+/** The roots this terminal took, oldest first, the one it pins last: its own record, never the server's pin. */
+function rootsOf(account: StoredAccount): string[] {
+  if (!account.pinned) return [];
+  return [...(Array.isArray(account.rootsLeft) ? account.rootsLeft : []).filter((root) => root !== account.pinned), account.pinned];
+}
+
+const KEY_REFUSED = 'The key Keyrook sent is not this account’s as Passhold knows it, so nothing was opened. Open Passhold in a browser where it is signed in.';
+const OLDER_ROOT = 'The account’s server handed back an older account key, one this terminal has moved off. Nothing was taken.';
+const KEY_UNCONFIRMED =
+  'Passhold’s key on this account isn’t confirmed yet, so nothing is written from here. Open Passhold in a browser where it is signed in to confirm it, then unlock here again. Reading still works.';
+const KEY_REPLACE_DUE =
+  'Passhold’s key must be replaced before anything is written here: someone who held it no longer should. Open Passhold in your browser and let it sync, then sign in here again. Reading still works.';
+
+/** What this terminal takes of a key it opened: whether it vouches for it, and the record to keep of it. */
+interface Taken {
+  bound: boolean;
+  held?: StoredHeld;
 }
 
 /** What the account keeps once Passhold's key is seen sealed to `root`: the root before it joins the roots never gone back to. */
@@ -236,6 +257,8 @@ export class Account {
       pinned: same ? before.pinned : null,
       // And the roots it moved off: a server that ends the session to replay an old root is not forgotten for it.
       ...(same && before.rootsLeft ? { rootsLeft: before.rootsLeft } : {}),
+      // And the key it vouches for: a sign-in again is not a first one.
+      ...(same && before.held ? { held: before.held } : {}),
       ...(same && before.keyGeneration ? { keyGeneration: before.keyGeneration } : {}),
       ...(same && before.previousKey ? { previousKey: before.previousKey, previousKeyGeneration: before.previousKeyGeneration } : {}),
       ...(same && before.agentsMovePending ? { agentsMovePending: true } : {}),
@@ -328,17 +351,27 @@ export class Account {
     account: StoredAccount,
     unlockWith: { keys: AccountKeys } | { root: AccountRoot },
     recoveryKeyTyped = false,
-  ): Promise<{ key: CryptoKey; root: string; keyGeneration: number; rootGeneration: number; sheetVerifiedAt: number | null }> {
+    options?: { existingOnly?: boolean; mustReplaceKey?: CryptoKey },
+  ): Promise<{ key: CryptoKey; root: string; keyGeneration: number; rootGeneration: number; sheetVerifiedAt: number | null } & Taken> {
+    const existingOnly = options?.existingOnly === true || Boolean(account.held);
     const result = await openProductKey(this.adapter(account), {
       accountId: account.accountId,
       product: PRODUCT,
       unlockWith,
-      ...(account.pinned ? { pinned: { root: account.pinned } } : {}),
+      // The roots it took, in order: the flows refuse one it moved off, and take a new one only on the recovery key.
+      ...(account.pinned ? { pinned: { root: account.pinned, roots: rootsOf(account) } } : {}),
       ...(recoveryKeyTyped ? { recoveryKeyTyped: true } : {}),
+      ...(existingOnly ? { existingOnly: true } : {}),
+      ...(options?.mustReplaceKey ? { mustReplaceKey: options.mustReplaceKey } : {}),
     });
+    if (result.status === 'refused' && result.reason === 'older-root') throw new CliError(OLDER_ROOT);
     // First: a root this terminal left is refused whatever came with it, the box sealed to it then or the box as it is now.
-    const root = result.status === 'awaiting-confirmation' ? result.root : result.status === 'no-root' ? null : result.productKey.root;
+    const root =
+      result.status === 'awaiting-confirmation' || result.status === 'confirm-root' ? result.root : result.status === 'no-root' || result.status === 'refused' ? null : result.productKey.root;
     if (root) refuseLeft(this.store.account() ?? account, root);
+    // A box that is not this account's as the flows know it, or a root new to them: nothing is taken from here.
+    if (result.status === 'refused') throw new CliError(KEY_REFUSED);
+    if (result.status === 'confirm-root') throw new CliError('This account’s key is new here. Unlock with your recovery key to confirm it.');
     // Nor is Passhold's key sealed again to a root from here: only a browser that holds it does that, once its owner says so there.
     if (result.status === 'no-root') throw new CliError('This account has no keys yet. Open Passhold in a browser once, then unlock here.');
     if (result.status === 'awaiting-confirmation') throw new CliError('The account’s key was replaced. Open Passhold in a browser to confirm it, then unlock here.');
@@ -348,12 +381,91 @@ export class Account {
       keyGeneration: result.productKey.keyGeneration,
       rootGeneration: result.productKey.rootGeneration,
       sheetVerifiedAt: result.productKey.sheetVerifiedAt,
+      ...(await this.vouch(this.store.account() ?? account, result)),
     };
   }
 
+  /**
+   * Whether this terminal takes the key it just opened as the account's. It
+   * keeps no key at rest, so the flows open each unlock as a first sign-in;
+   * what it recorded of the key it vouches for (`held`) is held to them here:
+   *
+   * - a key whose binding checked is the account's, recorded, if this
+   *   terminal recorded none, or that one, or one the chain the flows checked
+   *   link by link under the root reaches from it; or under a root the
+   *   recovery key typed here just confirmed, where a start over begins a new
+   *   chain. Any other — an older key replayed, the box from before a
+   *   replacement — is refused: nothing is opened.
+   * - a key with no binding is read only, unless it is the very key this
+   *   terminal recorded: the server can strip a binding, not make one.
+   */
+  private async vouch(account: StoredAccount, opened: Extract<OpenedProductKey, { productKey: ProductKey; outcome: unknown }>): Promise<Taken> {
+    const digest = await productKeyDigest(PRODUCT, opened.productKey.key);
+    const record = account.held;
+    const sameDigest = Boolean(record && record.digest === digest);
+    if (sameDigest && record!.generation !== null && record!.generation !== opened.productKey.keyGeneration) {
+      throw new CliError(KEY_REFUSED);
+    }
+    const serverMustReplace = opened.status === 'open' && opened.mustReplace;
+    const priorMustReplace = sameDigest && record?.mustReplace === true;
+    const root = opened.productKey.root;
+    const rootChanged = opened.status === 'open' && opened.rootChanged;
+    if (opened.outcome === 'unbound') {
+      if (record && !sameDigest) throw new CliError(KEY_REFUSED);
+      if (sameDigest) {
+        const sameVouchedRoot = record!.root !== undefined ? record!.root === root : !rootChanged && account.pinned === root;
+        const mustReplace = serverMustReplace || priorMustReplace || !sameVouchedRoot;
+        if (sameVouchedRoot && !mustReplace) return { bound: true, held: { ...record!, root } };
+        return { bound: false, held: { ...record!, ...(mustReplace ? { mustReplace: true } : {}) } };
+      }
+      return { bound: false };
+    }
+    if (!record) {
+      return {
+        bound: !serverMustReplace,
+        held: { digest, generation: opened.productKey.keyGeneration, root, ...(serverMustReplace ? { mustReplace: true } : {}) },
+      };
+    }
+    if (sameDigest) {
+      const mustReplace = serverMustReplace || priorMustReplace;
+      return {
+        bound: !mustReplace,
+        held: { digest, generation: opened.productKey.keyGeneration, root, ...(mustReplace ? { mustReplace: true } : {}) },
+      };
+    }
+    const reached = (opened.productKey.chain ?? []).some(
+      (link) => link.previous === record.digest && (record.generation === null || link.generation === record.generation + 1),
+    );
+    const freshRoot = rootChanged && Boolean(account.pinned) && root !== account.pinned;
+    if (reached || freshRoot) {
+      return {
+        bound: !serverMustReplace,
+        held: { digest, generation: opened.productKey.keyGeneration, root, ...(serverMustReplace ? { mustReplace: true } : {}) },
+      };
+    }
+    throw new CliError(KEY_REFUSED);
+  }
+
+  /**
+   * A key handed over by a Passhold that vouches for it — Passhold for
+   * desktop at its door, or a browser once the codes matched — is this
+   * terminal's own from then on (decision 8): recorded with no generation,
+   * which only a binding checked names.
+   */
+  private async handed(account: StoredAccount, key: CryptoKey, root: string, serverMustReplace = false): Promise<Taken> {
+    const digest = await productKeyDigest(PRODUCT, key);
+    const before = (this.store.account() ?? account).held;
+    const sameDigest = Boolean(before && before.digest === digest);
+    const mustReplace = serverMustReplace || (sameDigest && before?.mustReplace === true);
+    const held: StoredHeld = sameDigest
+      ? { ...before!, ...(before!.root ? {} : { root }), ...(mustReplace ? { mustReplace: true } : {}) }
+      : { digest, generation: null, root, ...(mustReplace ? { mustReplace: true } : {}) };
+    return { bound: !mustReplace, held };
+  }
+
   private async opened(account: StoredAccount, unlockWith: { keys: AccountKeys } | { root: AccountRoot }, minutes: number, now: number, recoveryKeyTyped = false): Promise<string> {
-    const { key, root, keyGeneration } = await this.productKey(account, unlockWith, recoveryKeyTyped);
-    return this.unlocked(account, key, root, keyGeneration, minutes, now);
+    const { key, root, keyGeneration, bound, held } = await this.productKey(account, unlockWith, recoveryKeyTyped);
+    return this.unlocked(account, key, root, keyGeneration, minutes, now, undefined, { bound, ...(held ? { held } : {}) });
   }
 
   /**
@@ -368,7 +480,8 @@ export class Account {
         'password' in secret
           ? { keys: (await passwordKeys(this.server, account.email, secret.password)).keys }
           : { root: await checkRecoveryKey(this.adapter(account), account.accountId, secret.recoveryKey) };
-      const { key } = await this.productKey(account, unlockWith);
+      const mustReplaceKey = account.held?.mustReplace ? await importDataKey(unlocked.productKey) : undefined;
+      const { key } = await this.productKey(account, unlockWith, false, { existingOnly: true, mustReplaceKey });
       if ((await exportDataKey(key)) !== unlocked.productKey) throw new Error('another key');
     } catch (error) {
       if (error instanceof CliError) throw error;
@@ -400,7 +513,7 @@ export class Account {
   ): Promise<{ api: HttpSyncAdapter; productKey: ProductKey; previous: ProductKey | null; account: StoredAccount }> {
     const account = this.signedIn();
     const api = this.adapter(account);
-    let opened: { key: CryptoKey; root: string; keyGeneration: number; rootGeneration: number; sheetVerifiedAt: number | null };
+    let opened: { key: CryptoKey; root: string; keyGeneration: number; rootGeneration: number; sheetVerifiedAt: number | null } & Taken;
     if ('password' in secret) {
       const { keys } = await passwordKeys(this.server, account.email, secret.password);
       try {
@@ -418,10 +531,19 @@ export class Account {
       }
       opened = await this.productKey(account, { root }, true);
     } else {
-      opened = { ...(await this.pairedKey(account, api, secret.browser)), rootGeneration: 1, sheetVerifiedAt: null };
+      const paired = await this.pairedKey(account, api, secret.browser);
+      opened = { ...paired, rootGeneration: 1, sheetVerifiedAt: null, ...(await this.handed(account, paired.key, paired.root, paired.mustReplace)) };
     }
+    // An approval hands a machine what it may use, under Passhold's key: never from a key this terminal does not vouch for.
     const latest = this.store.account() ?? account;
-    const saved: StoredAccount = { ...latest, ...pinnedTo(latest, opened.root || null), keyGeneration: opened.keyGeneration };
+    if (!opened.bound) {
+      if (opened.held?.mustReplace) {
+        this.store.saveAccount({ ...latest, held: opened.held });
+        throw new CliError(KEY_REPLACE_DUE);
+      }
+      throw new CliError(KEY_UNCONFIRMED);
+    }
+    const saved: StoredAccount = { ...latest, ...pinnedTo(latest, opened.root || null), keyGeneration: opened.keyGeneration, ...(opened.held ? { held: opened.held } : {}) };
     this.store.saveAccount(saved);
     const productKey: ProductKey = {
       accountId: saved.accountId,
@@ -431,16 +553,29 @@ export class Account {
       root: opened.root,
       rootGeneration: opened.rootGeneration,
       sheetVerifiedAt: opened.sheetVerifiedAt,
+      vouched: true,
+      chain: [],
+      roots: rootsOf(saved),
+      replacedChecks: [],
     };
     const previous = await this.previousKeyOf(saved);
     return { api, productKey, previous, account: saved };
   }
 
-  private async unlocked(account: StoredAccount, key: CryptoKey, root: string | null, keyGeneration: number, minutes: number, now: number, expiresAt = now + minutes * 60_000): Promise<string> {
+  private async unlocked(
+    account: StoredAccount,
+    key: CryptoKey,
+    root: string | null,
+    keyGeneration: number,
+    minutes: number,
+    now: number,
+    expiresAt = now + minutes * 60_000,
+    taken: Taken = { bound: false },
+  ): Promise<string> {
     const latest = this.store.account() ?? account;
     // Every way in comes through here or `freshProductKey`: a key let in by a browser or by Passhold for desktop names its root in the pin.
-    this.store.saveAccount({ ...latest, ...pinnedTo(latest, root), keyGeneration });
-    const unlocked: Unlocked = { accountId: account.accountId, productKey: await exportDataKey(key), keyGeneration, expiresAt };
+    this.store.saveAccount({ ...latest, ...pinnedTo(latest, root), keyGeneration, ...(taken.held ? { held: taken.held } : {}) });
+    const unlocked: Unlocked = { accountId: account.accountId, productKey: await exportDataKey(key), keyGeneration, expiresAt, bound: taken.bound };
     return this.store.saveSession(unlocked);
   }
 
@@ -467,7 +602,18 @@ export class Account {
     const state = await this.adapter(account).accountKeys();
     const pin = state.box ? await readPassholdPin(answer.key, state.box.pin, account.accountId) : null;
     if (!pin) throw new CliError('The key Passhold handed is not Passhold’s on this account. Nothing was taken.');
-    return this.unlocked(account, answer.key, pin.root, state.box?.keyGeneration ?? 1, minutes, now, answer.expiresAt);
+    refuseLeft(this.store.account() ?? account, pin.root);
+    // Passhold for desktop hands only a key it vouches for (`cliRefusal`): this terminal's own from now on.
+    return this.unlocked(
+      account,
+      answer.key,
+      pin.root,
+      state.box?.keyGeneration ?? 1,
+      minutes,
+      now,
+      answer.expiresAt,
+      await this.handed(account, answer.key, pin.root, state.box?.mustReplace === true),
+    );
   }
 
   /** With the account's password. The session key to keep in the shell is handed back. */
@@ -503,8 +649,9 @@ export class Account {
    */
   async unlockWithBrowser(ask: PairingAsk, minutes = UNLOCK_MINUTES, now = Date.now()): Promise<string> {
     const account = this.signedIn();
-    const { key, root, keyGeneration } = await this.pairedKey(account, this.adapter(account), ask);
-    return this.unlocked(account, key, root, keyGeneration, minutes, now);
+    const { key, root, keyGeneration, mustReplace } = await this.pairedKey(account, this.adapter(account), ask);
+    // A browser approves only a key it vouches for, and the codes were compared: this terminal's own from now on.
+    return this.unlocked(account, key, root, keyGeneration, minutes, now, undefined, await this.handed(account, key, root, mustReplace));
   }
 
   /**
@@ -515,7 +662,7 @@ export class Account {
    * browser's key, once its owner says the codes match, and taken only if it
    * opens Passhold's pin on the account.
    */
-  private async pairedKey(account: StoredAccount, api: HttpSyncAdapter, ask: PairingAsk): Promise<{ key: CryptoKey; root: string; keyGeneration: number }> {
+  private async pairedKey(account: StoredAccount, api: HttpSyncAdapter, ask: PairingAsk): Promise<{ key: CryptoKey; root: string; keyGeneration: number; mustReplace: boolean }> {
     const keys = await newPairingKeys();
     const { id, expiresAt } = await api.requestPairing({ publicKey: keys.publicKey, deviceName: deviceName() });
     const until = Math.min(expiresAt, Date.now() + (ask.timeoutMs ?? 5 * 60_000));
@@ -547,7 +694,8 @@ export class Account {
         const state = await api.accountKeys();
         const pin = state.box ? await readPassholdPin(key, state.box.pin, account.accountId) : null;
         if (!pin) throw new CliError('The key that browser sent is not Passhold’s on this account. Nothing was taken.');
-        return { key, root: pin.root, keyGeneration: state.box?.keyGeneration ?? 1 };
+        refuseLeft(this.store.account() ?? account, pin.root);
+        return { key, root: pin.root, keyGeneration: state.box?.keyGeneration ?? 1, mustReplace: state.box?.mustReplace === true };
       }
       if (Date.now() >= until) await end('No Passhold browser answered in time. Open Passhold in a browser signed in to this account, and try again.');
       await ask.wait(1_500);
@@ -561,9 +709,13 @@ export class Account {
    * flows and a Send read the key, the account and the product's name; the
    * root is the extension's to pin, and nothing here seals to it.
    */
-  async paid(unlocked: Unlocked): Promise<{ api: HttpSyncAdapter; productKey: ProductKey }> {
+  async paid(unlocked: Unlocked, { reads = false }: { reads?: boolean } = {}): Promise<{ api: HttpSyncAdapter; productKey: ProductKey }> {
     const account = this.signedIn();
-    return { api: this.adapter(account), productKey: await this.productKeyOf(account, unlocked) };
+    const api = this.adapter(account);
+    const productKey = await this.productKeyOf(account, unlocked);
+    // A file kept or a Send made goes under Passhold's key or beside it: only what reads, asked so, from a key not vouched for.
+    if (!reads) await this.refuseOldKey(api, productKey);
+    return { api, productKey };
   }
 
   /**
@@ -595,7 +747,23 @@ export class Account {
     if (account.accountId !== unlocked.accountId) throw new CliError('That unlock is for another account. Run: eval "$(passhold unlock)"');
     const key = await importDataKey(unlocked.productKey);
     const keyGeneration = resolvedGeneration ?? unlocked.keyGeneration ?? account.keyGeneration ?? 1;
-    return { accountId: unlocked.accountId, product: PRODUCT, key, keyGeneration, root: account.pinned ?? '', rootGeneration: 1, sheetVerifiedAt: null };
+    const digest = await productKeyDigest(PRODUCT, key);
+    const mustReplace = account.held?.digest === digest && account.held.mustReplace === true;
+    return {
+      accountId: unlocked.accountId,
+      product: PRODUCT,
+      key,
+      keyGeneration,
+      root: account.pinned ?? '',
+      rootGeneration: 1,
+      sheetVerifiedAt: null,
+      // A family's flows and the agents' seal and send only under a key this terminal vouches for, never one awaiting replacement.
+      vouched: unlocked.bound === true,
+      chain: [],
+      roots: rootsOf(account),
+      replacedChecks: [],
+      ...(mustReplace ? { mustReplace: true } : {}),
+    };
   }
 
   private async previousKeyOf(account: StoredAccount): Promise<ProductKey | null> {
@@ -608,6 +776,11 @@ export class Account {
       root: account.pinned ?? '',
       rootGeneration: 1,
       sheetVerifiedAt: null,
+      // Kept only by a replacement this terminal made from a key it vouched for; read only beside one it vouches for (`agents`).
+      vouched: true,
+      chain: [],
+      roots: rootsOf(account),
+      replacedChecks: [],
     };
   }
 
@@ -622,9 +795,12 @@ export class Account {
       this.store.saveAccount({ ...(this.store.account() ?? account), keyGeneration: gen });
     }
     const latest = this.store.account() ?? account;
+    const productKey = await this.productKeyOf(latest, unlocked, gen);
+    // The agents' authority and every machine's pin are under Passhold's key: nothing of them on a key this terminal does not vouch for or one awaiting replacement.
+    await this.refuseOldKey(api, productKey);
     return {
       api,
-      productKey: await this.productKeyOf(latest, unlocked, gen),
+      productKey,
       previous: await this.previousKeyOf(latest),
       account: latest,
     };
@@ -720,9 +896,27 @@ export class Account {
    * session, hence signing in again.
    */
   private async refuseOldKey(api: HttpSyncAdapter, productKey: ProductKey): Promise<void> {
+    const latest = this.store.account();
+    const digest = await productKeyDigest(PRODUCT, productKey.key);
+    if (productKey.mustReplace || (latest?.held?.digest === digest && latest.held.mustReplace === true)) {
+      throw new CliError(KEY_REPLACE_DUE);
+    }
+    // A key the box alone gave may be the server's: nothing is sealed under it.
+    if (!productKey.vouched) throw new CliError(KEY_UNCONFIRMED);
     const state = await api.accountKeys();
-    if (state.box?.mustReplace && state.box.keyGeneration === productKey.keyGeneration) {
-      throw new CliError('Passhold’s key must be replaced before anything is written here: someone who held it no longer should. Open Passhold in your browser and let it sync, then sign in here again. Reading still works.');
+    const sameBox = Boolean(
+      state.box?.mustReplace &&
+        (state.box.keyGeneration === productKey.keyGeneration || (await readPassholdPin(productKey.key, state.box.pin, productKey.accountId)) !== null),
+    );
+    if (sameBox) {
+      if (latest) {
+        const nextHeld: StoredHeld =
+          latest.held?.digest === digest
+            ? { ...latest.held, mustReplace: true }
+            : { digest, generation: productKey.keyGeneration, ...(latest.pinned ? { root: latest.pinned } : {}), mustReplace: true };
+        this.store.saveAccount({ ...latest, held: nextHeld });
+      }
+      throw new CliError(KEY_REPLACE_DUE);
     }
   }
 
@@ -777,6 +971,10 @@ export class Account {
       }
       if (answer.status === 'compare') {
         tell(`${named}: its key came from ${this.nameIn(kept, answer.accountId)}, with a key this terminal has not seen for them, so nothing of it was read. Compare codes with them: passhold compare "${named}"`);
+        continue;
+      }
+      if (answer.status === 'compare-own') {
+        tell(`${named}: your own key in it is not the one this terminal knows, so nothing of it was read. Open Passhold in a browser to compare codes with ${this.nameIn(kept, answer.accountId)}.`);
         continue;
       }
       const family = answer.family;
@@ -864,8 +1062,9 @@ export class Account {
     const account = this.signedIn();
     const productKey = await this.productKeyOf(account, unlocked);
     const api = this.adapter(account);
+    // Nothing sealed under a key this terminal does not vouch for, nor one awaiting replacement, nor into a shared vault from one.
+    await this.refuseOldKey(api, productKey);
     if (vault.orgId === null) {
-      await this.refuseOldKey(api, productKey);
       const { items, id } = change(opened.data);
       const plan = await planPush(items, opened.known, await recordsKey(productKey.key), account.deviceId);
       const records = plan.records.filter((record) => record.id === id);
@@ -899,9 +1098,10 @@ export class Account {
     const account = this.signedIn();
     const productKey = await this.productKeyOf(account, unlocked);
     const api = this.adapter(account);
+    // Nothing sealed under a key this terminal does not vouch for, nor one awaiting replacement, nor into a shared vault from one.
+    await this.refuseOldKey(api, productKey);
     const ids: string[] = [];
     if (vault.orgId === null) {
-      await this.refuseOldKey(api, productKey);
       let current: VaultData = opened.data;
       for (const change of changes) {
         const applied = change(current);
@@ -961,6 +1161,9 @@ export class Account {
   async compare(unlocked: Unlocked, named: string, confirm: (who: string, code: string) => Promise<boolean>): Promise<number> {
     const account = this.signedIn();
     const productKey = await this.productKeyOf(account, unlocked);
+    // A member key is taken only from a key this terminal vouches for, and never one awaiting replacement.
+    if (productKey.mustReplace) throw new CliError(KEY_REPLACE_DUE);
+    if (!productKey.vouched) throw new CliError(KEY_UNCONFIRMED);
     const api = this.adapter(account);
     const orgs = (await this.listed(api)).filter((org) => (cleanAccountName(org.name) ?? org.id).localeCompare(named, undefined, { sensitivity: 'accent' }) === 0 || org.id === named);
     if (orgs.length !== 1) throw new CliError(orgs.length ? `${orgs.length} families are named "${named}". Use an id: ${orgs.map((org) => org.id).join(', ')}` : `No family named "${named}".`);

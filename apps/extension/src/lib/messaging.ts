@@ -176,6 +176,31 @@ export interface AccountView {
   passwordless: boolean;
   /** New computers can open the account with a passkey this vault put up. */
   passkey: boolean;
+  /**
+   * Passhold's key as the account's root vouches for it here
+   * (`@passhold/core` account/held.ts). `bound`: its binding checked, or this
+   * device made it or holds it from before; everything works. `unconfirmed`:
+   * the server's box alone gave it, so this vault reads and writes nothing
+   * until a Passhold that holds it confirms it or the person secures it here.
+   * `replace`: the account asked for a new key, and nothing is written until
+   * what opens the account is typed again.
+   */
+  key: KeyStanding;
+}
+
+/** Passhold's key, as `AccountView.key` says it. */
+export type KeyStanding = 'bound' | 'unconfirmed' | 'replace';
+
+/** What "Secure this vault" would carry, and what it would end, before the person chooses. */
+export interface KeySecureView {
+  /** Records that did not open: securing waits until there are none, or they would be left behind. */
+  skipped: number;
+  /** The agents' authority or an agent vault: sealed under the old key, so securing here ends them. */
+  agents: boolean;
+  /** The link with Keyrook Authenticator: its key is under the old one, so securing here ends it. */
+  link: boolean;
+  /** The plan hides whether there is a link (it lapsed, perhaps): one may be there, and securing ends it all the same. */
+  linkUnread: boolean;
 }
 
 /**
@@ -254,6 +279,8 @@ export interface SyncResult {
   removed: number;
   /** Records that would not open, passed over. */
   skipped: number;
+  /** True when pulling stopped at the page cap with more records still on the server. */
+  incomplete?: boolean;
 }
 
 /**
@@ -385,7 +412,15 @@ export type Request =
    * (`error.accountNeedsRoot`), and its owner chose to give it one — under the
    * recovery key it already has, when typed, or a new one.
    */
-  | { type: 'account/signIn'; email: string; password: string; makeRoot?: { recoveryKey?: string }; secondStep?: SecondStepAnswer }
+  | {
+      type: 'account/signIn';
+      email: string;
+      password: string;
+      makeRoot?: { recoveryKey?: string };
+      secondStep?: SecondStepAnswer;
+      /** A root new to this vault, confirmed with the recovery key typed here: the password alone never takes one. */
+      confirmRoot?: { recoveryKey: string };
+    }
   | { type: 'account/signOut' }
   /** Email a code to the address, to make an account there. */
   | { type: 'account/start'; email: string }
@@ -480,17 +515,30 @@ export type Request =
   | { type: 'account/showKit'; proof: Proof }
   /** The account's recovery key, typed once: it must open the account's root, and is then kept like one made here. */
   | { type: 'account/checkKit'; recoveryKey: string }
+  /** What securing Passhold's key here would carry and end (`KeySecureView`). */
+  | { type: 'key/secureView' }
+  /**
+   * A key the server's box alone gave, secured here at the person's choice:
+   * a new key, bound with the root that what they typed opens, every item
+   * moved under it. `andEnd`: they read what it ends and chose to.
+   */
+  | { type: 'key/secure'; password?: string; recoveryKey?: string; andEnd?: boolean }
+  /** The new key the account asked for, made now with the root that what they typed opens. */
+  | { type: 'key/replace'; password?: string; recoveryKey?: string }
   | { type: 'account/sync' }
   /** The code to compare with someone in a family, the same on both screens. */
   | { type: 'family/compareCode'; orgId: string; accountId: string }
   /** The two codes matched: that member key is trusted here from now on, and the family opened again. Only on a match the person saw. */
   | { type: 'family/trust'; orgId: string; accountId: string; memberKey: string }
-  /** The 2FA codes the link with Keyrook Authenticator holds for a login: what each shows now, never its secret. */
-  | { type: 'codes/forLogin'; id: string }
+  /**
+   * The 2FA codes the link with Keyrook Authenticator holds for a login: what each shows now, never its secret.
+   * Each login asked for is the one at the place its screen shows (`itemAt`), as with files: never found by id alone.
+   */
+  | { type: 'codes/forLogin'; id: string; place: VaultPlace | null }
   /** A code for a login, from the setup key a site shows or its QR code's address, written into the link. */
-  | { type: 'codes/add'; id: string; setup: string }
+  | { type: 'codes/add'; id: string; place: VaultPlace | null; setup: string }
   /** A Send of a copy of a login, its link shown once: plain text out of the vault, so it asks for proof. */
-  | { type: 'send/create'; itemId: string; proof?: Proof; labels?: { username: string; password: string; website: string; notes: string }; opens: number; lifetime: number; password?: string }
+  | { type: 'send/create'; itemId: string; place: VaultPlace | null; proof?: Proof; labels?: { username: string; password: string; website: string; notes: string }; opens: number; lifetime: number; password?: string }
   /**
    * A Send of typed text and files, made by the page that read them, which
    * seals them and moves the bytes (ui/send.ts): the sealed Send put on the
@@ -526,12 +574,12 @@ export type Request =
    * given up (`files/cancel`); then the item names it, with the key the page
    * sealed it under (`files/attach`). The session stays here.
    */
-  | { type: 'files/begin'; itemId: string; id: string; size: number }
+  | { type: 'files/begin'; itemId: string; place: VaultPlace | null; id: string; size: number }
   | { type: 'files/finish'; id: string }
   | { type: 'files/cancel'; id: string }
   | { type: 'files/attach'; id: string; key: string; name: string; fileType: string; size: number }
   /** Where to read a file an item names, for the next few minutes, and the key for that one file: for a page to fetch and open it. */
-  | { type: 'files/open'; itemId: string; fileId: string }
+  | { type: 'files/open'; itemId: string; place: VaultPlace | null; fileId: string }
   | { type: 'vault/mutate'; mutation: Mutation }
   /** Plain text out: asks for proof, even unlocked. The logins, in the columns every browser reads; or, `apikey`, the API keys in Passhold's own. */
   | { type: 'vault/exportCsv'; proof: Proof; kind?: 'apikey' }
@@ -766,6 +814,8 @@ export type ResponseFor<R extends Request> = R extends {
                   ? { code: string }
                 : R extends { type: 'codes/forLogin' | 'codes/add' }
                   ? CodesView
+                : R extends { type: 'key/secureView' }
+                  ? KeySecureView
                 : R extends { type: 'send/create' }
                   ? SentView
                 : R extends { type: 'send/begin' }

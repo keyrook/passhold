@@ -5,7 +5,7 @@ import { attachChosen, openAttachment, pictureSource, saveFile, shownAs, sizeTex
 import { useAction } from './hooks.js';
 import { currentHost } from './host.js';
 import { DownloadIcon, EyeIcon, EyeOffIcon, TrashIcon, UploadIcon } from './icons.js';
-import { useChange, ViewOnlyContext } from './place.js';
+import { itemAddress, PlaceContext, useChange, ViewOnlyContext } from './place.js';
 import { usePlan } from './plan.js';
 import { Button, Callout, Spinner } from './primitives.js';
 
@@ -29,6 +29,7 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
   const t = useT();
   const plan = usePlan();
   const viewOnly = useContext(ViewOnlyContext);
+  const place = useContext(PlaceContext);
   const { linked, organiser, settings } = useContext(FilesContext);
   const change = useChange();
   const chooser = useRef<HTMLInputElement>(null);
@@ -53,7 +54,7 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
   const look = (file: Attachment) => {
     if (shown?.id === file.id) return setShown(null);
     busy(file.id, t('files.opening', { name: file.name }), async () => {
-      const { bytes } = await openAttachment(item.id, file.id);
+      const { bytes } = await openAttachment(item.id, place, file.id);
       const as = shownAs(file);
       if (as === 'picture') setShown({ id: file.id, as, content: pictureSource(file, bytes) });
       else if (as === 'text') setShown({ id: file.id, as, content: new TextDecoder().decode(bytes) });
@@ -62,20 +63,20 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
 
   const download = (file: Attachment) =>
     busy(file.id, t('files.opening', { name: file.name }), async () => {
-      const { bytes } = await openAttachment(item.id, file.id);
+      const { bytes } = await openAttachment(item.id, place, file.id);
       saveFile(file, bytes);
     });
 
   const chosen = (list: FileList | null) => {
     const picked = list?.[0];
     if (chooser.current) chooser.current.value = '';
-    if (picked) busy('new', t('files.sending', { name: picked.name }), () => attachChosen(item.id, picked));
+    if (picked) busy('new', t('files.sending', { name: picked.name }), () => attachChosen(item.id, place, picked));
   };
 
   const attach = () => {
     if (settings) return chooser.current?.click();
     // From the popup: Settings, at this item.
-    currentHost().openSettings(`files=${encodeURIComponent(item.id)}`);
+    currentHost().openSettings(`files=${itemAddress(item.id, place)}`);
   };
 
   return (

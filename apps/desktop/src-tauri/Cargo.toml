@@ -1,6 +1,6 @@
 [package]
 name = "passhold-desktop"
-version = "0.1.0"
+version = "0.1.1"
 description = "Passhold for desktop: the web vault's window in an app of its own"
 authors = ["BRICK IT ALL LLC"]
 license = "GPL-3.0-or-later"

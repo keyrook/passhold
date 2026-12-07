@@ -58,8 +58,8 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   'That code is not right, or it has expired. Check the email, or ask for a new one.': 'error.accountCode',
   'That code is not right. Enter the one your authenticator app shows now.': 'error.secondStepWrong',
   'That does not open what was kept.': 'error.archiveWrong',
-  'That Google or GitHub account already signs in to another Keyrook account.': null,
-  'That Google or GitHub account has another email address than this Keyrook account.': null,
+  'That ${providerName(identity.provider)} account already signs in to another Keyrook account.': null,
+  'That ${providerName(identity.provider)} account has another email address than this Keyrook account.': null,
   'That has expired. Ask for a new code and start again.': 'error.startOverExpired',
   // Moving the account to a new address is the account page's; Passhold only shows the address it has now.
   'That is already this account’s address.': null,
@@ -104,13 +104,13 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   'This account has no key of Keyrook Authenticator’s to set its keys up from.': null,
   'This account has no passkey.': null,
   // Said to the account page's Google or GitHub sign-in; Passhold makes the account itself.
-  'This Google or GitHub account has no Keyrook account. Make one in Keyrook Authenticator or Passhold.': null,
+  'This ${providerName(identity.provider)} account has no Keyrook account. Make one in Keyrook Authenticator or Passhold.': null,
   'This account has no root key yet.': 'error.accountNoRoot',
   'This account already starts over on ${day}.': 'error.startOverWaiting',
   // Cancelling a start over already gone: cancelled elsewhere, or carried out. Passhold settles it itself.
   'This account has no start over waiting.': null,
   'This account has started over too often lately. Try again after ${day}.': 'error.startOverTooOften',
-  'This account signs in with Google or GitHub, not a password.': 'error.accountWrong',
+  'This account signs in with Google, GitHub or Apple, not a password.': 'error.accountWrong',
   // Passhold never sends what only Keyrook Authenticator's data key would open.
   'This device does not hold the account key.': null,
   'This device does not hold the account’s root key.': 'error.accountRootNotHeld',
@@ -329,6 +329,36 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   'This request expired or was already answered.': 'error.agentRequestEnded',
   'Three requests were denied. Resume this machine in Passhold.': 'error.agentPaused',
   'Turn agents on in Passhold first.': 'error.agentNotEnabled',
+  // Sign in with Apple, which Passhold does not offer: never asked, and never said here.
+  'Apple could not be reached. Try again.': null,
+  'Apple did not share an email address, which a new Keyrook account needs.': null,
+  'Apple has not verified that email address.': null,
+  'Apple refused the sign-in.': null,
+  'No identity token from Apple.': null,
+  'Not a notification.': null,
+  'Not issued by Apple.': null,
+  'Not issued for this app.': null,
+  'Not signed by Apple.': null,
+  'Sign in with Apple is not offered to apps here.': null,
+  'That is not a notification from Apple.': null,
+  'This sign-in was not started by Keyrook.': 'error.providerFailed',
+  // The root's word for each key. A member key is the account page's to make,
+  // and Passhold binds only its own key, which it never names otherwise.
+  'A member key is made only on the account page.': null,
+  'A product binds only its own key.': null,
+  // A restore the server never announced: the box it holds is not this account's as this browser knows it.
+  'Nothing was put back here since this key was written.': 'error.keyRefused',
+  'This product’s key must be replaced, not confirmed.': 'error.keyReplaceDue',
+  // A family's keys made again, or a key changed, under a round: synced and tried again.
+  'An organiser makes the family’s next keys with their new key. Load the family again.': 'error.familyNotOpen',
+  'Every collection key you gave someone must be sealed again from your new key. Load the family again.': 'error.familyNotOpen',
+  'Only a collection key you hold can be sealed again to your new key. Load the family again.': 'error.familyNotOpen',
+  'The new roster must name your new key. Load the family again.': 'error.familyNotOpen',
+  'Your family has no organiser to compare a code with you. Load the family again.': 'error.familyNotOpen',
+  'Your key for this family changed. Load the family again.': 'error.familyNotOpen',
+  'Your key for this family changed. Look again.': 'error.familyNotOpen',
+  // Said where a person leaves a family, on the account page: Passhold never asks.
+  'You alone hold a shared collection’s key, so it would be lost. Ask an organiser to let someone else into it first.': null,
 };
 
 /**
@@ -345,7 +375,7 @@ export const ACCOUNT_SENTENCES: Record<string, MessageKey | null> = {
   'Account KDF iteration count is below the safe minimum': 'error.accountKdfRefused',
   'Choose a new password for this account.': 'error.startOverNeedsPassword',
   // The account page’s own flows (flows/console.ts), which Passhold does not run.
-  'Confirm with the password, or the recovery key and a sign-in with Google or GitHub.': null,
+  'Confirm with the password, or the recovery key and a sign-in with Google, GitHub or Apple.': null,
   'Hex string has odd length': 'error.accountFailed',
   'Invalid hex string': 'error.accountFailed',
   'KDF iteration count is below the safe minimum': 'error.accountKdfRefused',
@@ -548,6 +578,29 @@ export const ACCOUNT_SENTENCES: Record<string, MessageKey | null> = {
   'This machine was removed.': 'error.agentMachineRemoved',
   'This request expired or was already answered.': 'error.agentRequestEnded',
   'What a start over put aside can only be read.': 'error.agentArchiveReadOnly',
+  // The root's word for each key.
+  'This key isn’t confirmed yet. Open it on a device where it is, or secure it here.': 'error.keyUnconfirmed',
+  'This key isn’t confirmed or must be replaced before trusting an emergency contact.': 'error.keyUnconfirmed',
+  'Agents or a link use this key. Securing it here ends them: choose Secure and end, or open Passhold where it is signed in.': 'error.keySecureEnds',
+  'This account key is new to this device. Type your recovery key here, or compare a code with a device already on it.': 'error.accountRootConfirm',
+  'This is an account key this device moved off. It is not taken back.': 'error.accountServerWrong',
+  'The server says this account has no root key, but this browser has seen one.': 'error.accountServerWrong',
+  'This product’s key changed. Look again.': 'error.accountKeyReplaced',
+  'Malformed binding.': 'error.accountServerWrong',
+  // The vault's own record of roots, read back from what it sealed: one that does not read is no vault Passhold made.
+  'Malformed root record.': 'error.vaultCorrupt',
+  'The server listed a product twice. Nothing was changed.': 'error.accountServerWrong',
+  'The server named one organiser twice. Nothing was changed.': 'error.accountServerWrong',
+  'This account’s contact key is not the one your account vouches for. Nothing was changed.': 'error.accountServerWrong',
+  'This account’s contact key isn’t confirmed yet. Open a Keyrook app signed in to this account, then try again.': 'error.accountServerWrong',
+  'Your key for your family is not the one your account vouches for. Nothing was changed.': 'error.accountServerWrong',
+  // A family whose key this browser has not confirmed: the account page makes it again, and a code is compared.
+  'A collection key you gave someone does not open here, so it cannot be given again from your new key. Nothing was changed.': 'error.familyNotOpen',
+  'Nobody else in your family can compare a code with you, so your account’s key was not kept for its organisers. Nothing was changed.': 'error.familyNotOpen',
+  'Your key for this family isn’t confirmed in this browser, and your new key would carry the family’s keys from it. Make it again where you opened the family before. Nothing was changed.': 'error.familyNotOpen',
+  'Your key for this family isn’t confirmed yet. Make it again on the account page, then compare a code with an organiser.': 'error.familyNotOpen',
+  'Your key for your family is not the one seen here before, and nobody else in your family can compare a code to confirm it. Nothing was changed.': 'error.familyNotOpen',
+  'Your key for a family can’t be carried from this app. Replace your account key on the account page instead. Nothing was changed.': 'error.accountFailed',
 };
 
 /**

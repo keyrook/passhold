@@ -10,6 +10,7 @@ import { matchUrls, normaliseUrl, siteName, siteOf, type MatchStrength, type Sit
 import { isValidPin } from './pin.js';
 import { normaliseRecoveryKey } from './recovery.js';
 import { isWellFormedRecoveryKey } from '@keyrook/account';
+import { cleanHeld } from '../account/held.js';
 import { newId } from '../util/id.js';
 import { rpIdKeepable } from '../webauthn/request.js';
 import { cleanFields, cleanFolder, cleanVaultName, fieldWords, settleFolder } from './folders.js';
@@ -255,6 +256,7 @@ function cleanAccount(value: unknown): AccountLink | null {
     ...(agents ? { agents } : {}),
     root: keyed ? short(raw.root, 128) : null,
     ...rootsLeftOf(raw.rootsLeft),
+    ...(keyed && cleanHeld(raw.held) ? { held: cleanHeld(raw.held)! } : {}),
     keyGeneration: keyed ? generation(raw.keyGeneration) : 1,
     rootGeneration: keyed ? generation(raw.rootGeneration) : 1,
     sheetVerifiedAt: keyed ? time(raw.sheetVerifiedAt) : null,
@@ -407,7 +409,8 @@ function cleanFamilyState(value: unknown): FamilyState {
     const accountId = short(raw.accountId, 64);
     const memberKey = short(raw.memberKey, 256);
     const code = short(raw.code, 64);
-    if (accountId && memberKey && code) return { kind: 'compare', accountId, memberKey, code };
+    const own = short(raw.own, 256);
+    if (accountId && memberKey && code) return { kind: 'compare', accountId, memberKey, code, ...(own ? { own } : {}) };
   }
   return raw?.kind === 'waiting' || raw?.kind === 'needs-root' ? { kind: raw.kind } : { kind: 'open' };
 }

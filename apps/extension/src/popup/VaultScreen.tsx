@@ -13,6 +13,7 @@ import { StartOverWarning } from '../ui/StartOverWarning.js';
 import { SiteMark } from '../ui/SiteMark.js';
 import { pendingWords } from '../ui/pending.js';
 import { FamilyNotices } from '../ui/FamilyNotices.js';
+import { KeyNotices } from '../ui/KeyNotices.js';
 import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext, type SharedVault } from '../ui/place.js';
 import { FilesContext } from '../ui/Files.js';
 import { sendShown, usePlan } from '../ui/plan.js';
@@ -275,6 +276,12 @@ function PlaceScreen({
         {viewOnly && !query && (
           <div className="mx-2 mb-2" data-testid="view-only">
             <Callout tone="info">{t('family.viewOnly')}</Callout>
+          </div>
+        )}
+
+        {!query && account && account.key !== 'bound' && (
+          <div className="mx-2 mb-2">
+            <KeyNotices account={account} />
           </div>
         )}
 

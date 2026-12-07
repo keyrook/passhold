@@ -68,14 +68,67 @@ against a derivation written with Node's own crypto and no Keyrook code).
   server hands back an old root. The password cannot tell which, so the key
   is sealed again only to the root it was already sealed to, where it goes
   nowhere it was not; any other root is refused, and the person is told the
-  account's keys were replaced elsewhere. Nor does the recovery key typed
-  here stand in for it: an old sheet, the leaked one perhaps, opens an old
-  root as readily. The command line and Passhold for Android seal it again
-  to no root at all: they send their owner to Passhold on a computer.
+  account's keys were replaced elsewhere. The recovery key typed here is
+  the one word Passhold takes for a root this vault never had (or a code
+  compared, where the flows offer one): the password opens an older root's
+  wrap as readily as the newest, a sheet only the root it wraps. The sign-in
+  says so and waits, with its session, for the key, which must open the very
+  root the password just opened. A root this vault moved off stays refused
+  whatever opened it. The command line
+  and Passhold for Android seal it again to no root at all: they send their
+  owner to Passhold on a computer.
 - **What a vault keeps** is Passhold's key, the root's public half it
   pinned, the roots it moved off, and the session's tokens, sealed in the vault — never the root's
   private half, never on disk as they are, never in a backup
   (`e2e/account.spec.ts`).
+**The root's word for Passhold's key.** A box sealed to the root proves no
+sender: the root's public half is public, so the server could seal a key of
+its own choosing to it, with a pin naming the root, and read every record
+Passhold sealed after. So the root signs its word for each product key — a
+binding: the key's digest, its generation and the key it replaced, under a
+tag only the root's private half can make, bound to the account and to
+`passhold` — and Passhold takes a key from a box only when that word checks,
+or when it already vouches for the key itself (keyrook-account's design
+of the product key binding).
+
+- **What a device vouches for is its own record**, sealed in the vault
+  beside the key (`AccountLink.held`): the generation it recorded from a
+  binding it checked or made, the chain of bindings, and the checks of the
+  keys it replaced. A key made here, one handed over a pairing whose code its
+  owner compared, one opened under a binding that checked: each is vouched
+  for, and nothing else. A key held from before this build is taken as one
+  only if the build first ran on that device before 2027-02-04
+  (`GRANDFATHER_UNTIL`), compared with the device's own first run, never a
+  clock the server sets; after that it is a first unlock. A key held that
+  way is bound at the first unlock that opens the root, unless the account
+  asked for a new key, which is never bound.
+- **A binding that does not check refuses the key**, and nothing is opened,
+  sealed or sent: a box swapped under the root's word, a binding replayed
+  from another account or from another product, a generation or tag forged,
+  a chain that does not lead from the key held here, the box from before a
+  replacement, a root this vault moved off (`apps/web/test/binding.test.ts`,
+  `packages/core/test/held.test.ts`, `e2e/binding.spec.ts`).
+- **A key with no binding is read with, never written under.** A server can
+  strip a binding as easily as forge one. Such a key shows what it opens and
+  changes nothing — no record, no box, no binding, no replacement, no agents
+  moved, no family's key taken — and the popup and the web vault say so. A
+  Passhold that holds the key confirms it at its next sign-in. Its owner may
+  instead secure it where they are ("Secure this vault"): Passhold makes a
+  new key, bound by the root their password or recovery key opens there, and
+  moves every item under it. The agents and the link with Keyrook
+  Authenticator are sealed under the key it leaves, so they would be the
+  server's if that key was: securing ends them, at their owner's word, and
+  is not offered while an item cannot be opened. A plan that may not read
+  the link is told there may be one, and securing ends it all the same: a
+  plan's limit never keeps its owner under a key nobody vouches for
+  (`keyUses`; `apps/web/test/binding.test.ts`, a lapsed plan). The web vault never binds a
+  key it only opened.
+- **A new key the account asks for** (`mustReplace`) is made only from a key
+  this device vouches for, with the root in hand: at once when the sign-in
+  opened it, otherwise nothing more is written until the person types the
+  password or the recovery key. A key nobody vouches for is never replaced:
+  the replacement would carry the server's key on.
+
 - **Making an account** proves the address with a six-digit code, takes a
   password Passhold rates strong (the root sits on the server under it, and
   the server never sees it to check), and sends the root, Passhold's box and
@@ -135,7 +188,8 @@ the key (HKDF under its own label); neither opens anything without the key.
   with a new root; whoever read the old one could still have opened
   Passhold's key, and every record sealed under it. So the server asks
   Passhold for a new key of its own (`mustReplace`), and the next time
-  Passhold opens its key it takes one (`replaceProductKey`), keeps the old
+  Passhold opens its key with the root in hand — or once its owner types the
+  password or the recovery key — it takes one (`replaceProductKey`), keeps the old
   one, seals every login again under the new one and sends it a revision on —
   records still sealed under the old key open here meanwhile — and lets the
   old key go only once the server holds everything under the new one. A
@@ -197,7 +251,10 @@ server a week later. The inbox gets the account back, never the data: what
 it held is kept by the server still sealed, for 90 days, and opens only with
 the old password or the old recovery key, which bring Passhold's old key back
 and with it the old logins, joined into the vault as a backup's are
-(`e2e/account.spec.ts`, `account-server.test.ts`).
+(`e2e/account.spec.ts`, `account-server.test.ts`). A computer that was signed
+in before takes the new root only with the new recovery key typed there,
+beside the new password: its own record of roots names the old one, and the
+password alone takes no root it never had (The root's word, above).
 
 - **The week is the owner's to say no.** Whoever took the inbox gets the code
   too. Until the day, nothing changes and no session is given; every browser
@@ -365,15 +422,17 @@ Until the account's server offers families, Passhold asks, hears that none
 are, and keeps none.
 
 - **Opened with Passhold's key.** Each member has a member key for the
-  family, sealed under each product's key; Passhold opens its own copy and
-  never holds the account's root for it. Where Passhold has no copy yet — it
-  had no key in the account when its owner joined — the account's page gives
-  it one, and Passhold sends its owner there. No Passhold takes the member
-  key with the account's password: it would seal it under the Passhold key
-  its first sign-in took from the server's box, which may be a key of the
-  server's choosing, and the server would hold the family. The service
-  worker has no such request to answer, whatever a page sends
-  (`e2e/family.spec.ts`; the web vault's `test/launch.test.ts`).
+  family, sealed under each product's key; Passhold opens its own copy. Where
+  Passhold has no copy yet — it had no key in the account when its owner
+  joined — the family is opened again, once, with the root the same sign-in
+  opened, and only from a Passhold key the root's word names: the member key
+  is then sealed under a key that is the account's, never kept, never asked
+  of the server (the web vault, `test/launch.test.ts`). A key with no such
+  word never takes it — the server would hold the family — and the
+  extension, which asks for no root after its sign-in yet, sends its owner to
+  the account's page, which gives Passhold a copy. No page may ask a worker
+  to open a family with the password, whatever it sends
+  (`e2e/family.spec.ts`, `test/launch.test.ts`).
 - **Who holds which key is the roster's to say**, under a MAC the server
   cannot make, checked against the roster this browser pinned, sealed under
   Passhold's key in the vault. A roster older than the pin, or one that lists
@@ -1285,7 +1344,13 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   shared vault (`itemAt`) — never by id alone: a member who writes to a
   shared vault may give an item the id of another member's own, whose Edit
   would otherwise load that member's password and save it into the family
-  (`test/hold.test.ts`).
+  (`test/hold.test.ts`). So are a file's key, the item a file is added to
+  and the login a 2FA code is matched with (`files/open`, `files/begin`,
+  `codes/forLogin`); the extension asks the same way, and for a Send of a
+  login's copy, whose settings-tab address names the place too — so a
+  shared item under the id of one of the person's own is never handed their
+  own file, code or password (`test/launch.test.ts`,
+  `packages/core/test/mutation.test.ts`).
 - **A lock ends that worker** and starts an empty one, which opens nothing
   until the password, the recovery key or a passkey opens it again. The
   screens drop every item at once; the worker is first let send what was
@@ -1332,6 +1397,18 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   without; the account's recovery key kept in the vault, which the web vault
   never shows; files no item names, deleted by the next Passhold that syncs
   as by this one.
+- **What it cannot catch, keeping nothing:** a root or a key the account
+  had before, replayed. Every sitting is a first unlock: the password opens
+  an older root's wrap as readily as the newest, and the vault has no
+  record of roots it moved off, nor of the chain it last checked, to refuse
+  an older root, or an older key and its binding under the same root. It
+  takes what checks under the root it opened, as any device that never saw
+  the newer one would (a fresh browser on the account's page included).
+  Passhold on a computer keeps both and refuses them. A device with no
+  memory is outside what the root's word stops (keyrook-account's design,
+  *What it does not stop*, decision 10); after
+  a leak, the new password the root change asks for is what keeps a replay
+  from opening here.
 - **Unlocking.** The account's password, typed in the page itself: the
   root's password wrap opens here, with no new sign-in and no second step.
   Whatever proves or opens with the password — signing in, unlocking, the
@@ -1360,12 +1437,13 @@ any Passhold takes from the server, it takes; what none takes, it does not.
   another site's fields — and signs in to no website with a stored passkey.
   It sets nothing up and sends no plain text out: import, export, backups,
   Send, emergency access and managing a family stay in the extension and on
-  the account's page. Nor does it open a family with the password, as no
-  Passhold does (A family's shared vault, above): the Passhold key a sitting
-  opens is the one the server boxed for it. A family whose key Passhold has
-  no copy of yet is sent to the account's page, which gives Passhold one;
-  the worker refuses the request, whatever a page sends, and seals no member
-  key itself (`test/launch.test.ts`).
+  the account's page. It opens a family it has no copy for only at a
+  sign-in, with the root that sign-in opened and a Passhold key the root's
+  word names (A family's shared vault, above); with a key the root never
+  named, the family is sent to the account's page, which gives Passhold one.
+  No page asks it to open a family with the password: the worker refuses the
+  request, whatever a page sends (`test/launch.test.ts`,
+  `e2e/vault.spec.ts`).
 - **The extension stays out of it.** No script of Passhold's runs on the
   web vault (`scripts/manifest.mjs`): nothing offered to be saved or filled
   there, and no passkey request of that page — the account's passkeys —
@@ -1387,7 +1465,15 @@ the app.
   hidden value hidden, and a lock ends the worker and starts an empty one.
   The Rust that carries the window holds no key of the account's and runs
   none of its flows: it moves the sealed vault file, makes the requests,
-  draws the tray and listens at the doors below.
+  draws the tray and listens at the doors below. On its first sign-in on a
+  computer (with no vault file kept on disk yet), it has no prior record of
+  roots or keys, so like the web vault it cannot detect an older root or
+  older bound key replayed by the server (keyrook-account's design, *What
+  it does not stop*, decision 10). Once
+  the vault file is kept on disk, it keeps what it vouches for (`held`, the
+  chain, and its root record), binds a grandfathered key on its first
+  password unlock, and hands the command line only a key it vouches for
+  (`apps/desktop/test/binding.test.ts`).
 - **The network.** The window reaches nothing itself: its policy allows the
   app's own commands alone. Every request goes through one command of the
   app's (`src-tauri/src/fetch.rs`), which reaches the account's server and

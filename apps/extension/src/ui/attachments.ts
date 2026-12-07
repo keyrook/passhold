@@ -10,15 +10,15 @@
  * decides which item, and which vault's store, a file is for.
  */
 import { DecryptionError } from '@keyrook/account';
-import { fetchFile, fileFits, isPassholdError, storeFile, type Attachment, type FileCalls } from '@passhold/core';
+import { fetchFile, fileFits, isPassholdError, storeFile, type Attachment, type FileCalls, type VaultPlace } from '@passhold/core';
 import { accountSentenceKey } from '../background/sentences.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { BackgroundError, send } from '../lib/messaging.js';
 
-/** The account's calls for a file of this item, made by the service worker as this vault's session. */
-function callsFor(itemId: string): FileCalls {
+/** The account's calls for a file of this item, at the place its screen shows, made by the service worker as this vault's session. */
+function callsFor(itemId: string, place: VaultPlace | null): FileCalls {
   return {
-    beginFile: ({ id, size }) => send({ type: 'files/begin', itemId, id, size }),
+    beginFile: ({ id, size }) => send({ type: 'files/begin', itemId, place, id, size }),
     // What the store took is the service worker's to keep; the flow only waits for it.
     finishFile: async (id) => (await send({ type: 'files/finish', id })) as never,
     deleteFile: (id) => send({ type: 'files/cancel', id }),
@@ -43,13 +43,13 @@ export function said(error: unknown, unreached: MessageKey): BackgroundError {
 }
 
 /** A file chosen from this computer, sealed, put in the account and named in the item. */
-export async function attachChosen(itemId: string, chosen: File): Promise<void> {
+export async function attachChosen(itemId: string, place: VaultPlace | null, chosen: File): Promise<void> {
   // Said before a byte is read: a person waits for nothing the account would refuse.
   if (!fileFits(chosen.size)) throw new BackgroundError('fileTooLarge', 'error.fileTooLarge');
   try {
     const bytes = new Uint8Array(await chosen.arrayBuffer());
     // Where it is kept — this account's, or a family's — is the service worker's to say, from where the item is.
-    const added: Attachment = await storeFile(callsFor(itemId), { bytes, name: chosen.name, type: chosen.type, place: null });
+    const added: Attachment = await storeFile(callsFor(itemId, place), { bytes, name: chosen.name, type: chosen.type, place: null });
     await send({ type: 'files/attach', id: added.id, key: added.key, name: added.name, fileType: added.type, size: added.size });
   } catch (error) {
     throw said(error, 'error.fileFailed');
@@ -57,9 +57,9 @@ export async function attachChosen(itemId: string, chosen: File): Promise<void> 
 }
 
 /** A file an item names, fetched and opened here. */
-export async function openAttachment(itemId: string, fileId: string): Promise<{ file: Attachment; bytes: Uint8Array }> {
+export async function openAttachment(itemId: string, place: VaultPlace | null, fileId: string): Promise<{ file: Attachment; bytes: Uint8Array }> {
   try {
-    const opened = await send({ type: 'files/open', itemId, fileId });
+    const opened = await send({ type: 'files/open', itemId, place, fileId });
     const bytes = await fetchFile(async () => ({ url: opened.url, size: opened.file.size, expiresAt: opened.expiresAt }), opened.file);
     return { file: opened.file, bytes };
   } catch (error) {

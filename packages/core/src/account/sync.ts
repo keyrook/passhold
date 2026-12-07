@@ -164,6 +164,48 @@ export function resendAll(known: Record<string, KnownRecord>): Record<string, Kn
   return Object.fromEntries(Object.entries(known).map(([id, record]) => [id, { ...record, sig: UNSENT }]));
 }
 
+/** A remote record re-sealed off `previous` before key replacement: its revision before and after draining. */
+export interface DrainedRev {
+  fromRev: number;
+  toRev: number;
+}
+
+/** Merges drained revision ranges from multiple prior keys without hiding an unseen higher remote revision. */
+export function mergeDrainedRevs(target: Map<string, DrainedRev>, source: ReadonlyMap<string, DrainedRev>): void {
+  for (const [id, entry] of source) {
+    const prev = target.get(id);
+    if (!prev) {
+      target.set(id, { ...entry });
+    } else {
+      target.set(id, {
+        fromRev: entry.fromRev > prev.toRev ? entry.fromRev : prev.fromRev,
+        toRev: Math.max(prev.toRev, entry.toRev),
+      });
+    }
+  }
+}
+
+/**
+ * Raises each known record's revision floor for records that were re-sealed
+ * off `previous` before key replacement, ONLY when this device already knew
+ * at least `fromRev`. That keeps unsent local edits and deletions ahead of
+ * our own drain re-seal while still letting unseen remote edits merge.
+ */
+export function raiseKnownRevs(
+  known: Record<string, KnownRecord>,
+  drainedRevs?: ReadonlyMap<string, DrainedRev>,
+): Record<string, KnownRecord> {
+  if (!drainedRevs || drainedRevs.size === 0) return known;
+  const next: Record<string, KnownRecord> = { ...known };
+  for (const [id, drained] of drainedRevs) {
+    const entry = next[id];
+    if (entry && entry.rev >= drained.fromRev && drained.toRev > entry.rev) {
+      next[id] = { ...entry, rev: drained.toRev };
+    }
+  }
+  return next;
+}
+
 /** Whether everything this device knows of is on the server as it is here, sealed under today's key. */
 export function allSent(known: Record<string, KnownRecord>): boolean {
   return Object.values(known).every((record) => record.sig !== UNSENT);
