@@ -135,6 +135,16 @@ export interface AccountPasskeyTouch {
 }
 
 /**
+ * One of the Keyrook account's passkeys touched to open the account's root
+ * while already signed in: its credential id (base64url) and its 32-byte PRF
+ * answer (base64), kept on the device to unwrap the root locally.
+ */
+export interface AccountPasskeyPrf {
+  credentialId: string;
+  prf: string | null;
+}
+
+/**
  * A sign-in's second step, as its owner gives it: the code from the
  * authenticator app, the account's recovery key in its place, or one of the
  * account's passkeys.
@@ -176,6 +186,8 @@ export interface AccountView {
   passwordless: boolean;
   /** New computers can open the account with a passkey this vault put up. */
   passkey: boolean;
+  /** This vault's passkey for new computers was cleared by a key change and should be set up again. */
+  passkeyReset?: boolean;
   /**
    * Passhold's key as the account's root vouches for it here
    * (`@passhold/core` account/held.ts). `bound`: its binding checked, or this
@@ -463,12 +475,14 @@ export type Request =
   /** Finish that rotation's second step code after provider reauth. */
   | { type: 'account/rotateRootStep'; secondStep: SecondStepAnswer }
   | { type: 'provider/cancel' }
-  /** The passkeys that hold Passhold's key, for a computer being let in. */
+  /** The passkeys that hold Passhold's key, and any account passkeys that unlock the root, for a computer being let in. */
   | { type: 'provider/passkeys' }
   | { type: 'provider/withPasskey'; credentialId: string; prf: string }
-  /** Put Passhold's key up under this passkey's answer, or take it down. */
+  | { type: 'provider/withAccountPasskey'; passkey: AccountPasskeyPrf }
+  /** Put Passhold's key up under this passkey's answer, take it down, or dismiss the post-replacement reminder. */
   | { type: 'passkey/enroll'; credentialId: string; prf: string }
   | { type: 'passkey/remove' }
+  | { type: 'passkey/dismissReset' }
   /** Browsers asking to be let in, for one already in. */
   | { type: 'pairing/list' }
   | { type: 'pairing/start'; id: string }
@@ -515,16 +529,18 @@ export type Request =
   | { type: 'account/showKit'; proof: Proof }
   /** The account's recovery key, typed once: it must open the account's root, and is then kept like one made here. */
   | { type: 'account/checkKit'; recoveryKey: string }
+  /** Account passkeys that can unlock the root while already signed in (for Secure or key replacement). */
+  | { type: 'key/passkeys' }
   /** What securing Passhold's key here would carry and end (`KeySecureView`). */
   | { type: 'key/secureView' }
   /**
    * A key the server's box alone gave, secured here at the person's choice:
-   * a new key, bound with the root that what they typed opens, every item
+   * a new key, bound with the root that what they typed or touched opens, every item
    * moved under it. `andEnd`: they read what it ends and chose to.
    */
-  | { type: 'key/secure'; password?: string; recoveryKey?: string; andEnd?: boolean }
-  /** The new key the account asked for, made now with the root that what they typed opens. */
-  | { type: 'key/replace'; password?: string; recoveryKey?: string }
+  | { type: 'key/secure'; password?: string; recoveryKey?: string; passkey?: AccountPasskeyPrf; andEnd?: boolean }
+  /** The new key the account asked for, made now with the root that what they typed or touched opens. */
+  | { type: 'key/replace'; password?: string; recoveryKey?: string; passkey?: AccountPasskeyPrf }
   | { type: 'account/sync' }
   /** The code to compare with someone in a family, the same on both screens. */
   | { type: 'family/compareCode'; orgId: string; accountId: string }
@@ -814,6 +830,8 @@ export type ResponseFor<R extends Request> = R extends {
                   ? { code: string }
                 : R extends { type: 'codes/forLogin' | 'codes/add' }
                   ? CodesView
+                : R extends { type: 'key/passkeys' }
+                  ? { credentialIds: string[] }
                 : R extends { type: 'key/secureView' }
                   ? KeySecureView
                 : R extends { type: 'send/create' }
@@ -863,8 +881,8 @@ export type ResponseFor<R extends Request> = R extends {
                   : R extends { type: 'provider/start' | 'provider/makeRoot' | 'account/startRotateRoot' }
                     ? { url: string }
                     : R extends { type: 'provider/passkeys' }
-                      ? { credentialIds: string[] }
-                      : R extends { type: 'provider/withPasskey' }
+                      ? { credentialIds: string[]; accountCredentialIds: string[] }
+                      : R extends { type: 'provider/withPasskey' | 'provider/withAccountPasskey' }
                         ? { joined: boolean }
                         : R extends { type: 'provider/view' }
                       ? ProviderView | null

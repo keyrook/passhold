@@ -13,6 +13,8 @@ import { StartOverWarning } from '../ui/StartOverWarning.js';
 import { SiteMark } from '../ui/SiteMark.js';
 import { pendingWords } from '../ui/pending.js';
 import { FamilyNotices } from '../ui/FamilyNotices.js';
+import { isFirefox } from '../lib/platform.js';
+import { touchAccountPasskeyPrf } from '../ui/accountPasskey.js';
 import { KeyNotices } from '../ui/KeyNotices.js';
 import { atPlace, organiserAt, PlaceContext, PlaceTabs, samePlace, sharedVaults, viewOnlyAt, ViewOnlyContext, type SharedVault } from '../ui/place.js';
 import { FilesContext } from '../ui/Files.js';
@@ -281,7 +283,25 @@ function PlaceScreen({
 
         {!query && account && account.key !== 'bound' && (
           <div className="mx-2 mb-2">
-            <KeyNotices account={account} />
+            <KeyNotices account={account} touchPasskey={isFirefox() ? undefined : touchAccountPasskeyPrf} />
+          </div>
+        )}
+
+        {!query && account?.passkeyReset && !account.passkey && (
+          <div className="mx-2 mb-2" data-testid="popup-passkey-reset">
+            <Callout tone="warning">
+              <span className="flex flex-col items-start gap-2">
+                <span>{t('passkey.resetNotice')}</span>
+                <span className="flex flex-wrap gap-1.5">
+                  <Button size="sm" variant="primary" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#account') })}>
+                    {t('passkey.resetAction')}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => void send({ type: 'passkey/dismissReset' })}>
+                    {t('passkey.resetDismiss')}
+                  </Button>
+                </span>
+              </span>
+            </Callout>
           </div>
         )}
 

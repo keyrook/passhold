@@ -24,6 +24,9 @@ export type ErrorCode =
   | 'accountKitWrong'
   | 'pairingRefused'
   | 'passkeyWrong'
+  | 'passkeyNoUnlock'
+  | 'passkeyNoPrf'
+  | 'passkeyKeyChanged'
   | 'kdfUnsupported'
   | 'familyOrganiserOnly'
   /** An item holds as many files as it may. */

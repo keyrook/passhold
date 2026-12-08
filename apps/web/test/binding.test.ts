@@ -15,30 +15,41 @@ import {
   AUTHENTICATOR,
   beginLogin,
   checkRecoveryKey,
+  consoleAddPasskey,
   consoleCreateFamily,
   consoleLinkProducts,
   consoleSignIn,
   createAccount,
+  createProviderAccount,
   deriveAccountKeys,
   HttpSyncAdapter,
   linkIdOf,
   login,
+  makeBinding,
   namedClient,
+  newAccountRoot,
   openProductKey,
+  PASSKEY_PRF_INPUT,
   passwordKeys,
   prelogin,
+  productKeyDigest,
   replaceProductKey,
   sealProductBox,
   sealRootPin,
   startRegistration,
+  toBase64,
+  wrapRootUnderPasskey,
   type AccountKeysResponse,
   type Fetcher,
   type LoginResponse,
+  type PasskeyAnswer,
+  type PasskeyCreationOptions,
+  type PasskeySignInOptions,
   type ProductKey,
   type Tokens,
 } from '@keyrook/account';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addLogin, addWalletItem, emergencyView, emptyData, openLogin, openWalletItem, planPush, PRODUCT, recordsKey } from '@passhold/core';
+import { addLogin, addWalletItem, emergencyView, emptyData, openLogin, openWalletItem, PASSKEY_KIND, passkeyRecordId, planPush, PRODUCT, recordsKey, wrapForPasskey } from '@passhold/core';
 import type { VaultStatus } from '../../extension/src/lib/messaging.js';
 import { WebVault } from '../src/worker/engine.js';
 
@@ -57,15 +68,25 @@ interface Kit {
     close(): Promise<void>;
     sql: { query<T>(text: string, values?: unknown[]): Promise<T[]> };
   }>;
+  softPasskey(
+    options: { challenge: string; user?: { id: string } },
+    where: { origin: string; rpId: string },
+  ): {
+    id: string;
+    registration(): Record<string, unknown>;
+    assertion(challenge: string, extra?: { clientData?: Record<string, unknown>; rpId?: string }): Record<string, unknown>;
+    prf(input: Uint8Array): Uint8Array;
+  };
 }
 
+let kitModule: Kit;
 let running: Awaited<ReturnType<Kit['startServer']>>;
 let browser: Fetcher;
 
 beforeAll(async () => {
   if (!existsSync(KIT)) return;
-  const kit = (await import(/* @vite-ignore */ KIT)) as Kit;
-  running = await kit.startServer({ orgs: true, agents: true, products: { passhold: [EXTENSION, WEB], [AUTHENTICATOR]: [AUTH], console: [PAGE] }, consoleUrl: PAGE });
+  kitModule = (await import(/* @vite-ignore */ KIT)) as Kit;
+  running = await kitModule.startServer({ orgs: true, agents: true, products: { passhold: [EXTENSION, WEB], [AUTHENTICATOR]: [AUTH], console: [PAGE] }, consoleUrl: PAGE });
   browser = namedClient(running.fetcherFrom(EXTENSION), 'passhold/0.3.0');
 }, 60_000);
 afterAll(async () => running?.close());
@@ -707,5 +728,350 @@ describe.skipIf(!existsSync(KIT))('the web vault’s key, from a server that ben
     const verifiedBank = verifiedStatus.data.items.find((item) => item.title === 'Bank Edited')!;
     expect(verifiedBank.notes).toBe('kept');
     expect(await verifyEdits.ask({ type: 'item/reveal', id: verifiedBank.id, place: null, secret: { kind: 'password' } })).toBe('Edited-Local-Password-9!');
+  });
+});
+
+describe.skipIf(!existsSync(KIT))('web vault passkey root binding, Secure, and key replacement', () => {
+  /** Adds an unlocking passkey on the account page and returns it with its PRF answer. */
+  async function addAccountPasskey(email: string, { unlocks = true } = {}) {
+    const pageFetcher = namedClient(running.fetcherFrom(PAGE), 'console/0.1.0');
+    const pageAt = { baseUrl: '', fetcher: pageFetcher };
+    const signed = await consoleSignIn(pageAt, { email, password: PASSWORD, deviceId: `page-${email}`, deviceName: 'Account page' });
+    if ('secondStep' in signed) throw new Error('unexpected second step');
+    const api = session(pageFetcher, signed);
+    let soft!: ReturnType<Kit['softPasskey']>;
+    const view = await consoleAddPasskey(api, pageAt, {
+      proof: { email, password: PASSWORD },
+      name: 'Web Test Passkey',
+      make: async (options: PasskeyCreationOptions) => {
+        soft = kitModule.softPasskey(options.publicKey as { challenge: string; user: { id: string } }, { origin: PAGE, rpId: 'localhost' });
+        return {
+          answer: soft.registration() as unknown as PasskeyAnswer,
+          prf: unlocks ? soft.prf(PASSKEY_PRF_INPUT) : null,
+        };
+      },
+    });
+    return {
+      soft,
+      id: view.id,
+      prfBytes: soft.prf(PASSKEY_PRF_INPUT),
+      prfBase64: toBase64(soft.prf(PASSKEY_PRF_INPUT)),
+      touch: (options: PasskeySignInOptions) => ({
+        challengeId: options.challengeId,
+        answer: soft.assertion(options.publicKey.challenge, { clientData: { origin: WEB }, rpId: 'localhost' }) as unknown as PasskeyAnswer,
+        prf: toBase64(soft.prf(PASSKEY_PRF_INPUT)),
+      }),
+    };
+  }
+
+  it('1. fresh web sign-in by account passkey writes immediately when bound, and stays read-only when server swaps box', async () => {
+    const owner = await account('pk-fresh@example.test');
+    const pk = await addAccountPasskey(owner.email);
+
+    // Honest bound box: writable right away.
+    const honest = worker();
+    const opts1 = await honest.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    await honest.ask({ type: 'web/passkey', touch: pk.touch(opts1) });
+    expect(unlocked(await honest.status()).account?.key).toBe('bound');
+    await honest.ask({ type: 'vault/mutate', mutation: { op: 'login/add', draft } });
+    await honest.ask({ type: 'account/sync' });
+    expect(honest.writes()).toContain('POST /sync');
+
+    // Hostile server swaps box and strips binding: read-only, zero writes.
+    const hostile = worker(async (keys) => stripped(await swapped(keys)));
+    const opts2 = await hostile.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    await hostile.ask({ type: 'web/passkey', touch: pk.touch(opts2) });
+    expect(unlocked(await hostile.status()).account?.key).toBe('unconfirmed');
+    const mark = hostile.log.length;
+    expect(await hostile.refused({ type: 'vault/mutate', mutation: { op: 'login/add', draft } })).toBe('error.keyUnconfirmed');
+    await hostile.ask({ type: 'account/sync' });
+    expect(hostile.writes(mark)).toEqual([]);
+
+    // Hostile server swaps box while leaving original binding beside it: refused, opens nothing.
+    const forged = worker(swapped);
+    const opts3 = await forged.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    expect(await forged.refused({ type: 'web/passkey', touch: pk.touch(opts3) })).toBe('error.keyRefused');
+    expect((await forged.status()).state).not.toBe('unlocked');
+  });
+
+  it('2 & 3. refuses replayed older-root or unpinned-root passkey wrap during Secure', async () => {
+    const owner = await account('pk-root-guard@example.test');
+    const pk = await addAccountPasskey(owner.email);
+    const foreignRoot = await newAccountRoot();
+    const foreignWrap = await wrapRootUnderPasskey(foreignRoot, pk.prfBytes, owner.id, pk.id);
+
+    let mode: 'stripped' | 'replay-mismatch' | 'replay-both' = 'stripped';
+    const tab = worker((keys) => {
+      const base = stripped(keys);
+      if (mode === 'replay-mismatch') {
+        return { ...base, passkeyWraps: [{ id: pk.id, rootWrap: foreignWrap }] };
+      }
+      if (mode === 'replay-both') {
+        return {
+          ...base,
+          root: { ...base.root!, publicKey: foreignRoot.publicKey },
+          passkeyWraps: [{ id: pk.id, rootWrap: foreignWrap }],
+        };
+      }
+      return base;
+    });
+    const opts = await tab.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    await tab.ask({ type: 'web/passkey', touch: pk.touch(opts) });
+    expect(unlocked(await tab.status()).account?.key).toBe('unconfirmed');
+
+    // Passkey opens a root that disagrees with server-reported root -> refused, zero writes.
+    mode = 'replay-mismatch';
+    const mark1 = tab.log.length;
+    expect(await tab.refused({ type: 'key/secure', passkey: { credentialId: pk.id, prf: pk.prfBase64 } })).toBe('error.accountServerWrong');
+    expect(tab.writes(mark1)).toEqual([]);
+
+    // Server replays both root.publicKey and passkeyWrap of a root never pinned by this sitting -> refused, zero writes.
+    mode = 'replay-both';
+    const mark2 = tab.log.length;
+    expect(await tab.refused({ type: 'key/secure', passkey: { credentialId: pk.id, prf: pk.prfBase64 } })).toBe('error.accountRootChanged');
+    expect(tab.writes(mark2)).toEqual([]);
+  });
+
+  it('4. mustReplace arriving mid-sitting stops writes even if server drops flag, and replaces with account passkey', async () => {
+    const owner = await account('pk-replace@example.test');
+    const pk = await addAccountPasskey(owner.email);
+    // Also seed a stale `passhold.passkey` record to verify point 6 cleanup from Web Vault too.
+    const staleCredId = toBase64(new Uint8Array(16).fill(9));
+    const stalePrf = new Uint8Array(32).fill(5);
+    const staleId = passkeyRecordId(staleCredId);
+    const staleBox = await wrapForPasskey(owner.productKey.key, stalePrf, staleId);
+    await owner.api.push([{ id: staleId, kind: PASSKEY_KIND, serverRev: 0, rev: 1, deleted: false, updatedAt: Date.now(), deviceId: 'other', box: staleBox }]);
+
+    const tab = worker();
+    const opts = await tab.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    await tab.ask({ type: 'web/passkey', touch: pk.touch(opts) });
+    expect(unlocked(await tab.status()).account?.key).toBe('bound');
+    expect(await tab.ask<{ credentialIds: string[] }>({ type: 'key/passkeys' })).toEqual({ credentialIds: [pk.id] });
+
+    // Server sets must_replace during sitting with no root in memory -> writes stop.
+    await running.sql.query("UPDATE product_keys SET must_replace = TRUE WHERE account_id = $1 AND product = 'passhold'", [owner.id]);
+    await tab.ask({ type: 'account/sync' });
+    expect(unlocked(await tab.status()).account?.key).toBe('replace');
+
+    // Hostile server drops must_replace before user touches passkey -> MUST STILL refuse writes under old key!
+    await running.sql.query("UPDATE product_keys SET must_replace = FALSE WHERE account_id = $1 AND product = 'passhold'", [owner.id]);
+    const markDropped = tab.log.length;
+    expect(await tab.refused({ type: 'vault/mutate', mutation: { op: 'login/add', draft } })).toBe('error.keyReplaceDue');
+    await tab.ask({ type: 'account/sync' });
+    expect(tab.writes(markDropped)).toEqual([]);
+
+    // Touch account passkey -> replaces key cleanly, tombstones stale `passhold.passkey`, and becomes writable under Gen 2.
+    await tab.ask({ type: 'key/replace', passkey: { credentialId: pk.id, prf: pk.prfBase64 } });
+    expect(unlocked(await tab.status()).account?.key).toBe('bound');
+    const [boxRow] = await running.sql.query<{ key_generation: number }>("SELECT key_generation FROM product_keys WHERE account_id = $1 AND product = 'passhold'", [owner.id]);
+    expect(Number(boxRow!.key_generation)).toBe(2);
+    const [staleRow] = await running.sql.query<{ deleted: boolean; box: unknown }>('SELECT deleted, box FROM records WHERE account_id = $1 AND id = $2', [owner.id, staleId]);
+    expect(staleRow).toEqual({ deleted: true, box: null });
+
+    await tab.ask({ type: 'vault/mutate', mutation: { op: 'login/add', draft } });
+    await tab.ask({ type: 'account/sync' });
+    expect(titles(await tab.status())).toEqual(['Bank', 'Mail', 'Shop', 'Wi-Fi']);
+  });
+
+  it('5. Secure by passkey works on a passwordless account and refuses passkeys without root wrap or wrong PRF', async () => {
+    const owner = await account('pk-secure-nopw@example.test');
+    const pk = await addAccountPasskey(owner.email);
+    const signInOnly = await addAccountPasskey(owner.email, { unlocks: false });
+    // Convert account to passwordless (no password_wrap, auth_method = provider), like a Google/GitHub account.
+    await running.sql.query(
+      `UPDATE accounts SET auth_method = 'provider', auth_hash = NULL, auth_salt = NULL, kdf_algorithm = NULL,
+              kdf_iterations = NULL, kdf_salt = NULL, protected_key = NULL WHERE id = $1`,
+      [owner.id],
+    );
+    await running.sql.query('UPDATE account_roots SET password_wrap = NULL WHERE account_id = $1', [owner.id]);
+
+    let strip = true;
+    const tab = worker((keys) => (strip ? stripped(keys) : keys));
+    const opts = await tab.ask<PasskeySignInOptions>({ type: 'account/passkeyChallenge' });
+    await tab.ask({ type: 'web/passkey', touch: pk.touch(opts) });
+    expect(unlocked(await tab.status()).account?.key).toBe('unconfirmed');
+    expect(unlocked(await tab.status()).account?.passwordless).toBe(true);
+
+    const markBad = tab.log.length;
+    // Passkey without root wrap -> refused clearly, zero writes.
+    expect(await tab.refused({ type: 'key/secure', passkey: { credentialId: signInOnly.id, prf: signInOnly.prfBase64 }, andEnd: true })).toBe('error.passkeyNoUnlock');
+    // Missing PRF -> refused clearly, zero writes.
+    expect(await tab.refused({ type: 'key/secure', passkey: { credentialId: pk.id, prf: null }, andEnd: true })).toBe('error.passkeyNoPrf');
+    // Wrong PRF bytes -> refused clearly, zero writes.
+    expect(await tab.refused({ type: 'key/secure', passkey: { credentialId: pk.id, prf: toBase64(new Uint8Array(32).fill(42)) }, andEnd: true })).toBe('error.passkeyWrong');
+    expect(tab.writes(markBad)).toEqual([]);
+
+    // Valid account passkey on passwordless account -> Secure succeeds and vault becomes writable.
+    strip = false;
+    await tab.ask({ type: 'key/secure', passkey: { credentialId: pk.id, prf: pk.prfBase64 }, andEnd: true });
+    expect(unlocked(await tab.status()).account?.key).toBe('bound');
+    await tab.ask({ type: 'vault/mutate', mutation: { op: 'login/add', draft } });
+    await tab.ask({ type: 'account/sync' });
+    expect(titles(await tab.status())).toEqual(['Bank', 'Mail', 'Shop', 'Wi-Fi']);
+  });
+
+  it('retries stale passkey clearing in the same sitting without deleting passkeys enrolled under the new key', async () => {
+    const owner = await account('pk-retry-cutoff@example.test');
+    const pk = await addAccountPasskey(owner.email);
+    const oldCredId = toBase64(new Uint8Array(16).fill(1));
+    const oldId = passkeyRecordId(oldCredId);
+    const oldBox = await wrapForPasskey(owner.productKey.key, new Uint8Array(32).fill(2), oldId);
+    await owner.api.push([{ id: oldId, kind: PASSKEY_KIND, serverRev: 0, rev: 1, deleted: false, updatedAt: Date.now(), deviceId: 'old', box: oldBox }]);
+
+    let failPush = false;
+    const fromPage = running.fetcherFrom(WEB);
+    const fetcher: Fetcher = namedClient(async (input, init) => {
+      const path = String(input).split('?')[0]!;
+      if (failPush && init?.method === 'POST' && path.endsWith('/sync')) {
+        return new Response(JSON.stringify({ error: 'unavailable', message: 'held' }), { status: 503, headers: { 'content-type': 'application/json' } });
+      }
+      return fromPage(input, init);
+    }, 'passhold-web/0.1.0');
+    const vault = new WebVault({ baseUrl: '', fetcher, deviceName: 'Passhold on the web · test', emit: () => undefined });
+    const opts = ((await vault.answer({ type: 'account/passkeyChallenge' })) as { ok: true; value: PasskeySignInOptions }).value;
+    expect((await vault.answer({ type: 'web/passkey', touch: pk.touch(opts) })).ok).toBe(true);
+
+    // Flag must_replace and sync; then block POST /sync so the first passkey clear inside key/replace fails.
+    await running.sql.query("UPDATE product_keys SET must_replace = TRUE WHERE account_id = $1 AND product = 'passhold'", [owner.id]);
+    expect((await vault.answer({ type: 'account/sync' })).ok).toBe(true);
+    failPush = true;
+    await vault.answer({ type: 'key/replace', passkey: { credentialId: pk.id, prf: pk.prfBase64 } }).catch(() => undefined);
+    // Old passkey record is still live because push failed.
+    const [oldStillLive] = await running.sql.query<{ deleted: boolean }>('SELECT deleted FROM records WHERE account_id = $1 AND id = $2', [owner.id, oldId]);
+    expect(oldStillLive!.deleted).toBe(false);
+
+    // Meanwhile another device signs in on Gen 2 and enrolls a brand-new passkey wrap (serverRev > cutoff).
+    const otherSigned = (await beginLogin(
+      '',
+      { email: owner.email, authHash: (await deriveAccountKeys(PASSWORD, await prelogin('', owner.email, browser))).authHash, deviceId: 'other-b', deviceName: 'Other' },
+      browser,
+    )) as LoginResponse;
+    const otherApi = session(browser, otherSigned);
+    const newCredId = toBase64(new Uint8Array(16).fill(8));
+    const newId = passkeyRecordId(newCredId);
+    const newBox = await wrapForPasskey(owner.productKey.key, new Uint8Array(32).fill(9), newId);
+    expect((await otherApi.push([{ id: newId, kind: PASSKEY_KIND, serverRev: 0, rev: 1, deleted: false, updatedAt: Date.now(), deviceId: 'other-b', box: newBox }])).accepted).toHaveLength(1);
+
+    // Push recovers: Web Vault syncs -> retries clearServerPasskeys in the same sitting -> oldId is tombstoned, newId MUST stay live!
+    failPush = false;
+    expect((await vault.answer({ type: 'account/sync' })).ok).toBe(true);
+    const [oldAfter] = await running.sql.query<{ deleted: boolean; box: unknown }>('SELECT deleted, box FROM records WHERE account_id = $1 AND id = $2', [owner.id, oldId]);
+    const [newAfter] = await running.sql.query<{ deleted: boolean; box: unknown }>('SELECT deleted, box FROM records WHERE account_id = $1 AND id = $2', [owner.id, newId]);
+    expect(oldAfter).toEqual({ deleted: true, box: null });
+    expect(newAfter!.deleted).toBe(false);
+    expect(newAfter!.box).not.toBeNull();
+  });
+
+  it('syncNow joining an in-flight sync never cancels a scheduled timer for edits made mid-sync', async () => {
+    const owner = await account('sync-timer-join@example.test');
+    let pauseFirstPull = false;
+    let releasePull!: () => void;
+    let pullPaused!: () => void;
+    const pullReached = new Promise<void>((resolve) => {
+      pullPaused = resolve;
+    });
+    const pullGate = new Promise<void>((resolve) => {
+      releasePull = resolve;
+    });
+
+    const fromPage = running.fetcherFrom(WEB);
+    const fetcher: Fetcher = namedClient(async (input, init) => {
+      const path = String(input).split('?')[0]!;
+      if (pauseFirstPull && (init?.method ?? 'GET') === 'GET' && path.endsWith('/sync')) {
+        pauseFirstPull = false;
+        pullPaused();
+        await pullGate;
+      }
+      return fromPage(input, init);
+    }, 'passhold-web/0.1.0');
+    const vault = new WebVault({ baseUrl: '', fetcher, deviceName: 'Passhold on the web · test', emit: () => undefined });
+    expect((await vault.answer({ type: 'web/signIn', email: owner.email, password: PASSWORD })).ok).toBe(true);
+
+    // Start round #1 and pause it mid-flight on GET /sync.
+    pauseFirstPull = true;
+    const round1 = vault.answer({ type: 'account/sync' });
+    await pullReached;
+
+    // User adds a login while round #1 is in flight (schedules syncTimer at 150ms),
+    // then another caller triggers syncNow() while round #1 is STILL running!
+    expect((await vault.answer({ type: 'vault/mutate', mutation: { op: 'login/add', draft } })).ok).toBe(true);
+    const joined = vault.answer({ type: 'account/sync' });
+
+    // Release round #1: both promises settle, and the scheduled timer MUST fire automatically shortly after to push `draft`!
+    releasePull();
+    expect((await round1).ok).toBe(true);
+    expect((await joined).ok).toBe(true);
+
+    // Wait for the scheduled timer round to complete without calling account/sync again.
+    await new Promise((done) => setTimeout(done, 600));
+    const check = worker();
+    await check.ask({ type: 'web/signIn', email: owner.email, password: PASSWORD });
+    expect(titles(await check.status())).toEqual(['Bank', 'Mail', 'Shop', 'Wi-Fi']);
+  });
+
+  it('timer firing mid-sync schedules a follow-up round, and failed Secure still re-schedules sync in finally', async () => {
+    // Subcase A: scheduleSync(150) timer fires WHILE round #1 is STILL paused on GET /sync ->
+    // round #2 MUST run automatically right after round #1 finishes and push the mid-sync edit!
+    const owner = await account('timer-fires-midsync@example.test');
+    let pauseFirstPull = false;
+    let releasePull!: () => void;
+    let pullPaused!: () => void;
+    const pullReached = new Promise<void>((resolve) => {
+      pullPaused = resolve;
+    });
+    const pullGate = new Promise<void>((resolve) => {
+      releasePull = resolve;
+    });
+
+    const fromPage = running.fetcherFrom(WEB);
+    const fetcher: Fetcher = namedClient(async (input, init) => {
+      const path = String(input).split('?')[0]!;
+      if (pauseFirstPull && (init?.method ?? 'GET') === 'GET' && path.endsWith('/sync')) {
+        pauseFirstPull = false;
+        pullPaused();
+        await pullGate;
+      }
+      return fromPage(input, init);
+    }, 'passhold-web/0.1.0');
+    const vault = new WebVault({ baseUrl: '', fetcher, deviceName: 'Passhold on the web · test', emit: () => undefined });
+    expect((await vault.answer({ type: 'web/signIn', email: owner.email, password: PASSWORD })).ok).toBe(true);
+
+    pauseFirstPull = true;
+    const round1 = vault.answer({ type: 'account/sync' });
+    await pullReached;
+    // Mutate mid-sync (arms 150ms timer), then wait 260ms while round #1 is STILL paused so the timer actually fires mid-sync!
+    expect((await vault.answer({ type: 'vault/mutate', mutation: { op: 'login/add', draft } })).ok).toBe(true);
+    await new Promise((done) => setTimeout(done, 260));
+    releasePull();
+    expect((await round1).ok).toBe(true);
+
+    // Wait for the automatic follow-up round triggered by syncAgain -> draft must reach server without another account/sync call.
+    await new Promise((done) => setTimeout(done, 400));
+    const verify = worker();
+    await verify.ask({ type: 'web/signIn', email: owner.email, password: PASSWORD });
+    expect(titles(await verify.status())).toEqual(['Bank', 'Mail', 'Shop', 'Wi-Fi']);
+
+    // Subcase B: when a scheduled sync timer is armed and key/secure fails with `error.keySecureSkipped`,
+    // `finally` MUST re-schedule the cancelled timer so the sync still fires without waiting!
+    const ownerSkip = await account('secure-skip-finally@example.test');
+    const skipLog: string[] = [];
+    class ArmedWebVault extends WebVault {
+      armSync(delay: number): void {
+        this.scheduleSync(delay);
+      }
+    }
+    const skipVault = new ArmedWebVault({
+      baseUrl: '',
+      fetcher: through(async (keys) => stripped(await swapped(keys)), skipLog),
+      deviceName: 'Passhold on the web · test',
+      emit: () => undefined,
+    });
+    expect((await skipVault.answer({ type: 'web/signIn', email: ownerSkip.email, password: PASSWORD })).ok).toBe(true);
+    skipVault.armSync(250);
+    expect(await skipVault.answer({ type: 'key/secure', password: PASSWORD, andEnd: true })).toMatchObject({ ok: false, key: 'error.keySecureSkipped' });
+    const afterRefused = skipLog.length;
+    await new Promise((done) => setTimeout(done, 350));
+    expect(skipLog.slice(afterRefused)).toContain('GET /sync');
+    expect(skipLog.slice(afterRefused).filter((line) => /^(POST|PUT|DELETE) \/(sync|account\/keys|orgs\/)/.test(line))).toEqual([]);
   });
 });

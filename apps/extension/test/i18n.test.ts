@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { format } from '../src/i18n/format.js';
 import { detectLocale, LOADERS, LOCALES } from '../src/i18n/locales.js';
 import { en } from '../src/i18n/locales/en.js';
-import { localeProblems, STORE_COPIES, storeProblems, termsProblems, type StoreLocale, type StoreTerms } from './locale-rules.js';
+import { localeProblems, STORE_COPIES, storeProblems, termsProblems, whatsNewProblems, type StoreLocale, type StoreTerms, type WhatsNew } from './locale-rules.js';
 import { ACCOUNT_SENTENCES, accountSentenceKey, SERVER_SENTENCES, sentenceKey } from '../src/background/sentences.js';
 
 const SRC = resolve(import.meta.dirname, '../src');
@@ -55,6 +55,32 @@ describe('languages', () => {
     const terms: StoreTerms = { searchTerms: ['chrome password manager'], captions: ['a', 'b', 'c', 'd', 'e'] };
     expect(termsProblems('en', terms, store, listing)).toEqual(['searchTerms: "chrome password manager" names the browser Chrome']);
     expect(termsProblems('en', { ...terms, searchTerms: ['autofill'], captions: ['a', 'b', 'c', 'd', 'Safari'] }, store, listing)).toEqual(['captions: "Safari" names the browser Safari']);
+  });
+
+  // AMO and Google Play show each language its own release notes; one left in English, or from the last release, is noticed.
+  const whatsNew = (code: string) => JSON.parse(readFileSync(resolve(STORE, `whats-new/${code}.json`), 'utf8')) as WhatsNew;
+
+  it.each(LOCALES)('%s says what this release changes, as AMO and Google Play take it', (code) => {
+    expect(whatsNewProblems(code, whatsNew(code), whatsNew('en'))).toEqual([]);
+  });
+
+  it('has release notes for the version being released, in the languages Passhold speaks and no other', () => {
+    const { version } = JSON.parse(readFileSync(resolve(import.meta.dirname, '../package.json'), 'utf8')) as { version: string };
+    expect(whatsNew('en').release).toBe(version);
+    expect(readdirSync(resolve(STORE, 'whats-new')).sort()).toEqual(LOCALES.map((code) => `${code}.json`).sort());
+  });
+
+  it('refuses release notes copied, too long, missing a name, or naming a rival or a browser', () => {
+    const english: WhatsNew = { release: '1.0.0', extension: 'Your Keyrook passkey opens Passhold.', android: 'Your Keyrook passkey opens it.' };
+    const good: WhatsNew = { release: '1.0.0', extension: 'Votre clé Keyrook ouvre Passhold.', android: 'Votre clé Keyrook l’ouvre.' };
+    expect(whatsNewProblems('fr', good, english)).toEqual([]);
+    expect(whatsNewProblems('fr', { ...good, release: '0.9.0' }, english)).toEqual(["release: 0.9.0, English's is 1.0.0"]);
+    expect(whatsNewProblems('fr', { ...good, android: english.android }, english)).toEqual(["android: English's words, untranslated"]);
+    expect(whatsNewProblems('fr', { ...good, extension: `Keyrook Passhold ${'x'.repeat(490)}` }, english)).toEqual(['extension: 507 characters, over 500']);
+    expect(whatsNewProblems('fr', { ...good, extension: 'Votre clé ouvre Passhold.' }, english)).toEqual(['extension: never says Keyrook']);
+    expect(whatsNewProblems('fr', { ...good, android: 'Votre clé Keyrook, comme LastPass.' }, english)).toEqual(['android: names LastPass']);
+    expect(whatsNewProblems('ja', { ...good, extension: 'Keyrook Passhold クローム' }, english)).toEqual(['extension: names the browser クローム']);
+    expect(whatsNewProblems('fr', { ...good, android: ' ' }, english)).toEqual(['android: empty']);
   });
 
   it('refuses search words a store would take for spam', () => {

@@ -50,8 +50,11 @@ import {
 import {
   accountKitProof,
   accountRootFor,
+  accountRootFromPasskey,
   addLinkedCode,
   applyMutation,
+  clearPasskeyRecords,
+  serverRevision,
   deriveAccountKeys,
   forEditing,
   itemAt,
@@ -157,7 +160,7 @@ import {
 } from '../../../extension/src/background/agents.js';
 import { AppError, describeError, fail } from '../../../extension/src/i18n/errors.js';
 import { accountFailure, aliasFailure } from '../../../extension/src/lib/failure.js';
-import type { AccountView, CodesView, Envelope, KeySecureView, KeyStanding, OpenedFile, Request, SecondStepAnswer, SyncResult, VaultStatus } from '../../../extension/src/lib/messaging.js';
+import type { AccountPasskeyPrf, AccountView, CodesView, Envelope, KeySecureView, KeyStanding, OpenedFile, Request, SecondStepAnswer, SyncResult, VaultStatus } from '../../../extension/src/lib/messaging.js';
 import { planOf, planView } from '../../../extension/src/lib/plan.js';
 import { createSerialiser } from '../../../extension/src/lib/serial.js';
 import type { AnyRequest, FromWorker, SignInStep, SyncState, WebCheckupResult, WebSession, Ways } from '../protocol.js';
@@ -285,6 +288,7 @@ export class WebVault {
   private readonly turnQueue = createSerialiser();
   private syncRun: Promise<SyncResult> | null = null;
   private syncTimer: ReturnType<typeof setTimeout> | undefined;
+  private syncAgain = false;
   private readonly uploads = new Map<string, Upload>();
   /** Changes made, and how many of them the last round that went through had: the rest wait in this tab. */
   protected changesMade = 0;
@@ -370,6 +374,8 @@ export class WebVault {
         return this.syncNow();
       case 'account/checkKit':
         return this.checkKit(String(request.recoveryKey));
+      case 'key/passkeys':
+        return this.keyPasskeys();
       case 'key/secureView':
         return this.secureView();
       case 'key/secure':
@@ -562,7 +568,7 @@ export class WebVault {
     this.open = null;
     this.waiting = null;
     this.api = null;
-    clearTimeout(this.syncTimer);
+    this.cancelScheduledSync();
     clearTimeout(this.stepTimer);
     clearTimeout(this.sittingTimer);
     this.options.emit({ event: 'session', session: null });
@@ -821,6 +827,7 @@ export class WebVault {
       // Raw, as the core's link holds it; it lives in this worker's memory alone, and goes with it.
       productKey: rawKey,
       previousKey: previous ? await exportDataKey(previous.key) : null,
+      ...(previous?.vouched ? { previousKeyGeneration: previous.keyGeneration, previousKeyVouched: true } : previous ? { previousKeyVouched: false } : {}),
       root: productKey.root,
       keyGeneration: productKey.keyGeneration,
       rootGeneration: productKey.rootGeneration,
@@ -929,14 +936,16 @@ export class WebVault {
       });
     }
     const priorGen = open.productKey.keyGeneration;
+    const preRev = await serverRevision(api).catch(() => null);
     const replaced = await replaceProductKey(api, open.productKey, root);
+    const passkeyClearBefore = await serverRevision(api).catch(() => preRev ?? open.data.account?.serverRev ?? 0);
     // The link's key, sealed directly under the brand-new unflagged key (never under the key being replaced).
     await openLink(api, replaced.productKey, AUTHENTICATOR, replaced.previousKey).catch(() => undefined);
     for (const { key: older, vouched } of priorKeys.values()) {
       if (vouched) await openLink(api, replaced.productKey, AUTHENTICATOR, older).catch(() => undefined);
     }
     const previous = { key: replaced.previousKey, records: await recordsKey(replaced.previousKey), keyGeneration: priorGen, vouched: true };
-    await this.underNewKey(open, replaced.productKey, previous, drainedRevs);
+    await this.underNewKey(open, replaced.productKey, previous, drainedRevs, passkeyClearBefore);
   }
 
   /** The open vault moved under a new key: records sealed again and sent, the key before kept until they are. */
@@ -945,6 +954,7 @@ export class WebVault {
     productKey: ProductKey,
     previous: NonNullable<Open['previous']>,
     drainedRevs?: ReadonlyMap<string, DrainedRev>,
+    passkeyClearBefore = 0,
   ): Promise<void> {
     const records = await recordsKey(productKey.key);
     const raw = await exportDataKey(productKey.key);
@@ -952,6 +962,7 @@ export class WebVault {
     await this.turnQueue(async () => {
       const account = open.data.account;
       if (this.open !== open || !account) return;
+      const { previousKeyGeneration: _prevGen, previousKeyVouched: _prevVouched, passkeyClear: _oldClear, ...rest } = account;
       open.productKey = productKey;
       open.records = records;
       open.previous = previous;
@@ -960,42 +971,119 @@ export class WebVault {
       open.data = {
         ...open.data,
         account: {
-          ...account,
+          ...rest,
           productKey: raw,
           previousKey,
+          ...(previous.vouched ? { previousKeyGeneration: previous.keyGeneration } : {}),
+          previousKeyVouched: previous.vouched,
           keyGeneration: productKey.keyGeneration,
           rootGeneration: productKey.rootGeneration,
           held: heldMade(productKey),
           known: resendAll(raiseKnownRevs(account.known, drainedRevs)),
+          ...(passkeyClearBefore > 0 ? { passkeyClear: { before: passkeyClearBefore, since: 0 } } : {}),
         },
       };
     });
     // Every record goes up again: counted as a change, so a lock sends it first (`flush`), as it sends one typed here.
     this.changesMade++;
     this.options.emit({ event: 'changed' });
+    await this.clearServerPasskeys(open).catch(() => undefined);
   }
 
-  /** The root, from what the person typed just now: the password, or the recovery key. */
-  private async typedRoot(typed: { password?: unknown; recoveryKey?: unknown }): Promise<AccountRoot> {
+  /** Tombstones stale `passhold.passkey` records up through `passkeyClear.before`, advancing `since` on retry. */
+  private async clearServerPasskeys(open: Open): Promise<void> {
+    const api = this.api;
+    const pending = open.data.account?.passkeyClear;
+    const deviceId = open.data.account?.deviceId;
+    if (!api || !pending || !deviceId || this.open !== open) return;
+    const result = await clearPasskeyRecords(
+      { pull: (since) => api.pull(since), push: (records, since) => api.push(records, since) },
+      deviceId,
+      pending,
+    );
+    await this.turnQueue(async () => {
+      const account = open.data.account;
+      if (this.open !== open || !account?.passkeyClear || account.passkeyClear.before !== pending.before) return;
+      if (result.done) {
+        const { passkeyClear: _done, ...rest } = account;
+        open.data = { ...open.data, account: rest };
+        this.options.emit({ event: 'changed' });
+        return;
+      }
+      const nextSince = Math.max(account.passkeyClear.since, result.nextSince);
+      if (nextSince !== account.passkeyClear.since) {
+        open.data = { ...open.data, account: { ...account, passkeyClear: { before: account.passkeyClear.before, since: nextSince } } };
+        this.options.emit({ event: 'changed' });
+      }
+    });
+  }
+
+  /** Account passkeys that unlock this account's current root, for Secure or key replacement. */
+  private async keyPasskeys(): Promise<{ credentialIds: string[] }> {
+    this.requireOpen();
+    const state = await this.signedApi().accountKeys();
+    return { credentialIds: (state.passkeyWraps ?? []).map((entry) => entry.id) };
+  }
+
+  /** The root, from what the person typed or touched just now: an account passkey, the password, or the recovery key. */
+  private async rootForAction(
+    open: Open,
+    given: { password?: unknown; recoveryKey?: unknown; passkey?: unknown },
+  ): Promise<AccountRoot> {
     const session = this.signedOrFail();
     const api = this.signedApi();
-    if (typeof typed.recoveryKey === 'string' && typed.recoveryKey) {
-      if (!isAccountKitKey(typed.recoveryKey)) fail('error.accountKitShape');
-      return checkRecoveryKey(api, session.accountId, formatAccountKitKey(typed.recoveryKey)).catch(() => fail('error.accountKitNotThis'));
+    const left = new Set<string>([
+      ...(open.data.account?.rootsLeft ?? []),
+      ...(open.productKey.roots ?? []).filter((root) => root !== open.productKey.root),
+    ]);
+    if (given.passkey && typeof given.passkey === 'object') {
+      const touch = given.passkey as Partial<AccountPasskeyPrf>;
+      const prf = typeof touch.prf === 'string' ? fromBase64(touch.prf) : null;
+      const { root, reportedRoot } = await accountRootFromPasskey(api, session.accountId, {
+        credentialId: String(touch.credentialId ?? ''),
+        prf,
+      });
+      if (left.has(root.publicKey)) fail('error.accountServerWrong');
+      if (root.publicKey !== reportedRoot) fail('error.accountServerWrong');
+      return root;
     }
-    if (typeof typed.password !== 'string' || !typed.password) fail('error.accountPasswordWrong');
-    const keys = await this.passwordKeys(session.email, typed.password);
+    if (typeof given.recoveryKey === 'string' && given.recoveryKey) {
+      if (!isAccountKitKey(given.recoveryKey)) fail('error.accountKitShape');
+      return checkRecoveryKey(api, session.accountId, formatAccountKitKey(given.recoveryKey)).catch(() => fail('error.accountKitNotThis'));
+    }
+    if (typeof given.password !== 'string' || !given.password) fail('error.accountPasswordWrong');
+    const keys = await this.passwordKeys(session.email, given.password);
     return accountRootFor(api, session.accountId, { keys }).catch(() => fail('error.accountPasswordWrong'));
   }
 
-  /** The new key the account asked for at a round, made now that the person typed what opens the root. */
-  private async replaceWithTyped(typed: { password?: unknown; recoveryKey?: unknown }): Promise<void> {
+  /** Checks that the opened root is this sitting's pinned root — never a root left behind or an unpinned one. */
+  private checkActionRoot(open: Open, root: AccountRoot): void {
+    const left = new Set<string>([
+      ...(open.data.account?.rootsLeft ?? []),
+      ...(open.productKey.roots ?? []).filter((entry) => entry !== open.productKey.root),
+    ]);
+    if (left.has(root.publicKey)) fail('error.accountServerWrong');
+    if (root.publicKey !== open.productKey.root) fail('error.accountRootChanged');
+  }
+
+  /** The new key the account asked for at a round, made now that the person typed or touched what opens the root. */
+  private async replaceWithTyped(typed: { password?: unknown; recoveryKey?: unknown; passkey?: unknown }): Promise<void> {
     const open = this.requireOpen();
     if (!open.replaceDue) return;
-    const root = await this.typedRoot(typed);
-    if (root.publicKey !== open.productKey.root) fail('error.accountRootChanged');
-    await this.replaceNow(open, root);
-    await this.syncNow();
+    let hadPending = false;
+    let synced = false;
+    try {
+      hadPending = this.cancelScheduledSync();
+      if (this.syncRun) await this.syncRun.catch(() => undefined);
+      hadPending = this.cancelScheduledSync() || hadPending;
+      const root = await this.rootForAction(open, typed);
+      this.checkActionRoot(open, root);
+      await this.replaceNow(open, root);
+      await this.syncNow();
+      synced = true;
+    } finally {
+      if (!synced && hadPending && this.open === open && this.session) this.scheduleSync(150);
+    }
   }
 
   /** What "Secure this vault" would carry and end, read now: the page says it before the person chooses. */
@@ -1012,37 +1100,54 @@ export class WebVault {
   /**
    * "Secure this vault": a key the server's box alone gave, replaced at the
    * person's choice by one made here, bound with the root that what they
-   * typed opens, and every item moved under it — staged as a replacement is:
+   * typed or touched opens, and every item moved under it — staged as a replacement is:
    * the box with the key before sealed under the new one, then every record
    * sealed again and sent, then the key before dropped. Only once every
    * record opened, or those that did not would stay under a key that goes.
    * It carries items, never keys: a family's key is taken again from its root
    * box, and agents or a link are ended here only when the person chose so.
    */
-  private async secure(request: { password?: unknown; recoveryKey?: unknown; andEnd?: unknown }): Promise<void> {
+  private async secure(request: { password?: unknown; recoveryKey?: unknown; passkey?: unknown; andEnd?: unknown }): Promise<void> {
     const open = this.requireOpen();
     if (open.bound) return;
-    const { skipped, incomplete } = await this.syncNow({ fromStart: true });
-    if (incomplete) fail('error.accountFailed');
-    if (skipped > 0) fail('error.keySecureSkipped', { count: skipped });
-    const api = this.signedApi();
-    const root = await this.typedRoot(request);
-    if (root.publicKey !== open.productKey.root) fail('error.accountRootChanged');
-    const uses = await keyUses(api);
-    if ((uses.agents || uses.links.length > 0) && request.andEnd !== true) fail('error.keySecureEnds');
-    // What the agent vaults hold comes across as the person's own items, read before anything is ended.
-    const brought = uses.agents ? await readAgentsToVault(api, open.productKey) : { items: [], wallet: [] };
-    const secured = await secureProductKey(api, open.productKey, root, { ...uses, andEnd: request.andEnd === true });
-    // Nothing of the key before comes across but items: no family's pin, no link's codes, no agents.
-    await this.turnQueue(async () => {
-      if (this.open !== open || !open.data.account) return;
-      const { agents: _agents, agentsMovePending: _move, previousKeyGeneration: _generation, ...account } = open.data.account;
-      open.codes = null;
-      open.data = { ...withItemsFrom(open.data, brought), families: [], account };
-    });
-    await this.underNewKey(open, secured.productKey, { key: secured.previousKey, records: await recordsKey(secured.previousKey), keyGeneration: open.productKey.keyGeneration, vouched: false });
-    // A family's key is taken again from its root box, with the root still in hand.
-    await this.withRoot(root, () => this.syncNow());
+    let hadPending = false;
+    let synced = false;
+    try {
+      hadPending = this.cancelScheduledSync();
+      const { skipped, incomplete } = await this.syncNow({ fromStart: true });
+      hadPending = this.cancelScheduledSync() || hadPending;
+      if (incomplete) fail('error.accountFailed');
+      if (skipped > 0) fail('error.keySecureSkipped', { count: skipped });
+      const api = this.signedApi();
+      const root = await this.rootForAction(open, request);
+      this.checkActionRoot(open, root);
+      const uses = await keyUses(api);
+      if ((uses.agents || uses.links.length > 0) && request.andEnd !== true) fail('error.keySecureEnds');
+      // What the agent vaults hold comes across as the person's own items, read before anything is ended.
+      const brought = uses.agents ? await readAgentsToVault(api, open.productKey) : { items: [], wallet: [] };
+      const preRev = await serverRevision(api).catch(() => null);
+      const secured = await secureProductKey(api, open.productKey, root, { ...uses, andEnd: request.andEnd === true });
+      const passkeyClearBefore = await serverRevision(api).catch(() => preRev ?? open.data.account?.serverRev ?? 0);
+      // Nothing of the key before comes across but items: no family's pin, no link's codes, no agents.
+      await this.turnQueue(async () => {
+        if (this.open !== open || !open.data.account) return;
+        const { agents: _agents, agentsMovePending: _move, previousKeyGeneration: _generation, previousKeyVouched: _vouched, ...account } = open.data.account;
+        open.codes = null;
+        open.data = { ...withItemsFrom(open.data, brought), families: [], account };
+      });
+      await this.underNewKey(
+        open,
+        secured.productKey,
+        { key: secured.previousKey, records: await recordsKey(secured.previousKey), keyGeneration: open.productKey.keyGeneration, vouched: false },
+        undefined,
+        passkeyClearBefore,
+      );
+      // A family's key is taken again from its root box, with the root still in hand.
+      await this.withRoot(root, () => this.syncNow());
+      synced = true;
+    } finally {
+      if (!synced && hadPending && this.open === open && this.session) this.scheduleSync(150);
+    }
   }
 
   /** The root lent to the rounds a call makes, for a family whose key must be taken again from its root box; gone after. */
@@ -1150,21 +1255,46 @@ export class WebVault {
 
   // --- the round with the server -------------------------------------------------------------
 
+  private cancelScheduledSync(): boolean {
+    const had = this.syncTimer !== undefined || this.syncAgain;
+    clearTimeout(this.syncTimer);
+    this.syncTimer = undefined;
+    this.syncAgain = false;
+    return had;
+  }
+
   protected scheduleSync(delay: number): void {
     clearTimeout(this.syncTimer);
-    this.syncTimer = setTimeout(() => void this.syncNow().catch(() => undefined), delay);
+    this.syncTimer = setTimeout(() => {
+      this.syncTimer = undefined;
+      if (this.syncRun) {
+        this.syncAgain = true;
+        return;
+      }
+      void this.syncNow().catch(() => undefined);
+    }, delay);
   }
 
   /**
    * One round at a time: two would spend the same refresh token, and the server ends a session for that.
-   * `fromStart` reads every record again (`syncOwnRecords`): a round already going reads only what came after
-   * the last, so that one waits for it and makes its own.
+   * `fromStart` reads every record again (`syncOwnRecords`), and a pending scheduled edit/follow-up
+   * (`syncTimer !== undefined || syncAgain`) means new work arrived after the in-flight round started:
+   * wait for that round to finish and run a fresh one so an explicit sync never resolves before it pushes.
    */
   syncNow({ fromStart = false }: { fromStart?: boolean } = {}): Promise<SyncResult> {
-    if (fromStart && this.syncRun) return this.syncRun.catch(() => undefined).then(() => this.syncNow({ fromStart }));
-    this.syncRun ??= this.runSync(fromStart).finally(() => {
-      this.syncRun = null;
-    });
+    if (this.syncRun && (fromStart || this.syncTimer !== undefined || this.syncAgain)) {
+      return this.syncRun.catch(() => undefined).then(() => this.syncNow({ fromStart }));
+    }
+    if (!this.syncRun) {
+      this.cancelScheduledSync();
+      this.syncRun = this.runSync(fromStart).finally(() => {
+        this.syncRun = null;
+        if (this.syncAgain && this.open && this.session) {
+          this.syncAgain = false;
+          this.scheduleSync(0);
+        }
+      });
+    }
     return this.syncRun;
   }
 
@@ -1227,7 +1357,7 @@ export class WebVault {
    * What could not go is said in what comes back.
    */
   private async flush(): Promise<SyncState> {
-    clearTimeout(this.syncTimer);
+    this.cancelScheduledSync();
     for (let round = 0; round < 3 && this.open && this.session; round++) {
       if (this.syncRun) await this.syncRun.catch(() => undefined);
       if (this.changesMade <= this.changesSent) break;
@@ -1245,6 +1375,9 @@ export class WebVault {
       if (!round) return { removed: 0, skipped: 0 };
       if (round.mustReplace) this.flagReplaceDue(open);
       const writable = this.writable(open);
+      if (this.open === open && writable && open.data.account?.passkeyClear) {
+        await this.clearServerPasskeys(open).catch(() => undefined);
+      }
       const familyKey: ProductKey = !writable && open.replaceDue && !open.productKey.mustReplace ? { ...open.productKey, mustReplace: true } : open.productKey;
       const again = await syncFamilies(api, turn, {
         productKey: familyKey,
@@ -1521,7 +1654,7 @@ export class WebVault {
         if (!acct || acct.accountId !== open.productKey.accountId) return { value: undefined };
         if (!options?.clearMove && JSON.stringify(acct.agents) === JSON.stringify(agents)) return { value: undefined };
         if (options?.clearMove) {
-          const { previousKeyGeneration: _, agentsMovePending: __, ...rest } = acct;
+          const { previousKeyGeneration: _, previousKeyVouched: _v, agentsMovePending: __, ...rest } = acct;
           if (this.open === open) open.previous = null;
           return { data: { ...data, account: { ...rest, previousKey: null, agents } }, value: undefined };
         }

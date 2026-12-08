@@ -5,14 +5,15 @@
  *
  * For each language: src/i18n/locales/<code>.ts against English, and its
  * store listing — store/locales/<code>.json, store/listings/<code>.txt and
- * store/terms/<code>.json — against each store's limits, by the
- * rules the tests apply (test/locale-rules.ts). Prints what is wrong, and
+ * store/terms/<code>.json — against each store's limits, and its release
+ * notes, store/whats-new/<code>.json, against English's, by the rules the
+ * tests apply (test/locale-rules.ts). Prints what is wrong, and
  * fails if anything is. en-GB, en-AU and en-US are the store's alone: no
  * messages to check.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { localeProblems, STORE_COPIES, storeProblems, termsProblems, type StoreLocale, type StoreTerms } from '../test/locale-rules.ts';
+import { localeProblems, STORE_COPIES, storeProblems, termsProblems, whatsNewProblems, type StoreLocale, type StoreTerms, type WhatsNew } from '../test/locale-rules.ts';
 
 const STORE = resolve(import.meta.dirname, '../store');
 const codes = process.argv.slice(2);
@@ -47,6 +48,15 @@ for (const code of codes) {
     const text = readFileSync(listing, 'utf8');
     problems.push(...storeProblems(code, locale, text));
     if (existsSync(terms)) problems.push(...termsProblems(code, JSON.parse(readFileSync(terms, 'utf8')) as StoreTerms, locale, text));
+  }
+  // The store's copies of English take English's release notes when they are sent; they have no file of their own.
+  if (!(STORE_COPIES as readonly string[]).includes(code)) {
+    const notes = resolve(STORE, `whats-new/${code}.json`);
+    if (!existsSync(notes)) problems.push(`no store/whats-new/${code}.json`);
+    else {
+      const read = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as WhatsNew;
+      problems.push(...whatsNewProblems(code, read(notes), read(resolve(STORE, 'whats-new/en.json'))));
+    }
   }
   failed ||= problems.length > 0;
   console.log(problems.length ? `✗ ${code}\n${problems.map((line) => `  ${line}`).join('\n')}` : `✓ ${code}`);

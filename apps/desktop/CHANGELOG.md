@@ -1,5 +1,16 @@
 # Passhold for desktop: changes
 
+## 0.1.2
+
+- **Only a key this computer vouched for moves your agents.** When
+  Passhold's key changes, the key it replaces is used to move your agents and
+  shared vaults only if this computer had vouched for it; a key let go by
+  "Secure this vault" never is. A key replacement interrupted under 0.1.1 still
+  finishes.
+- **The web vault's screens and worker as Web Vault 0.2.8 has them**, where a
+  Keyrook account passkey opens the account and confirms Passhold's key on a
+  new device.
+
 ## 0.1.1
 
 Security: Passhold's key is taken on your Keyrook account's word.

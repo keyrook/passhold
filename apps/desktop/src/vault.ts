@@ -43,6 +43,7 @@ import {
   type SshSignerResult,
   heldAfter,
   heldKeyOf,
+  isPreviousKeyVouched,
   heldOf,
   helloChallenge,
   helloSecret,
@@ -415,7 +416,14 @@ export class DesktopVault extends WebVault {
     this.open = {
       productKey,
       records: await recordsKey(key),
-      previous: before ? { key: before, records: await recordsKey(before), keyGeneration: link.previousKeyGeneration ?? link.keyGeneration - 1, vouched: held?.vouched === true } : null,
+      previous: before
+        ? {
+            key: before,
+            records: await recordsKey(before),
+            keyGeneration: link.previousKeyGeneration ?? link.keyGeneration - 1,
+            vouched: isPreviousKeyVouched(link),
+          }
+        : null,
       data,
       codes: null,
       // Kept on this computer's disk, the key is one it vouches for, or it writes nothing until it does.

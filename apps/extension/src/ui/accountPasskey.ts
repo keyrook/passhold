@@ -1,6 +1,6 @@
-import { fromBase64, PASSKEY_PRF_INPUT, toBase64, toBase64url } from '@passhold/core';
+import { fromBase64, PASSKEY_PRF_INPUT, randomBytes, toBase64, toBase64url } from '@passhold/core';
 import type { PasskeySignInOptions as AccountPasskeyOptions } from '@keyrook/account';
-import { BackgroundError, send, type AccountPasskeyTouch } from '../lib/messaging.js';
+import { BackgroundError, send, type AccountPasskeyPrf, type AccountPasskeyTouch } from '../lib/messaging.js';
 import { onEdge } from '../lib/name.js';
 
 /**
@@ -27,6 +27,48 @@ export async function touchAccountPasskey(purpose: 'signIn' | 'secondStep' = 'si
   const allowed = (await chrome.permissions.contains({ origins: ORIGINS })) || (await chrome.permissions.request({ origins: ORIGINS }));
   if (!allowed) throw new BackgroundError('no permission', onEdge() ? 'error.passkeyPermissionEdge' : 'error.passkeyPermission');
   return touchFor(await send({ type: purpose === 'secondStep' ? 'account/secondStepPasskey' : 'account/passkeyChallenge' }));
+}
+
+/**
+ * Touches one of the signed-in account's unlocking passkeys for its PRF answer
+ * alone, requesting host permission first while the click gesture is fresh.
+ */
+export async function touchAccountPasskeyPrf(credentialIds: readonly string[]): Promise<AccountPasskeyPrf> {
+  const allowed = (await chrome.permissions.contains({ origins: ORIGINS })) || (await chrome.permissions.request({ origins: ORIGINS }));
+  if (!allowed) throw new BackgroundError('no permission', onEdge() ? 'error.passkeyPermissionEdge' : 'error.passkeyPermission');
+  return askAccountPasskeyPrf(credentialIds);
+}
+
+/**
+ * Asks the authenticator for the account passkey's PRF answer using a local
+ * random challenge: no assertion is sent to the server, because opening the
+ * root wrap locally proves possession of the passkey secret.
+ */
+export async function askAccountPasskeyPrf(credentialIds: readonly string[]): Promise<AccountPasskeyPrf> {
+  let credential: PublicKeyCredential | null;
+  try {
+    credential = (await navigator.credentials.get({
+      publicKey: {
+        challenge: randomBytes(32) as BufferSource,
+        rpId: __KEYROOK_ACCOUNT_RP__,
+        timeout: 60_000,
+        userVerification: 'required',
+        allowCredentials: credentialIds.map((id) => ({ type: 'public-key' as const, id: bytes(id) })),
+        extensions: { prf: { eval: { first: PASSKEY_PRF_INPUT as BufferSource } } } as AuthenticationExtensionsClientInputs,
+      },
+    })) as PublicKeyCredential | null;
+  } catch (error) {
+    if (error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
+      throw new BackgroundError(error.name, 'error.passkeyCancelled');
+    }
+    throw new BackgroundError(String(error), 'error.passkeyFailed');
+  }
+  if (!credential) throw new BackgroundError('none', 'error.passkeyCancelled');
+  const first = (credential.getClientExtensionResults() as PrfResults).prf?.results?.first;
+  return {
+    credentialId: credential.id,
+    prf: first && first.byteLength === 32 ? toBase64(new Uint8Array(first)) : null,
+  };
 }
 
 /**

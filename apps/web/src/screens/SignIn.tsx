@@ -134,18 +134,18 @@ export function SignInScreen({
       </form>
       <Or>{WORDS.or}</Or>
       <div className="flex flex-col gap-2">
-        {(['google', 'github'] as const).map((which) => (
-          <Button key={which} className="w-full" disabled={busy !== null} onClick={() => provider(which)}>
-            {busy === which ? <Spinner /> : <ProviderMark provider={which} />}
-            {which === 'google' ? WORDS.google : WORDS.github}
-          </Button>
-        ))}
         {passkeys && (
           <Button className="w-full" disabled={busy !== null} onClick={passkey} data-testid="passkey">
             {busy === 'passkey' ? <Spinner /> : <FingerprintIcon className="h-[18px] w-[18px]" />}
             {WORDS.passkey}
           </Button>
         )}
+        {(['google', 'github'] as const).map((which) => (
+          <Button key={which} className="w-full" disabled={busy !== null} onClick={() => provider(which)}>
+            {busy === which ? <Spinner /> : <ProviderMark provider={which} />}
+            {which === 'google' ? WORDS.google : WORDS.github}
+          </Button>
+        ))}
       </div>
       <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">
         {WORDS.newHere}{' '}

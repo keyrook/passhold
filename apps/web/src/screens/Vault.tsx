@@ -27,7 +27,9 @@ import { ask, onChanged } from '../client.js';
 import type { SyncState, WebCheckupResult } from '../protocol.js';
 import { lockChoices, type LockMinutes } from '../session.js';
 import { useSay } from '../ui.js';
+import { touchPasskeyPrf } from '../passkey.js';
 import { fill, WORDS } from '../words.js';
+import { usePasskeys } from './SignIn.js';
 import { EmergencyKitScreen } from './EmergencyKit.js';
 
 
@@ -899,10 +901,11 @@ function WithCopyBar({ copies, children }: { copies: (t: ReturnType<typeof useT>
 
 /** Passhold's key, when the account's root has not vouched for it here, or the account asked for a new one. */
 function KeyNoticesAbove({ account }: { account: AccountView }) {
+  const passkeys = usePasskeys();
   if (account.key === 'bound') return null;
   return (
     <div className="mx-1 mb-2">
-      <KeyNotices account={account} />
+      <KeyNotices account={account} touchPasskey={passkeys ? touchPasskeyPrf : undefined} />
     </div>
   );
 }

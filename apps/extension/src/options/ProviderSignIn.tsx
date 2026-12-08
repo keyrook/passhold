@@ -4,8 +4,9 @@ import { useT } from '../i18n/react.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { send, type JoinProgress, type PairingView, type ProviderView } from '../lib/messaging.js';
 import { isFirefox } from '../lib/platform.js';
+import { touchAccountPasskeyPrf } from '../ui/accountPasskey.js';
 import { askPasskey } from '../ui/device.js';
-import { ExternalIcon, FingerprintIcon } from '../ui/icons.js';
+import { ExternalIcon, FingerprintIcon, KeyIcon } from '../ui/icons.js';
 import { useAction, useErrorText } from '../ui/hooks.js';
 import { Button, Callout, Field } from '../ui/primitives.js';
 import { Strength } from '../ui/Strength.js';
@@ -400,8 +401,10 @@ function NeedsRootAgain({ view, onCancel }: { view: Extract<ProviderView, { kind
 }
 
 /**
- * An account this browser does not hold the key of yet. Its passkey first —
- * one touch, nothing to approve — and the other ways when there is none here.
+ * An account this browser does not hold the key of yet. Prioritize one of the
+ * Keyrook account's own passkeys (which opens the root and verifies the key
+ * immediately), falling back to Passhold's own passkey wrap (read-only) and
+ * other ways in.
  */
 function Existing({
   view,
@@ -418,22 +421,80 @@ function Existing({
   makeVault: boolean;
   onOpening?: () => void;
 }) {
-  // No Passhold has its key in this account yet: nothing to ask a passkey or a browser for.
-  const [passkeys, setPasskeys] = useState<string[] | null>(view.keyed ? null : []);
+  const [found, setFound] = useState<{ credentialIds: string[]; accountCredentialIds: string[] } | null>(null);
+  const [skipAccountPasskey, setSkipAccountPasskey] = useState(false);
   const [other, setOther] = useState(false);
   useEffect(() => {
-    if (!view.keyed) return;
     void send({ type: 'provider/passkeys' }).then(
-      ({ credentialIds }) => setPasskeys(credentialIds),
-      () => setPasskeys([]),
+      (answer) => setFound(answer),
+      () => setFound({ credentialIds: [], accountCredentialIds: [] }),
     );
-  }, [view.keyed]);
+  }, []);
   // Asking which passkeys there are: nothing drawn that the answer would replace.
-  if (passkeys === null) return <div className="min-h-[200px]" />;
-  if (passkeys.length > 0 && !other) {
-    return <WithPasskey view={view} credentialIds={passkeys} onIn={onIn} onOther={() => setOther(true)} onCancel={onCancel} makeVault={makeVault} onOpening={onOpening} />;
+  if (found === null) return <div className="min-h-[200px]" />;
+  if (!isFirefox() && found.accountCredentialIds.length > 0 && !skipAccountPasskey) {
+    return (
+      <WithAccountPasskey
+        view={view}
+        credentialIds={found.accountCredentialIds}
+        onIn={onIn}
+        onOther={() => setSkipAccountPasskey(true)}
+        onCancel={onCancel}
+      />
+    );
+  }
+  if (view.keyed && found.credentialIds.length > 0 && !other) {
+    return <WithPasskey view={view} credentialIds={found.credentialIds} onIn={onIn} onOther={() => setOther(true)} onCancel={onCancel} makeVault={makeVault} onOpening={onOpening} />;
   }
   return <LetMeIn view={view} onIn={onIn} onStartedOver={onStartedOver} onCancel={onCancel} />;
+}
+
+/**
+ * Unlock with one of the Keyrook account's passkeys after signing in with
+ * Google or GitHub: its PRF answer opens the root locally so the vault opens
+ * verified and writable immediately.
+ */
+function WithAccountPasskey({
+  view,
+  credentialIds,
+  onIn,
+  onOther,
+  onCancel,
+}: {
+  view: Extract<ProviderView, { kind: 'existing' }>;
+  credentialIds: string[];
+  onIn: (joined: boolean, password?: string) => void;
+  onOther: () => void;
+  onCancel: () => void;
+}) {
+  const t = useT();
+  const { busy, error, run } = useAction();
+
+  const open = () =>
+    void run(async () => {
+      const passkey = await touchAccountPasskeyPrf(credentialIds);
+      const { joined } = await send({ type: 'provider/withAccountPasskey', passkey });
+      onIn(joined);
+    });
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="provider-account-passkey">
+      <h2 className="text-[17px] font-semibold">{t('passkey.joinTitle')}</h2>
+      <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('passkey.accountJoinBody', { email: view.email })}</p>
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="primary" disabled={busy} onClick={open}>
+          <KeyIcon className="h-[18px] w-[18px]" /> {t('key.usePasskey')}
+        </Button>
+        <Button variant="secondary" disabled={busy} onClick={onOther}>
+          {t('passkey.otherWays')}
+        </Button>
+        <Button variant="ghost" disabled={busy} onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /**

@@ -23,7 +23,9 @@
  */
 import {
   AUTHENTICATOR,
+  DecryptionError,
   linkIdOf,
+  openRootWithPasskey,
   openRootWithPassword,
   productKeyDigest,
   SyncHttpError,
@@ -142,6 +144,20 @@ export function keyWritable(link: Pick<AccountLink, 'productKey' | 'held'> | nul
 }
 
 /**
+ * Whether `link.previousKey` was vouched for: explicit `previousKeyVouched`
+ * always wins, and a legacy link missing that field counts as vouched only
+ * when `agentsMovePending` is true (which only a vouched replacement sets,
+ * never "Secure").
+ */
+export function isPreviousKeyVouched(
+  link: Pick<AccountLink, 'previousKey' | 'previousKeyVouched' | 'agentsMovePending'> | null | undefined,
+): boolean {
+  if (!link?.previousKey) return false;
+  if (typeof link.previousKeyVouched === 'boolean') return link.previousKeyVouched;
+  return link.agentsMovePending === true;
+}
+
+/**
  * The root, opened here from what the person typed or touched, for a flow
  * that must hold it (a replacement, a binding, "Secure"): the password's wrap
  * as the server keeps it, or the root a recovery key or a passkey already
@@ -156,6 +172,38 @@ export async function accountRootFor(api: HttpSyncAdapter, accountId: string, un
   const root = await openRootWithPassword(held.root.passwordWrap, unlockWith.keys, accountId);
   if (root.publicKey !== held.root.publicKey) throw new Error('The server reported an account key other than the one that opened.');
   return root;
+}
+
+/** A passkey's credential id and 32-byte PRF output used to open the account root locally. */
+export interface PasskeyPrfInput {
+  credentialId: string;
+  prf: Uint8Array | null;
+}
+
+/**
+ * Opens the account's root from the passkey wrap returned by `GET /account/keys`,
+ * checking the account id and returning both the locally derived root and the
+ * root public key the server reported so callers can enforce local root pinning
+ * before accepting it.
+ */
+export async function accountRootFromPasskey(
+  api: HttpSyncAdapter,
+  accountId: string,
+  passkey: PasskeyPrfInput,
+): Promise<{ root: AccountRoot; reportedRoot: string }> {
+  if (!passkey.prf || passkey.prf.length !== 32) throw new PassholdError('passkeyNoPrf');
+  const held = await api.accountKeys();
+  if (held.accountId !== accountId) throw new Error('The server answered for another account.');
+  if (!held.root) throw new Error('This account has no root key yet.');
+  const wrap = held.passkeyWraps?.find((entry) => entry.id === passkey.credentialId);
+  if (!wrap) throw new PassholdError('passkeyNoUnlock');
+  try {
+    const root = await openRootWithPasskey(wrap.rootWrap, passkey.prf, accountId, wrap.id);
+    return { root, reportedRoot: held.root.publicKey };
+  } catch (error) {
+    if (error instanceof DecryptionError) throw new PassholdError('passkeyWrong');
+    throw error;
+  }
 }
 
 /** An open that took nothing: the box is not this account's as this device knows it, and nothing was changed. */

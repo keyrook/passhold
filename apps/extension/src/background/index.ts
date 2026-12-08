@@ -60,11 +60,15 @@ import {
   allSent,
   resendAll,
   accountRootFor,
+  accountRootFromPasskey,
+  clearPasskeyRecords,
+  serverRevision,
   generationOf,
   heldAfter,
   heldKeyOf,
   heldMade,
   heldOf,
+  isPreviousKeyVouched,
   keyUses,
   pinnedOf,
   productKeyOfLink,
@@ -284,6 +288,7 @@ import {
 import { AppError, describeError, fail } from '../i18n/errors.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import {
+  type AccountPasskeyPrf,
   type AccountPasskeyTouch,
   type SecondStepAnswer,
   isContentSender,
@@ -535,8 +540,8 @@ function broadcast(): void {
 }
 
 /** Seal and store new data. Runs inside a serialised turn. */
-/** `fromSync`: a write sync makes itself, which must not set off another. */
-async function commit(vault: UnlockedVault, data: VaultData, fromSync = false): Promise<UnlockedVault> {
+/** `fromSync`: a write sync makes itself, which must not set off another. `silent`: caller broadcasts once follow-up sync settles. */
+async function commit(vault: UnlockedVault, data: VaultData, fromSync = false, silent = false): Promise<UnlockedVault> {
   const epoch = locks;
   const file = await sealVault(vault.file, vault.dataKey, data);
   await saveVaultFile(file);
@@ -547,7 +552,7 @@ async function commit(vault: UnlockedVault, data: VaultData, fromSync = false): 
     if (epoch === locks) await savePolicy(policyOf(data));
   }
   if (data.items !== vault.data.items || data.families !== vault.data.families) await rememberPasskeySites(data);
-  broadcast();
+  if (!silent) broadcast();
   if (!fromSync && data.account?.tokens && (data.items !== vault.data.items || data.wallet !== vault.data.wallet || data.families !== vault.data.families)) scheduleSync();
   return next;
 }
@@ -624,6 +629,7 @@ const applyMutation = (data: VaultData, mutation: Mutation): VaultData => applyC
 async function lock(): Promise<void> {
   locks++;
   cached = null;
+  cancelScheduledSync();
   await clearSession();
   await chrome.alarms.clear(AUTO_LOCK_ALARM);
   void setAgentsBadge(0);
@@ -721,6 +727,7 @@ function unlockedView(vault: UnlockedVault, device: DeviceCredential | null, key
       // Not from `provider`: an account with a password may sign in with Google or GitHub too.
       passwordless: link.passwordless,
       passkey: link.passkey !== null,
+      ...(link.passkeyReset ? { passkeyReset: true } : {}),
       key: keyStanding(link),
     },
     plan: planView(vault.data),
@@ -1401,30 +1408,56 @@ const VAULT_PAGE_ORIGIN = new URL(__KEYROOK_VAULT_PAGE__).origin;
 const SYNC_ALARM = 'ph.sync';
 let syncRun: Promise<SyncResult> | null = null;
 let syncTimer: ReturnType<typeof setTimeout> | undefined;
+let syncAgain = false;
 
-/** Soon, and once: a burst of edits is one sync. The alarm catches whatever a sleeping worker drops. */
+function cancelScheduledSync(): boolean {
+  const had = syncTimer !== undefined || syncAgain;
+  clearTimeout(syncTimer);
+  syncTimer = undefined;
+  syncAgain = false;
+  return had;
+}
+
+/** Soon, and once: a burst of edits is one sync. If a sync is already running when the timer fires, another follows right after. */
 function scheduleSync(delay = 3_000): void {
   clearTimeout(syncTimer);
-  syncTimer = setTimeout(() => void syncNow().catch(() => undefined), delay);
+  syncTimer = setTimeout(() => {
+    syncTimer = undefined;
+    if (syncRun) {
+      syncAgain = true;
+      return;
+    }
+    void syncNow().catch(() => undefined);
+  }, delay);
 }
 
 /**
  * One sync at a time: two would spend the same refresh token, and the server ends a session for that.
- * `fromStart` reads every record again (`syncOwnRecords`): a round already running reads only what came
- * after the last, so that one waits for it and runs its own.
+ * `fromStart` reads every record again (`syncOwnRecords`), and a pending scheduled edit/follow-up
+ * (`syncTimer !== undefined || syncAgain`) means new work arrived after the in-flight round started:
+ * wait for that round to finish and run a fresh one so an explicit sync never resolves before it pushes.
  */
 function syncNow({ fromStart = false }: { fromStart?: boolean } = {}): Promise<SyncResult> {
-  if (fromStart && syncRun) return syncRun.catch(() => undefined).then(() => syncNow({ fromStart }));
-  syncRun ??= runSync({ fromStart })
-    .then(async (result) => {
-      // Inside the sync, not after it: nothing else the person does starts while these still use the session.
-      await besideTheVault();
-      await learnAgents();
-      return result;
-    })
-    .finally(() => {
-      syncRun = null;
-    });
+  if (syncRun && (fromStart || syncTimer !== undefined || syncAgain)) {
+    return syncRun.catch(() => undefined).then(() => syncNow({ fromStart }));
+  }
+  if (!syncRun) {
+    cancelScheduledSync();
+    syncRun = runSync({ fromStart })
+      .then(async (result) => {
+        // Inside the sync, not after it: nothing else the person does starts while these still use the session.
+        await besideTheVault();
+        await learnAgents();
+        return result;
+      })
+      .finally(() => {
+        syncRun = null;
+        if (syncAgain) {
+          syncAgain = false;
+          scheduleSync(0);
+        }
+      });
+  }
   return syncRun;
 }
 
@@ -1527,11 +1560,14 @@ interface Authenticated {
   /** Passhold's key before this sign-in replaced it (the recovery key leaked): held until every record is sent again. */
   previousKey?: CryptoKey | null;
   previousKeyGeneration?: number;
+  previousKeyVouched?: boolean;
   agentsMovePending?: boolean;
   agents?: StoredAgentsState;
   drainedRevs?: ReadonlyMap<string, DrainedRev>;
   /** What the root's word said of the key, as the flow that gave it left it (`heldAfter`); a key the vault held already keeps its own. */
   held?: HeldBinding;
+  /** Server revision cutoff when this sign-in itself replaced Passhold's key, so only older `passhold.passkey` wraps are tombstoned. */
+  passkeyClearBefore?: number;
 }
 
 const addressOf = (raw: string) => String(raw).trim().toLowerCase().slice(0, 320);
@@ -1712,10 +1748,12 @@ async function settled(
   product: ProductKey;
   previousKey: CryptoKey | null;
   previousKeyGeneration?: number;
+  previousKeyVouched?: boolean;
   agentsMovePending?: boolean;
   agents?: StoredAgentsState;
   drainedRevs?: ReadonlyMap<string, DrainedRev>;
   held: HeldBinding;
+  passkeyClearBefore?: number;
 }> {
   if (opened.status === 'refused') {
     // A root this vault moved off, handed back: the server's doing, and nothing another Passhold can confirm.
@@ -1750,7 +1788,7 @@ async function settled(
   return {
     product: opened.productKey,
     previousKey,
-    ...(previousKey ? { previousKeyGeneration: await generationOf(opened.productKey, previousKey) } : {}),
+    ...(previousKey ? { previousKeyGeneration: await generationOf(opened.productKey, previousKey), previousKeyVouched: true } : {}),
     held: heldAfter(opened.productKey, opened.outcome, await heldNow(resume)),
   };
 }
@@ -1774,10 +1812,12 @@ async function replaceWithRoot(
   product: ProductKey;
   previousKey: CryptoKey;
   previousKeyGeneration: number;
+  previousKeyVouched: true;
   agentsMovePending?: boolean;
   agents?: StoredAgentsState;
   drainedRevs: Map<string, DrainedRev>;
   held: HeldBinding;
+  passkeyClearBefore: number;
 }> {
   const currentDigest = await productKeyDigest(PRODUCT, productKey.key);
   const priorKeys = new Map<string, { key: CryptoKey; vouched: boolean }>();
@@ -1813,7 +1853,9 @@ async function replaceWithRoot(
     await dropPreviousKey(api, productKey).catch(() => undefined);
   }
 
+  const preRev = await serverRevision(api).catch(() => null);
   const replaced = await replaceProductKey(api, productKey, root);
+  const passkeyClearBefore = await serverRevision(api).catch(() => preRev ?? resume?.serverRev ?? 0);
   // The link's key, sealed directly under the brand-new unflagged key (never under the key being replaced).
   await openLink(api, replaced.productKey, AUTHENTICATOR, replaced.previousKey ?? undefined).catch(() => undefined);
   for (const { key: older, vouched } of priorKeys.values()) {
@@ -1854,10 +1896,12 @@ async function replaceWithRoot(
     product: replaced.productKey,
     previousKey: replaced.previousKey,
     previousKeyGeneration: productKey.keyGeneration,
+    previousKeyVouched: true,
     ...(agentsMovePending ? { agentsMovePending: true } : {}),
     ...(agents ? { agents } : {}),
     drainedRevs,
     held: heldMade(replaced.productKey),
+    passkeyClearBefore,
   };
 }
 
@@ -2002,7 +2046,7 @@ async function withPassword(
     opened = made.opened;
     newRecoveryKey = made.recoveryKey;
   }
-  const { product, previousKey, previousKeyGeneration, agentsMovePending, agents, drainedRevs, held } = await settled(session.api, opened, resume, root, confirmedBy).catch(async (error: unknown) => {
+  const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held, passkeyClearBefore } = await settled(session.api, opened, resume, root, confirmedBy).catch(async (error: unknown) => {
     // A root new to this vault: the sign-in waits for the recovery key, rather than a second sign-in and its code.
     if (error instanceof AppError && error.key === 'error.accountRootConfirm' && !confirmedBy) await wait();
     throw error;
@@ -2019,6 +2063,7 @@ async function withPassword(
     product,
     previousKey,
     ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+    ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
     ...(agentsMovePending ? { agentsMovePending: true } : {}),
     ...(agents ? { agents } : {}),
     ...(drainedRevs ? { drainedRevs } : {}),
@@ -2026,6 +2071,7 @@ async function withPassword(
     passwordless: false,
     ...(kit ? { kit } : {}),
     held,
+    ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
     newRecoveryKey,
   };
 }
@@ -2217,7 +2263,7 @@ async function withSheet(email: string, code: string, rawKey: string, password: 
     if (opened.status === 'refused' && opened.reason === 'chain' && root && resume && rootStanding(rootsOf(resume), root.publicKey) === 'new') {
       opened = await openProductKey(api, { accountId, product: PRODUCT, unlockWith: { root }, recoveryKeyTyped: true, pinned: pinnedOf(resume) });
     }
-    const { product, previousKey, previousKeyGeneration, agentsMovePending, agents, drainedRevs, held: heldKey } = await settled(api, opened, resume, root, 'recovery-key');
+    const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held: heldKey, passkeyClearBefore } = await settled(api, opened, resume, root, 'recovery-key');
     // The key just worked: kept, so it can be seen again, and already put away.
     const kit = await kitMade(api, recoveryKey, false);
     return {
@@ -2225,6 +2271,7 @@ async function withSheet(email: string, code: string, rawKey: string, password: 
       product,
       previousKey,
       ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+      ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
       ...(agentsMovePending ? { agentsMovePending: true } : {}),
       ...(agents ? { agents } : {}),
       ...(drainedRevs ? { drainedRevs } : {}),
@@ -2232,6 +2279,7 @@ async function withSheet(email: string, code: string, rawKey: string, password: 
       passwordless: false,
       kit,
       held: heldKey,
+      ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
     };
   } catch (error) {
     // Said alike for an unknown address and a wrong key, as the server says it.
@@ -2253,8 +2301,22 @@ async function linkOf(auth: Authenticated, resume: AccountLink | null): Promise<
   const nextPreviousGen =
     auth.previousKeyGeneration ??
     (same?.productKey === fields.productKey ? same.previousKeyGeneration : undefined);
+  const nextPreviousVouched =
+    previous !== null
+      ? auth.previousKeyVouched
+      : same?.productKey === fields.productKey
+        ? same.previousKeyVouched
+        : undefined;
   const nextAgentsMove = auth.agentsMovePending ?? (same?.productKey === fields.productKey ? same.agentsMovePending : undefined);
   const nextAgents = auth.agents ?? same?.agents;
+  const nextPasskeyClear =
+    auth.passkeyClearBefore !== undefined
+      ? auth.passkeyClearBefore > 0
+        ? { before: auth.passkeyClearBefore, since: 0 }
+        : undefined
+      : same?.productKey === fields.productKey
+        ? same.passkeyClear
+        : undefined;
   return {
     email: auth.answer.account.email,
     // Given on account.keyrook.com: as a sign-in says it, and every sync after. A server from before, or a
@@ -2264,6 +2326,7 @@ async function linkOf(auth: Authenticated, resume: AccountLink | null): Promise<
     ...fields,
     previousKey: nextPreviousKey,
     ...(nextPreviousKey && nextPreviousGen !== undefined ? { previousKeyGeneration: nextPreviousGen } : {}),
+    ...(nextPreviousKey && nextPreviousVouched !== undefined ? { previousKeyVouched: nextPreviousVouched } : {}),
     ...(nextAgentsMove ? { agentsMovePending: true } : {}),
     ...(nextAgents ? { agents: nextAgents } : {}),
     tokens: { accessToken: auth.answer.accessToken, refreshToken: auth.answer.refreshToken },
@@ -2281,6 +2344,8 @@ async function linkOf(auth: Authenticated, resume: AccountLink | null): Promise<
     passwordless: auth.passwordless ?? (auth.provider ? true : (same?.passwordless ?? false)),
     // A passkey here held the key before: it opens nothing now, and is set up again.
     passkey: previous ? null : auth.passkey ?? same?.passkey ?? null,
+    ...(previous && same?.passkey ? { passkeyReset: true } : !previous && same?.passkeyReset ? { passkeyReset: true } : {}),
+    ...(nextPasskeyClear ? { passkeyClear: nextPasskeyClear } : {}),
   };
 }
 
@@ -2305,10 +2370,14 @@ async function keep(auth: Authenticated): Promise<void> {
     await commit(open, { ...open.data, account: link }, true);
     return before;
   });
-  // A link from before each product had a key of its own put the account's one
-  // shared key up under a passkey: that record goes, now that it opens nothing here.
-  // So does one holding Passhold's key from before this sign-in replaced it.
-  if (before?.passkey && (before.productKey === null || auth.previousKey)) {
+  // A key replaced here tombstones stale `passhold.passkey` wraps up through the replacement cutoff.
+  // A device merely following a replacement made elsewhere never deletes on the server:
+  // synced passkeys share one credential id across devices, and the replacing device already cleared old wraps.
+  // Only a link from before per-product keys (`before.productKey === null`) still deletes its own legacy wrap.
+  if (auth.passkeyClearBefore !== undefined) {
+    const link = (await requireUnlocked()).data.account;
+    if (link?.passkeyClear) await clearServerPasskeys(link).catch(() => undefined);
+  } else if (before?.passkey && before.productKey === null) {
     const link = (await requireUnlocked()).data.account;
     if (link) await putPasskeyRecord(link, { id: passkeyRecordId(before.passkey), box: null }).catch(() => undefined);
   }
@@ -2462,17 +2531,26 @@ async function withAccountPasskey(touch: AccountPasskeyTouch): Promise<Authentic
   }
   const accountId = signedIn.account.id;
   const resume = await linkFor(accountId);
-  const opened = await openProductKey(session.api, {
-    accountId,
-    product: PRODUCT,
-    unlockWith: { root },
-    ...(await heldInput(resume)),
-  });
-  const { product, previousKey, previousKeyGeneration, drainedRevs, held: heldKey } = await settled(session.api, opened, resume, root);
-  const kit = kitAfter(resume?.kit ?? null, await session.api.accountKeys());
+  let settledOut: Awaited<ReturnType<typeof settled>>;
+  let kit: AccountKitLink | undefined;
+  try {
+    if (resume?.rootsLeft?.includes(root.publicKey)) fail('error.accountServerWrong');
+    const opened = await openProductKey(session.api, {
+      accountId,
+      product: PRODUCT,
+      unlockWith: { root },
+      ...(await heldInput(resume)),
+    });
+    settledOut = await settled(session.api, opened, resume, root);
+    kit = kitAfter(resume?.kit ?? null, await session.api.accountKeys());
+  } catch (error) {
+    await logout(session.tokens()?.refreshToken ?? signedIn.refreshToken).catch(() => undefined);
+    throw error;
+  }
+  const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held: heldKey, passkeyClearBefore } = settledOut;
   // A passkey does not say which of Google and GitHub the account signs in
-  // with; the session does. With one, it is
-  // the one this browser signs in again with; with both, either is.
+  // with; the session does. With one, it is the one this browser signs in
+  // again with; with both, either is.
   const linked = (signedIn.account.providers ?? []).filter((name): name is SignInProvider => name === 'google' || name === 'github');
   const provider = resume?.provider ?? (signedIn.account.method === 'provider' && linked.length === 1 ? linked[0] : undefined);
   return {
@@ -2480,12 +2558,16 @@ async function withAccountPasskey(touch: AccountPasskeyTouch): Promise<Authentic
     product,
     previousKey,
     ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+    ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
+    ...(agentsMovePending ? { agentsMovePending: true } : {}),
+    ...(agents ? { agents } : {}),
     ...(drainedRevs ? { drainedRevs } : {}),
     deviceId,
     ...(kit ? { kit } : {}),
     ...(provider ? { provider } : {}),
     passwordless: signedIn.account.method === 'provider',
     held: heldKey,
+    ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
   };
 }
 
@@ -3030,13 +3112,26 @@ async function createProviderAccount(password?: string): Promise<{ recoveryKey: 
  * Passhold's key opens — a key any other browser, a stale passkey or the
  * server itself sent is refused, whoever made it.
  */
-async function checkedKey(key: CryptoKey, accountId: string, { vouched }: { vouched: boolean }): Promise<{ product: ProductKey; state: AccountKeysResponse }> {
+async function checkedKey(
+  key: CryptoKey,
+  accountId: string,
+  { vouched, source = 'pairing' }: { vouched: boolean; source?: 'pairing' | 'passkey' },
+): Promise<{ product: ProductKey; state: AccountKeysResponse }> {
+  const wrongKey = source === 'passkey' ? 'error.passkeyKeyChanged' : 'error.pairingWrongKey';
   const state = await asJoining(accountKeys);
-  if (state.accountId !== accountId || !state.box || !state.root) fail('error.pairingWrongKey');
+  if (state.accountId !== accountId || !state.box || !state.root) fail(wrongKey);
   const pin = await readPassholdPin(key, state.box.pin, accountId);
-  if (!pin) fail('error.pairingWrongKey');
+  if (!pin) fail(wrongKey);
   // Sealed to a root the account no longer has: another app replaced it, and this browser cannot confirm it.
   if (pin.root !== state.root.publicKey) fail('error.accountRootChanged');
+  if (source === 'passkey') {
+    const resume = await linkFor(accountId);
+    if (resume?.rootsLeft?.includes(pin.root)) fail('error.accountServerWrong');
+    if (resume?.root && pin.root !== resume.root) fail('error.accountRootConfirm');
+    if (resume?.productKey && (await exportDataKey(key)) !== resume.productKey) {
+      fail('error.passkeyKeyChanged');
+    }
+  }
   const mustReplace = state.box.mustReplace === true;
   return {
     product: {
@@ -3181,7 +3276,7 @@ async function joinWithKit(rawKey: string): Promise<{ joined: boolean }> {
       root,
       'recovery-key',
     );
-    const { product, previousKey, previousKeyGeneration, drainedRevs, held: heldKey } = await settled(api, opened, resume, root, 'recovery-key');
+    const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held: heldKey, passkeyClearBefore } = await settled(api, opened, resume, root, 'recovery-key');
     await api.recoveryChecked({ rootRecoveryAuthHash: await accountKitProof(recoveryKey) }).catch(() => undefined);
     const kit = await kitMade(api, recoveryKey, false);
     const tokens = await done();
@@ -3193,6 +3288,9 @@ async function joinWithKit(rawKey: string): Promise<{ joined: boolean }> {
       product,
       previousKey,
       ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+      ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
+      ...(agentsMovePending ? { agentsMovePending: true } : {}),
+      ...(agents ? { agents } : {}),
       ...(drainedRevs ? { drainedRevs } : {}),
       deviceId: outcome.deviceId,
       provider: outcome.provider,
@@ -3200,6 +3298,7 @@ async function joinWithKit(rawKey: string): Promise<{ joined: boolean }> {
       passwordless: outcome.method !== 'password',
       kit,
       held: heldKey,
+      ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
     });
   } catch (error) {
     accountFailure(error);
@@ -3225,7 +3324,7 @@ async function providerWithPassword(password: string): Promise<{ joined: boolean
       throw error;
     });
     const opened = await openProductKey(api, { accountId: outcome.accountId, product: PRODUCT, unlockWith: { root }, ...(await heldInput(resume)) });
-    const { product, previousKey, previousKeyGeneration, drainedRevs, held: heldKey } = await settled(api, opened, resume, root);
+    const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held: heldKey, passkeyClearBefore } = await settled(api, opened, resume, root);
     const kit = kitAfter(resume?.kit ?? null, await api.accountKeys());
     const tokens = await done();
     await drop(PROVIDER, PAIRING);
@@ -3234,12 +3333,16 @@ async function providerWithPassword(password: string): Promise<{ joined: boolean
       product,
       previousKey,
       ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+      ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
+      ...(agentsMovePending ? { agentsMovePending: true } : {}),
+      ...(agents ? { agents } : {}),
       ...(drainedRevs ? { drainedRevs } : {}),
       deviceId: outcome.deviceId,
       provider: outcome.provider,
       passwordless: false,
       ...(kit ? { kit } : {}),
       held: heldKey,
+      ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
     });
     if (!placed.joined) await followAccountPassword(String(password));
     return placed;
@@ -3319,7 +3422,10 @@ async function enrollPasskey(credentialId: string, prf: string): Promise<void> {
   await serial(async () => {
     const open = await requireUnlocked();
     const account = open.data.account;
-    if (account?.productKey === link.productKey) await commit(open, { ...open.data, account: { ...account, passkey: credentialId } }, true);
+    if (account?.productKey === link.productKey) {
+      const { passkeyReset: _reset, ...rest } = account;
+      await commit(open, { ...open.data, account: { ...rest, passkey: credentialId } }, true);
+    }
   });
 }
 
@@ -3331,7 +3437,53 @@ async function removePasskey(): Promise<void> {
   await serial(async () => {
     const open = await requireUnlocked();
     const account = open.data.account;
-    if (account?.productKey === link.productKey) await commit(open, { ...open.data, account: { ...account, passkey: null } }, true);
+    if (account?.productKey === link.productKey) {
+      const { passkeyReset: _reset, ...rest } = account;
+      await commit(open, { ...open.data, account: { ...rest, passkey: null } }, true);
+    }
+  });
+}
+
+/** Clears the post-key-change reminder to set up Passhold's passkey again. */
+async function dismissPasskeyReset(): Promise<void> {
+  await serial(async () => {
+    const open = await requireUnlocked();
+    const account = open.data.account;
+    if (!account?.passkeyReset) return;
+    const { passkeyReset: _reset, ...rest } = account;
+    await commit(open, { ...open.data, account: rest }, true);
+  });
+}
+
+/**
+ * Deletes stale `passhold.passkey` wraps written at or before `link.passkeyClear.before`
+ * on the server after this device replaced or secured Passhold's key, advancing
+ * `since` across pages and clearing `passkeyClear` once complete.
+ */
+async function clearServerPasskeys(link: AccountLink): Promise<void> {
+  const pending = link.passkeyClear;
+  if (!link.tokens || !link.productKey || !pending) return;
+  const result = await clearPasskeyRecords(
+    {
+      pull: (since) => asSignedIn((token) => pull(token, since)),
+      push: (records, since) => asSignedIn((token) => push(token, records, since)),
+    },
+    link.deviceId,
+    pending,
+  );
+  await serial(async () => {
+    const open = await current();
+    const account = open?.data.account;
+    if (!open || !account?.passkeyClear || account.productKey !== link.productKey || account.passkeyClear.before !== pending.before) return;
+    if (result.done) {
+      const { passkeyClear: _done, ...rest } = account;
+      await commit(open, { ...open.data, account: rest }, true);
+      return;
+    }
+    const nextSince = Math.max(account.passkeyClear.since, result.nextSince);
+    if (nextSince !== account.passkeyClear.since) {
+      await commit(open, { ...open.data, account: { ...account, passkeyClear: { before: account.passkeyClear.before, since: nextSince } } }, true);
+    }
   });
 }
 
@@ -3357,14 +3509,16 @@ async function putPasskeyRecord(link: AccountLink, { id, box }: { id: string; bo
 }
 
 /**
- * On a computer being let into the account: the passkeys that hold
- * Passhold's key, from the account's records. Kept in session memory to open
- * with whichever the person touches.
+ * On a computer being let into the account: any account passkeys that unlock
+ * the root (prioritised), and any Passhold passkey wraps stored in records.
  */
-async function providerPasskeys(): Promise<{ credentialIds: string[] }> {
+async function providerPasskeys(): Promise<{ credentialIds: string[]; accountCredentialIds: string[] }> {
   await outcomeOf('existing');
   const found: Record<string, SealedBox> = {};
+  let accountCredentialIds: string[] = [];
   try {
+    const state = await asJoining(accountKeys);
+    accountCredentialIds = (state.passkeyWraps ?? []).map((entry) => entry.id);
     let since = 0;
     for (let page = 0; page < 40; page++) {
       const answer = await asJoining((token) => pull(token, since));
@@ -3380,7 +3534,61 @@ async function providerPasskeys(): Promise<{ credentialIds: string[] }> {
     accountFailure(error);
   }
   await hold({ [PASSKEYS]: found });
-  return { credentialIds: Object.keys(found).map(passkeyOfRecord).filter((id): id is string => id !== null) };
+  return {
+    credentialIds: Object.keys(found).map(passkeyOfRecord).filter((id): id is string => id !== null),
+    accountCredentialIds,
+  };
+}
+
+/**
+ * Signed in with Google or GitHub on a new computer, then unlocked with one of
+ * the account's own passkeys: the PRF opens the root locally, the binding is
+ * checked under that root, and the vault opens writable right away when bound.
+ */
+async function joinWithAccountPasskeyProvider(passkey: AccountPasskeyPrf): Promise<{ joined: boolean }> {
+  const outcome = await outcomeOf('existing');
+  const prf = typeof passkey?.prf === 'string' ? fromBase64(passkey.prf) : null;
+  if (!prf || prf.length !== 32) fail('error.passkeyNoPrf');
+  try {
+    const { api, done } = await joiningApi();
+    const resume = await linkFor(outcome.accountId);
+    const { root, reportedRoot } = await accountRootFromPasskey(api, outcome.accountId, {
+      credentialId: String(passkey.credentialId ?? ''),
+      prf,
+    });
+    if (resume?.rootsLeft?.includes(root.publicKey)) fail('error.accountServerWrong');
+    if (root.publicKey !== reportedRoot) fail('error.accountServerWrong');
+    const opened = await openProductKey(api, {
+      accountId: outcome.accountId,
+      product: PRODUCT,
+      unlockWith: { root },
+      ...(await heldInput(resume)),
+    });
+    const { product, previousKey, previousKeyGeneration, previousKeyVouched, agentsMovePending, agents, drainedRevs, held: heldKey, passkeyClearBefore } = await settled(api, opened, resume, root);
+    const kit = kitAfter(resume?.kit ?? null, await api.accountKeys());
+    const tokens = await done();
+    const waiting = await held<Waiting>(PAIRING);
+    if (waiting) await withSession(tokens, (token) => denyPairing(token, waiting.id)).catch(() => undefined);
+    await drop(PROVIDER, PAIRING, PASSKEYS);
+    return adopt({
+      answer: { ...tokens, account: { id: outcome.accountId, email: outcome.email } },
+      product,
+      previousKey,
+      ...(previousKeyGeneration !== undefined ? { previousKeyGeneration } : {}),
+      ...(previousKeyVouched !== undefined ? { previousKeyVouched } : {}),
+      ...(agentsMovePending ? { agentsMovePending: true } : {}),
+      ...(agents ? { agents } : {}),
+      ...(drainedRevs ? { drainedRevs } : {}),
+      deviceId: outcome.deviceId,
+      provider: outcome.provider,
+      passwordless: outcome.method !== 'password',
+      ...(kit ? { kit } : {}),
+      held: heldKey,
+      ...(passkeyClearBefore !== undefined ? { passkeyClearBefore } : {}),
+    });
+  } catch (error) {
+    accountFailure(error);
+  }
 }
 
 /** In with the passkey's answer — if the key it opens is Passhold's own on this account. */
@@ -3392,7 +3600,7 @@ async function joinWithPasskey(credentialId: string, prf: string): Promise<{ joi
   const key = await openWithPasskey(box, fromBase64(prf), id);
   // A Passhold passkey wrap does not open the account root, so it cannot verify the key's binding
   // and could have been written by an older build from a server-chosen box: open read-only until verified.
-  const { product, state } = await checkedKey(key, outcome.accountId, { vouched: false });
+  const { product, state } = await checkedKey(key, outcome.accountId, { vouched: false, source: 'passkey' });
   const { tokens } = await outcomeOf('existing');
   const waiting = await held<Waiting>(PAIRING);
   if (waiting) await withSession(tokens, (token) => denyPairing(token, waiting.id)).catch(() => undefined);
@@ -4265,6 +4473,11 @@ async function runSync({ fromStart = false }: { fromStart?: boolean } = {}): Pro
     if (!round) return { removed: 0, skipped: 0 };
     if (round.mustReplace) await flagReplaceDue(productKey);
     if (round.again) scheduleSync(1_000);
+    // Finish clearing stale `passhold.passkey` wraps if a previous key change could not push tombstones yet.
+    const latestLink = (await current())?.data.account;
+    if (latestLink?.passkeyClear && latestLink.productKey === productKey && (await writableLink(latestLink))) {
+      await clearServerPasskeys(latestLink).catch(() => undefined);
+    }
     // Then the families, in this same round: one session at a time. A family
     // that fails is tried again next round, and takes nothing of this one's.
     await syncFamilies().catch(() => undefined);
@@ -4368,88 +4581,147 @@ async function bindAfterUnlock(password: string): Promise<void> {
   );
 }
 
-/** What the person typed to open the account's root just now: its password, or its recovery key. */
-async function typedRoot(api: HttpSyncAdapter, link: AccountLink & { accountId: string }, typed: { password?: unknown; recoveryKey?: unknown }): Promise<AccountRoot> {
-  if (typeof typed.recoveryKey === 'string' && typed.recoveryKey) {
-    if (!isAccountKitKey(typed.recoveryKey)) fail('error.accountKitShape');
+/** Account passkeys that unlock this account's current root, for Secure or key replacement. */
+async function keyPasskeys(): Promise<{ credentialIds: string[] }> {
+  await keyedLink();
+  const state = await withApi((api) => api.accountKeys()).catch(accountFailure);
+  return { credentialIds: (state.passkeyWraps ?? []).map((entry) => entry.id) };
+}
+
+/** What the person typed or touched to open the account's root just now: an account passkey, the password, or the recovery key. */
+async function rootForAction(
+  api: HttpSyncAdapter,
+  link: AccountLink & { accountId: string },
+  given: { password?: unknown; recoveryKey?: unknown; passkey?: unknown },
+): Promise<AccountRoot> {
+  if (given.passkey && typeof given.passkey === 'object') {
+    const touch = given.passkey as Partial<AccountPasskeyPrf>;
+    const prf = typeof touch.prf === 'string' ? fromBase64(touch.prf) : null;
+    const { root, reportedRoot } = await accountRootFromPasskey(api, link.accountId, {
+      credentialId: String(touch.credentialId ?? ''),
+      prf,
+    });
+    if (link.rootsLeft?.includes(root.publicKey)) fail('error.accountServerWrong');
+    if (root.publicKey !== reportedRoot) fail('error.accountServerWrong');
+    return root;
+  }
+  if (typeof given.recoveryKey === 'string' && given.recoveryKey) {
+    if (!isAccountKitKey(given.recoveryKey)) fail('error.accountKitShape');
     const state = await api.accountKeys();
     if (!state.root?.recoveryWrap) fail('error.accountKitNotThis');
-    return openRootBySheet(state.root.recoveryWrap, formatAccountKitKey(typed.recoveryKey), link.accountId).catch(() => fail('error.accountKitNotThis'));
+    return openRootBySheet(state.root.recoveryWrap, formatAccountKitKey(given.recoveryKey), link.accountId).catch(() => fail('error.accountKitNotThis'));
   }
-  if (typeof typed.password !== 'string' || !typed.password) fail('error.accountPasswordWrong');
+  if (typeof given.password !== 'string' || !given.password) fail('error.accountPasswordWrong');
   const { kdf } = await prelogin(link.email);
-  const keys = await deriveAccountKeys(typed.password, kdf);
+  const keys = await deriveAccountKeys(given.password, kdf);
   return accountRootFor(api, link.accountId, { keys }).catch(() => fail('error.accountPasswordWrong'));
 }
 
 /**
  * The link once its key moved under a new one made here: the key before kept
- * until every record is sent again under the new one (`runSync`), and a
- * passkey that opened the one before set up again.
+ * until every record is sent again under the new one (`runSync`), stale
+ * `passhold.passkey` wraps cleared on the server, and this device reminded if
+ * it had a Passhold passkey enabled.
  */
 async function underNewKey(
   link: AccountLink,
   moved: {
     product: ProductKey;
     previousKey: CryptoKey;
-    previousKeyGeneration: number;
+    previousKeyGeneration?: number;
+    previousKeyVouched: boolean;
+    passkeyClearBefore: number;
     agentsMovePending?: boolean;
     agents?: StoredAgentsState;
     drainedRevs?: ReadonlyMap<string, DrainedRev>;
     held: HeldBinding;
   },
   tokens: Tokens | null,
-  { dropAgents = false } = {},
+  {
+    dropAgents = false,
+    clearFamilies = false,
+    brought,
+  }: { dropAgents?: boolean; clearFamilies?: boolean; brought?: { items: LoginItem[]; wallet: WalletItem[] } } = {},
 ): Promise<void> {
   await serial(async () => {
     const now = await current();
     const account = now?.data.account;
     if (!now || !account || account.productKey !== link.productKey) return;
-    const { previousKeyGeneration: _was, agentsMovePending: _pending, agents: kept, ...rest } = account;
+    const hadPasskey = account.passkey !== null;
+    const {
+      previousKeyGeneration: _was,
+      previousKeyVouched: _wasVouched,
+      passkeyClear: _oldClear,
+      agentsMovePending: _pending,
+      agents: kept,
+      ...rest
+    } = account;
+    const baseData = brought ? withItemsFrom(now.data, brought) : now.data;
     await commit(
       now,
       {
-        ...now.data,
+        ...baseData,
+        ...(clearFamilies ? { families: [] } : {}),
         account: {
           ...rest,
           // The agents stay with a replacement, which moved them; "Secure" carries none.
           ...(kept && !dropAgents ? { agents: kept } : {}),
           ...(await keyFields(moved.product, account, moved.held)),
           previousKey: await exportDataKey(moved.previousKey),
-          previousKeyGeneration: moved.previousKeyGeneration,
+          ...(moved.previousKeyVouched && moved.previousKeyGeneration !== undefined ? { previousKeyGeneration: moved.previousKeyGeneration } : {}),
+          previousKeyVouched: moved.previousKeyVouched,
           ...(moved.agentsMovePending ? { agentsMovePending: true } : {}),
           ...(moved.agents ? { agents: moved.agents } : {}),
           ...(tokens ? { tokens } : {}),
           // Every record goes up again, sealed under the new key, as a sign-in that replaced it sends them.
           known: resendAll(raiseKnownRevs(account.known, moved.drainedRevs)),
-          // A passkey that opened the key before opens nothing now, and is set up again.
+          // A passkey that opened the key before opens nothing now: clear locally, remind to re-enroll, and tombstone older wraps on the server.
           passkey: null,
+          ...(hadPasskey ? { passkeyReset: true } : {}),
+          ...(moved.passkeyClearBefore > 0 ? { passkeyClear: { before: moved.passkeyClearBefore, since: 0 } } : {}),
         },
       },
+      true,
       true,
     );
   });
   if (replaceDueFor === link.productKey) replaceDueFor = null;
-  broadcast();
+  const updated = (await current())?.data.account;
+  if (updated?.passkeyClear) await clearServerPasskeys(updated).catch(() => undefined);
 }
 
-/** The new key the account asked for, made now that what opens its root was typed here. */
-async function replaceNow(typed: { password?: unknown; recoveryKey?: unknown }): Promise<void> {
-  const link = await keyedLink();
-  const held = await heldNow(link);
-  if (!replaceDueForLink(link, held)) return;
-  const productKey = await productKeyOf(link);
-  if (!productKey?.vouched) throw new PassholdError('keyUnconfirmed');
-  const session = connect(link.tokens!);
+/** The new key the account asked for, made now that what opens its root was typed or touched here. */
+async function replaceNow(typed: { password?: unknown; recoveryKey?: unknown; passkey?: unknown }): Promise<void> {
+  let hadPending = false;
+  let replaced = false;
   try {
-    const root = await typedRoot(session.api, link, typed);
-    if (root.publicKey !== link.root) fail('error.accountRootChanged');
-    const moved = await replaceWithRoot(session.api, productKey, root, link);
-    await underNewKey(link, moved, session.tokens());
-  } catch (error) {
-    accountFailure(error);
+    hadPending = cancelScheduledSync();
+    if (syncRun) await syncRun.catch(() => undefined);
+    hadPending = cancelScheduledSync() || hadPending;
+    const link = await keyedLink();
+    const held = await heldNow(link);
+    if (!replaceDueForLink(link, held)) return;
+    const productKey = await productKeyOf(link);
+    if (!productKey?.vouched) throw new PassholdError('keyUnconfirmed');
+    const session = connect(link.tokens!);
+    try {
+      const root = await rootForAction(session.api, link, typed);
+      if (link.rootsLeft?.includes(root.publicKey)) fail('error.accountServerWrong');
+      if (root.publicKey !== link.root) fail('error.accountRootChanged');
+      const moved = await replaceWithRoot(session.api, productKey, root, link);
+      await underNewKey(link, moved, session.tokens());
+      replaced = true;
+    } catch (error) {
+      accountFailure(error);
+    }
+  } finally {
+    if (replaced) {
+      await syncNow().catch(() => undefined);
+      broadcast();
+    } else if (hadPending) {
+      scheduleSync(0);
+    }
   }
-  scheduleSync(0);
 }
 
 /** What securing Passhold's key here would carry and end, read now: the page says it before the person chooses. */
@@ -4465,43 +4737,61 @@ async function secureView(): Promise<KeySecureView> {
 
 /**
  * A key the server's box alone gave, secured here at the person's choice: a
- * new key made here, bound with the root that what they typed opens, every
+ * new key made here, bound with the root that what they typed or touched opens, every
  * item moved under it — staged as a replacement is, the key before kept with
  * the box until every record is sent again. Only once every record opened.
  * It carries items, never keys: no family's pin or key, no link, no agents;
  * those are ended here only on the person's word (`andEnd`).
  */
-async function secureHere(typed: { password?: unknown; recoveryKey?: unknown; andEnd?: unknown }): Promise<void> {
-  const link = await keyedLink();
-  const productKey = await productKeyOf(link);
-  if (!productKey || productKey.vouched) return;
-  const { skipped, incomplete } = await syncNow({ fromStart: true });
-  if (incomplete) fail('error.accountFailed');
-  if (skipped > 0) fail('error.keySecureSkipped', { count: skipped });
-  const session = connect(link.tokens!);
+async function secureHere(typed: { password?: unknown; recoveryKey?: unknown; passkey?: unknown; andEnd?: unknown }): Promise<void> {
+  let hadPending = false;
+  let secured = false;
   try {
-    const root = await typedRoot(session.api, link, typed);
-    if (root.publicKey !== link.root) fail('error.accountRootChanged');
-    const uses = await keyUses(session.api);
-    if ((uses.agents || uses.links.length > 0) && typed.andEnd !== true) fail('error.keySecureEnds');
-    // What the agent vaults hold comes across as the person's own items, read before anything is ended.
-    const brought = uses.agents ? await readAgentsToVault(session.api, productKey) : { items: [], wallet: [] };
-    const secured = await secureProductKey(session.api, productKey, root, { ...uses, andEnd: typed.andEnd === true });
-    await underNewKey(
-      link,
-      { product: secured.productKey, previousKey: secured.previousKey, previousKeyGeneration: productKey.keyGeneration, held: heldMade(secured.productKey) },
-      session.tokens(),
-      // Nothing of the key before comes across but items: a family's key is taken again from its root box.
-      { dropAgents: true },
-    );
-    await serial(async () => {
-      const now = await current();
-      if (now) await commit(now, { ...withItemsFrom(now.data, brought), families: [] }, true);
-    });
-  } catch (error) {
-    accountFailure(error);
+    hadPending = cancelScheduledSync();
+    const link = await keyedLink();
+    const productKey = await productKeyOf(link);
+    if (!productKey || productKey.vouched) return;
+    const { skipped, incomplete } = await syncNow({ fromStart: true });
+    hadPending = cancelScheduledSync() || hadPending;
+    if (incomplete) fail('error.accountFailed');
+    if (skipped > 0) fail('error.keySecureSkipped', { count: skipped });
+    const session = connect(link.tokens!);
+    try {
+      const root = await rootForAction(session.api, link, typed);
+      if (link.rootsLeft?.includes(root.publicKey)) fail('error.accountServerWrong');
+      if (root.publicKey !== link.root) fail('error.accountRootChanged');
+      const uses = await keyUses(session.api);
+      if ((uses.agents || uses.links.length > 0) && typed.andEnd !== true) fail('error.keySecureEnds');
+      // What the agent vaults hold comes across as the person's own items, read before anything is ended.
+      const brought = uses.agents ? await readAgentsToVault(session.api, productKey) : { items: [], wallet: [] };
+      const preRev = await serverRevision(session.api).catch(() => null);
+      const next = await secureProductKey(session.api, productKey, root, { ...uses, andEnd: typed.andEnd === true });
+      const passkeyClearBefore = await serverRevision(session.api).catch(() => preRev ?? link.serverRev);
+      await underNewKey(
+        link,
+        {
+          product: next.productKey,
+          previousKey: next.previousKey,
+          previousKeyVouched: false,
+          passkeyClearBefore,
+          held: heldMade(next.productKey),
+        },
+        session.tokens(),
+        // Nothing of the key before comes across but items: a family's key is taken again from its root box.
+        { dropAgents: true, clearFamilies: true, brought },
+      );
+      secured = true;
+    } catch (error) {
+      accountFailure(error);
+    }
+  } finally {
+    if (secured) {
+      await syncNow().catch(() => undefined);
+      broadcast();
+    } else if (hadPending) {
+      scheduleSync(0);
+    }
   }
-  scheduleSync(0);
 }
 
 /**
@@ -4533,7 +4823,8 @@ async function syncFamilies(): Promise<void> {
   const baseKey = await productKeyOf(link);
   if (!link?.tokens || !link.productKey || !baseKey) return;
   const productKey = replaceDueFor === link.productKey && !baseKey.mustReplace ? { ...baseKey, mustReplace: true } : baseKey;
-  const previousKey = link.previousKey ? await importDataKey(link.previousKey) : undefined;
+  // Never pass an unvouched previous key (from "Secure") to family flows: only a vouched replaced key may carry family keys/pins.
+  const previousKey = link.previousKey && isPreviousKeyVouched(link) ? await importDataKey(link.previousKey) : undefined;
   const again = await withApi((api) => syncFamilyRound(api, syncTurn(link.productKey!), { productKey, previousKey, deviceId: link.deviceId }));
   if (again) scheduleSync(1_000);
 }
@@ -4547,7 +4838,10 @@ async function heldFamily(orgId: string): Promise<{ held: FamilyLink; productKey
   const productKey = await productKeyOf(open.data.account);
   if (!productKey) fail('error.accountNone');
   if (!held) fail('error.familyGone');
-  const previousKey = open.data.account?.previousKey ? await importDataKey(open.data.account.previousKey) : undefined;
+  const previousKey =
+    open.data.account?.previousKey && isPreviousKeyVouched(open.data.account)
+      ? await importDataKey(open.data.account.previousKey)
+      : undefined;
   return { held, productKey, previousKey };
 }
 
@@ -4725,10 +5019,14 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
       return enrollPasskey(request.credentialId, request.prf);
     case 'passkey/remove':
       return removePasskey();
+    case 'passkey/dismissReset':
+      return dismissPasskeyReset();
     case 'provider/passkeys':
       return providerPasskeys();
     case 'provider/withPasskey':
       return joinWithPasskey(request.credentialId, request.prf);
+    case 'provider/withAccountPasskey':
+      return joinWithAccountPasskeyProvider(request.passkey);
 
     case 'account/join':
       return join(request.email, request.password, request.makeRoot, request.secondStep);
@@ -4977,6 +5275,8 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
 
     case 'account/checkKit':
       return checkKit(request.recoveryKey);
+    case 'key/passkeys':
+      return keyPasskeys();
     case 'key/secureView':
       return secureView();
     case 'key/secure':
@@ -5425,7 +5725,7 @@ async function withAgents<T>(run: (ctx: AgentWorkerContext) => Promise<T>): Prom
   if (!productKey.vouched) throw new PassholdError('keyUnconfirmed');
   if (productKey.mustReplace || replaceDueFor === link.productKey) throw new PassholdError('keyReplaceDue');
   const previous: ProductKey | null =
-    link.previousKey && link.previousKeyGeneration
+    link.previousKey && link.previousKeyGeneration && isPreviousKeyVouched(link)
       ? {
           accountId: productKey.accountId,
           product: PRODUCT,
@@ -5448,7 +5748,7 @@ async function withAgents<T>(run: (ctx: AgentWorkerContext) => Promise<T>): Prom
       if (!options?.clearMove && JSON.stringify(acct.agents) === JSON.stringify(agents)) return;
       let nextAccount: AccountLink;
       if (options?.clearMove) {
-        const { previousKeyGeneration: _, agentsMovePending: __, ...rest } = acct;
+        const { previousKeyGeneration: _, previousKeyVouched: _v, agentsMovePending: __, ...rest } = acct;
         nextAccount = { ...rest, previousKey: null, agents };
       } else {
         nextAccount = { ...acct, agents };

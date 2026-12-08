@@ -41,7 +41,7 @@ Passhold combines two things in one zero-knowledge architecture:
 
 ---
 
-## Passhold Agents & CLI (`0.7.2` · Extension `0.8.2`)
+## Passhold Agents & CLI (`0.7.2` · Extension `0.8.3`)
 
 Install standalone binaries (no runtime dependencies), package manager, or the portable Agent Skill:
 
@@ -91,7 +91,7 @@ passhold proxy --item "Stripe test" --target https://api.stripe.com --read-only 
 
 ---
 
-## Password Manager (`0.8.2`)
+## Password Manager (`0.8.3`)
 
 - **Autofill & passkeys:** Fills logins, payment cards (HTTPS only, including split payment frames), and addresses on click — never on page load. Stores and signs websites' passkeys in the isolated service worker (and on Android 14+ Credential Manager).
 - **Rich vault items:** Logins (with password history), payment cards, addresses, secure notes, SSH keys, API keys (with service/host/env detection and expiry reminders), custom hidden fields, folders, and trash.

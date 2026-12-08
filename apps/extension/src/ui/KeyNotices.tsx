@@ -9,20 +9,62 @@
  * here: a new key, made and bound here, every item moved under it.
  *
  * `replace`: the account asked for a new key, and nothing is written until
- * the person types what opens the account, so that it can be made.
+ * the person provides what opens the account's root (passkey, password, or
+ * recovery key), so that it can be made.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useT } from '../i18n/react.js';
-import { send, type AccountView, type KeySecureView } from '../lib/messaging.js';
+import { send, type AccountPasskeyPrf, type AccountView, type KeySecureView } from '../lib/messaging.js';
 import { useAction } from './hooks.js';
+import { KeyIcon } from './icons.js';
 import { Button, Callout, Field, Spinner } from './primitives.js';
 
-export function KeyNotices({ account }: { account: AccountView | null | undefined }) {
+export type TouchRootPasskey = (credentialIds: readonly string[]) => Promise<AccountPasskeyPrf>;
+
+export function KeyNotices({
+  account,
+  touchPasskey,
+}: {
+  account: AccountView | null | undefined;
+  touchPasskey?: TouchRootPasskey;
+}) {
   if (!account || account.key === 'bound') return null;
-  return <div data-testid="key-notices">{account.key === 'replace' ? <ReplaceKey account={account} /> : <Unconfirmed account={account} />}</div>;
+  return (
+    <div data-testid="key-notices">
+      {account.key === 'replace' ? (
+        <ReplaceKey account={account} touchPasskey={touchPasskey} />
+      ) : (
+        <Unconfirmed account={account} touchPasskey={touchPasskey} />
+      )}
+    </div>
+  );
 }
 
-/** What opens the account, typed here: its password, or its recovery key — the only way for an account with no password. */
+/** Reads the account's unlocking passkey ids when this surface can touch account passkeys. */
+function useRootPasskeys(enabled: boolean): string[] {
+  const [ids, setIds] = useState<string[]>([]);
+  useEffect(() => {
+    if (!enabled) {
+      setIds([]);
+      return;
+    }
+    let alive = true;
+    void send({ type: 'key/passkeys' }).then(
+      ({ credentialIds }) => {
+        if (alive) setIds(credentialIds);
+      },
+      () => {
+        if (alive) setIds([]);
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return ids;
+}
+
+/** What opens the account, typed here: its password, or its recovery key — or a passkey for accounts with one. */
 interface Typed {
   password?: string;
   recoveryKey?: string;
@@ -77,13 +119,20 @@ function Secret({ account, onChange, disabled }: { account: AccountView; onChang
   );
 }
 
-function Unconfirmed({ account }: { account: AccountView }) {
+function Unconfirmed({ account, touchPasskey }: { account: AccountView; touchPasskey?: TouchRootPasskey }) {
   const t = useT();
   const [view, setView] = useState<KeySecureView | null>(null);
   const [typed, setTyped] = useState<Typed>({});
   const { busy, error, run } = useAction();
+  const passkeyIds = useRootPasskeys(Boolean(touchPasskey) && view !== null && view.skipped === 0);
   const ends = view !== null && (view.agents || view.link);
   const secure = (andEnd: boolean) => void run(() => send({ type: 'key/secure', ...typed, andEnd }));
+  const secureWithPasskey = (andEnd: boolean) =>
+    void run(async () => {
+      if (!touchPasskey) return;
+      const passkey = await touchPasskey(passkeyIds);
+      await send({ type: 'key/secure', passkey, andEnd });
+    });
   return (
     <Callout tone="warning">
       <span className="flex flex-col items-start gap-2">
@@ -103,6 +152,18 @@ function Unconfirmed({ account }: { account: AccountView }) {
             <span>{t('key.secureBody')}</span>
             {view.agents && <span>{t('key.secureEndsAgents')}</span>}
             {view.link && <span>{view.linkUnread ? t('key.secureEndsLinkUnread') : t('key.secureEndsLink')}</span>}
+            {touchPasskey && passkeyIds.length > 0 && (
+              <Button
+                size="sm"
+                variant={ends ? 'danger' : 'primary'}
+                disabled={busy}
+                onClick={() => secureWithPasskey(ends)}
+                data-testid="key-secure-passkey"
+              >
+                {busy ? <Spinner /> : <KeyIcon className="h-3.5 w-3.5" />}
+                {t('key.usePasskey')}
+              </Button>
+            )}
             <Secret account={account} onChange={setTyped} disabled={busy} />
             <span className="flex flex-wrap gap-1.5">
               <Button
@@ -126,15 +187,34 @@ function Unconfirmed({ account }: { account: AccountView }) {
   );
 }
 
-function ReplaceKey({ account }: { account: AccountView }) {
+function ReplaceKey({ account, touchPasskey }: { account: AccountView; touchPasskey?: TouchRootPasskey }) {
   const t = useT();
   const [typed, setTyped] = useState<Typed>({});
   const { busy, error, run } = useAction();
+  const passkeyIds = useRootPasskeys(Boolean(touchPasskey));
+  const replaceWithPasskey = () =>
+    void run(async () => {
+      if (!touchPasskey) return;
+      const passkey = await touchPasskey(passkeyIds);
+      await send({ type: 'key/replace', passkey });
+    });
   return (
     <Callout tone="warning">
       <span className="flex w-full flex-col items-start gap-2" data-testid="key-replace">
         <span className="font-medium">{t('key.replaceTitle')}</span>
         <span>{t('key.replaceBody')}</span>
+        {touchPasskey && passkeyIds.length > 0 && (
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={busy}
+            onClick={replaceWithPasskey}
+            data-testid="key-replace-passkey"
+          >
+            {busy ? <Spinner /> : <KeyIcon className="h-3.5 w-3.5" />}
+            {t('key.usePasskey')}
+          </Button>
+        )}
         <Secret account={account} onChange={setTyped} disabled={busy} />
         <Button
           size="sm"

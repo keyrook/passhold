@@ -106,6 +106,46 @@ export function storeProblems(code: string, store: StoreLocale, listing: string)
  */
 export const STORE_COPIES = ['en-GB', 'en-AU', 'en-US'] as const;
 
+/**
+ * What a release changes, as the stores show it under the listing
+ * (store/whats-new/<code>.json): AMO's release notes take `extension`, Google
+ * Play's take `android`. `release` is the extension's version the words were
+ * written for, so a release cannot go out with the last one's.
+ */
+export interface WhatsNew {
+  release: string;
+  extension: string;
+  android: string;
+}
+
+/** Google Play's most for one language's release notes; AMO takes more, and gets the same words. */
+const WHATS_NEW_LENGTH = 500;
+/** Names a translation keeps as English writes them. */
+const PROPER_NAMES = ['Passhold', 'Keyrook'];
+
+/**
+ * A language's release notes: written for the release English's were, each
+ * within Play's 500 characters, naming no rival and no browser, keeping the
+ * names English says, and not English's words copied.
+ */
+export function whatsNewProblems(code: string, notes: WhatsNew, english: WhatsNew): string[] {
+  const problems: string[] = [];
+  if (notes.release !== english.release) problems.push(`release: ${notes.release}, English's is ${english.release}`);
+  for (const where of ['extension', 'android'] as const) {
+    const text = notes[where];
+    if (typeof text !== 'string' || !text.trim()) {
+      problems.push(`${where}: empty`);
+      continue;
+    }
+    if (length(text) > WHATS_NEW_LENGTH) problems.push(`${where}: ${length(text)} characters, over ${WHATS_NEW_LENGTH}`);
+    for (const name of OTHERS) if (text.toLowerCase().includes(name.toLowerCase())) problems.push(`${where}: names ${name}`);
+    for (const name of browsersNamed(text)) problems.push(`${where}: names the browser ${name}`);
+    for (const name of PROPER_NAMES) if (english[where].includes(name) && !text.includes(name)) problems.push(`${where}: never says ${name}`);
+    if (code !== 'en' && text === english[where]) problems.push(`${where}: English's words, untranslated`);
+  }
+  return problems;
+}
+
 /** Edge's hidden search terms, and the five captions on the screenshots (store/terms/<code>.json). */
 export interface StoreTerms {
   searchTerms: string[];

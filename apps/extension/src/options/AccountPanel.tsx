@@ -290,9 +290,9 @@ function SignIn({
         <Card>
           {again.signedOut && <SignedOutBecause again={again} />}
           <div className="flex flex-col gap-2">
-            <ProviderButtons only={again.provider ?? undefined} />
             {/* Starting over took every passkey off the account. */}
             {!again.startedOver && <AccountPasskeyButton />}
+            <ProviderButtons only={again.provider ?? undefined} />
           </div>
         </Card>
       </Section>
@@ -385,8 +385,8 @@ function SignIn({
         {!again?.startedOver && (
           <div className="mb-3 flex flex-col gap-3">
             <div className="flex flex-col gap-2">
-              {!again && <ProviderButtons />}
               <AccountPasskeyButton />
+              {!again && <ProviderButtons />}
             </div>
             <Or />
           </div>
@@ -697,7 +697,7 @@ function SignedIn({
             </div>
           ) : null}
         </Row>
-        {account.provider && <PasskeyRow account={account} device={device} />}
+        {(account.provider || account.passkeyReset) && <PasskeyRow account={account} device={device} />}
         <KeptRows />
         <KitRow
           kit={account.kit}
@@ -1025,6 +1025,16 @@ function PasskeyRow({ account, device }: { account: AccountView; device: DeviceC
         )
       }
     >
+      {account.passkeyReset && !account.passkey ? (
+        <Callout tone="warning">
+          <span className="flex flex-col items-start gap-2" data-testid="passkey-reset-notice">
+            <span>{t('passkey.resetNotice')}</span>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void run(() => send({ type: 'passkey/dismissReset' }))}>
+              {t('passkey.resetDismiss')}
+            </Button>
+          </span>
+        </Callout>
+      ) : null}
       {error ? <Callout tone="danger">{error}</Callout> : null}
     </Row>
   );

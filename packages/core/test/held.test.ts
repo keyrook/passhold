@@ -17,10 +17,12 @@ import {
   generateRecoveryKey,
   HttpSyncAdapter,
   namedClient,
+  newAccountRoot,
   openProductKey,
   prelogin,
   replaceProductKey,
   startRegistration,
+  wrapRootUnderPasskey,
   type AccountKeysResponse,
   type Fetcher,
   type LoginResponse,
@@ -29,6 +31,7 @@ import {
 } from '@keyrook/account';
 import { describe, expect, it } from 'vitest';
 import {
+  accountRootFromPasskey,
   cleanHeld,
   exportDataKey,
   GRANDFATHER_UNTIL,
@@ -36,6 +39,7 @@ import {
   heldKeyOf,
   heldMade,
   heldOf,
+  isPreviousKeyVouched,
   keyWritable,
   pinnedOf,
   PRODUCT,
@@ -92,6 +96,12 @@ describe('what a device keeps of the root’s word', () => {
     expect(keyWritable({ productKey: 'AAAA', held: { ...vouched, vouched: false } })).toBe(false);
     expect(keyWritable({ productKey: 'AAAA' })).toBe(false);
     expect(keyWritable({ productKey: 'AAAA', held: vouched })).toBe(true);
+    // Legacy 0.8.2 links lack previousKeyVouched: only vouched when agentsMovePending is true; explicit false always wins.
+    expect(isPreviousKeyVouched({ previousKey: null })).toBe(false);
+    expect(isPreviousKeyVouched({ previousKey: 'AAAA', previousKeyVouched: true })).toBe(true);
+    expect(isPreviousKeyVouched({ previousKey: 'AAAA', previousKeyVouched: false, agentsMovePending: true })).toBe(false);
+    expect(isPreviousKeyVouched({ previousKey: 'AAAA', agentsMovePending: true })).toBe(true);
+    expect(isPreviousKeyVouched({ previousKey: 'AAAA' })).toBe(false);
   });
 
   it('keeps its own record of roots, oldest first, the pinned one last, and passes nothing else as pinned', async () => {
@@ -102,6 +112,54 @@ describe('what a device keeps of the root’s word', () => {
     expect(pinnedOf({})).toBeUndefined();
     // A key nobody vouches for is never handed to the flows as held: they would take its box's word for it.
     expect(await heldKeyOf({ productKey: 'AAAA' }, { ...vouched, vouched: false })).toBeUndefined();
+  });
+
+  it('opens an account root from passkeyWraps and reports server root mismatches and error codes', async () => {
+    const accountId = 'acc-1';
+    const credId = 'cred_aaaaaaaaaaaaaaaaaaaaaa';
+    const prf = new Uint8Array(32).fill(7);
+    const root = await newAccountRoot();
+    const otherRoot = await newAccountRoot();
+    const rootWrap = await wrapRootUnderPasskey(root, prf, accountId, credId);
+
+    const apiWith = (response: Partial<AccountKeysResponse>): HttpSyncAdapter =>
+      ({
+        accountKeys: async () => ({
+          accountId,
+          root: { publicKey: root.publicKey, generation: 1, passwordWrap: null, recoveryWrap: null, sheetVerifiedAt: null },
+          box: null,
+          passkeyWraps: [{ id: credId, rootWrap }],
+          ...response,
+        }),
+      }) as unknown as HttpSyncAdapter;
+
+    // Matching wrap opens the root and returns both the opened root and reportedRoot.
+    const opened = await accountRootFromPasskey(apiWith({}), accountId, { credentialId: credId, prf });
+    expect(opened.root.publicKey).toBe(root.publicKey);
+    expect(opened.reportedRoot).toBe(root.publicKey);
+
+    // Server reports a different root publicKey: returned as reportedRoot so callers enforce pinning and mismatch checks.
+    const mismatched = await accountRootFromPasskey(
+      apiWith({ root: { publicKey: otherRoot.publicKey, generation: 2, passwordWrap: null, recoveryWrap: null, sheetVerifiedAt: null } }),
+      accountId,
+      { credentialId: credId, prf },
+    );
+    expect(mismatched.root.publicKey).toBe(root.publicKey);
+    expect(mismatched.reportedRoot).toBe(otherRoot.publicKey);
+
+    // Missing or wrong-length PRF -> passkeyNoPrf.
+    await expect(accountRootFromPasskey(apiWith({}), accountId, { credentialId: credId, prf: null })).rejects.toMatchObject({ code: 'passkeyNoPrf' });
+    await expect(accountRootFromPasskey(apiWith({}), accountId, { credentialId: credId, prf: new Uint8Array(16) })).rejects.toMatchObject({ code: 'passkeyNoPrf' });
+
+    // Credential not in passkeyWraps -> passkeyNoUnlock.
+    await expect(accountRootFromPasskey(apiWith({ passkeyWraps: [] }), accountId, { credentialId: credId, prf })).rejects.toMatchObject({ code: 'passkeyNoUnlock' });
+    await expect(accountRootFromPasskey(apiWith({ passkeyWraps: undefined }), accountId, { credentialId: credId, prf })).rejects.toMatchObject({ code: 'passkeyNoUnlock' });
+
+    // Wrong PRF bytes -> passkeyWrong.
+    await expect(accountRootFromPasskey(apiWith({}), accountId, { credentialId: credId, prf: new Uint8Array(32).fill(9) })).rejects.toMatchObject({ code: 'passkeyWrong' });
+
+    // Wrong account id -> rejects.
+    await expect(accountRootFromPasskey(apiWith({ accountId: 'acc-other' }), accountId, { credentialId: credId, prf })).rejects.toThrow();
   });
 });
 

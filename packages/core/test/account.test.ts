@@ -25,6 +25,8 @@ import {
   isAccountKitKey,
   newAccountKdf,
   accountPasskeySalt,
+  clearPasskeyRecords,
+  PASSKEY_KIND,
   newPairingKeys,
   newProviderFlow,
   openWithPasskey,
@@ -576,5 +578,172 @@ describe('Passhold’s key under a passkey', () => {
     await expect(openWithPasskey(box, randomBytes(32), id)).rejects.toMatchObject({ code: 'passkeyWrong' });
     await expect(openWithPasskey(box, answer, passkeyRecordId(Buffer.from(randomBytes(16)).toString('base64')))).rejects.toMatchObject({ code: 'passkeyWrong' });
     expect(JSON.stringify(box)).not.toContain(await exportDataKey(productKey));
+  });
+
+  it('tombstones live passhold.passkey records up to the cutoff, leaves newer wraps and newer conflicts alone, and resumes past 40 pages', async () => {
+    const productKey = await generateDataKey();
+    const id1 = passkeyRecordId(Buffer.from(randomBytes(16)).toString('base64'));
+    const id2 = passkeyRecordId(Buffer.from(randomBytes(16)).toString('base64'));
+    const idNew = passkeyRecordId(Buffer.from(randomBytes(16)).toString('base64'));
+    const box1 = await wrapForPasskey(productKey, randomBytes(32), id1);
+    const box2 = await wrapForPasskey(productKey, randomBytes(32), id2);
+    const boxNew = await wrapForPasskey(productKey, randomBytes(32), idNew);
+    const pushed: { records: { id: string; rev: number; deleted: boolean; box: unknown }[]; since: number }[] = [];
+
+    // Empty / non-passkey / already deleted -> no push, done immediately.
+    const noopCleared = await clearPasskeyRecords(
+      {
+        pull: async () => ({
+          records: [
+            { id: 'login-1', kind: 'passhold.login', serverRev: 1, rev: 1, deleted: false, updatedAt: 1, deviceId: 'd', box: box1 },
+            { id: id1, kind: PASSKEY_KIND, serverRev: 2, rev: 2, deleted: true, updatedAt: 2, deviceId: 'd', box: null },
+          ],
+          serverRev: 2,
+          hasMore: false,
+        }),
+        push: async (records, since) => {
+          pushed.push({ records, since });
+          return { accepted: [], conflicts: [] };
+        },
+      },
+      'dev-1',
+      { before: 5 },
+    );
+    expect(noopCleared).toEqual({ done: true, nextSince: 2 });
+    expect(pushed).toEqual([]);
+
+    // Cutoff = 5: id1 (rev 1, serverRev 1) and id2 (rev 4, serverRev 3) are eligible; idNew (serverRev 8 > 5) MUST be ignored.
+    // On conflict: if server returns id2 at serverRev 9 (> 5), another device re-enrolled it under the new key -> MUST leave it alone!
+    let pushCount = 0;
+    const cleared = await clearPasskeyRecords(
+      {
+        pull: async (since) => {
+          if (since === 0) {
+            return {
+              records: [
+                { id: id1, kind: PASSKEY_KIND, serverRev: 1, rev: 1, deleted: false, updatedAt: 1, deviceId: 'a', box: box1 },
+                { id: 'login-2', kind: 'passhold.login', serverRev: 2, rev: 1, deleted: false, updatedAt: 1, deviceId: 'a', box: box1 },
+              ],
+              serverRev: 2,
+              hasMore: true,
+            };
+          }
+          return {
+            records: [
+              { id: id2, kind: PASSKEY_KIND, serverRev: 3, rev: 4, deleted: false, updatedAt: 2, deviceId: 'b', box: box2 },
+              { id: idNew, kind: PASSKEY_KIND, serverRev: 8, rev: 1, deleted: false, updatedAt: 3, deviceId: 'c', box: boxNew },
+            ],
+            serverRev: 8,
+            hasMore: false,
+          };
+        },
+        push: async (records, since) => {
+          pushCount++;
+          pushed.push({ records, since });
+          if (pushCount === 1) {
+            return {
+              accepted: [{ id: id1, rev: 2 }],
+              // id2 was re-enrolled under the new key at serverRev 9 (> before=5): MUST NOT be retried/deleted!
+              conflicts: [{ id: id2, kind: PASSKEY_KIND, serverRev: 9, rev: 5, deleted: false, updatedAt: 4, deviceId: 'b', box: box2 }],
+            };
+          }
+          return { accepted: records.map((r) => ({ id: r.id, rev: r.rev })), conflicts: [] };
+        },
+      },
+      'dev-1',
+      { before: 5 },
+    );
+    expect(cleared).toEqual({ done: true, nextSince: 8 });
+    // Only 1 push: idNew was skipped during pull, and id2's newer conflict (> cutoff) was left alone without retrying.
+    expect(pushed).toHaveLength(1);
+    expect(pushed[0]!.records.map((r) => ({ id: r.id, rev: r.rev, deleted: r.deleted, box: r.box }))).toEqual([
+      { id: id1, rev: 2, deleted: true, box: null },
+      { id: id2, rev: 5, deleted: true, box: null },
+    ]);
+
+    // Older conflict (serverRev <= before) IS retried and tombstoned.
+    const olderPushed: { id: string; rev: number }[][] = [];
+    let olderTries = 0;
+    const olderRetry = await clearPasskeyRecords(
+      {
+        pull: async () => ({
+          records: [{ id: id2, kind: PASSKEY_KIND, serverRev: 3, rev: 4, deleted: false, updatedAt: 2, deviceId: 'b', box: box2 }],
+          serverRev: 5,
+          hasMore: false,
+        }),
+        push: async (records) => {
+          olderTries++;
+          olderPushed.push(records.map((r) => ({ id: r.id, rev: r.rev })));
+          if (olderTries === 1) {
+            return {
+              accepted: [],
+              conflicts: [{ id: id2, kind: PASSKEY_KIND, serverRev: 4, rev: 6, deleted: false, updatedAt: 3, deviceId: 'b', box: box2 }],
+            };
+          }
+          return { accepted: records.map((r) => ({ id: r.id, rev: r.rev })), conflicts: [] };
+        },
+      },
+      'dev-1',
+      { before: 5 },
+    );
+    expect(olderRetry).toEqual({ done: true, nextSince: 5 });
+    expect(olderPushed).toEqual([[{ id: id2, rev: 5 }], [{ id: id2, rev: 7 }]]);
+
+    // More than 40 pages: first call stops at page 40 and returns nextSince=40; second call resumes at since=40 and clears page 43.
+    const pulledSince: number[] = [];
+    const pagedDeleted: string[] = [];
+    const pagedStore = {
+      pull: async (since: number) => {
+        pulledSince.push(since);
+        const page = since + 1;
+        return {
+          records:
+            page === 43
+              ? [{ id: id1, kind: PASSKEY_KIND, serverRev: 43, rev: 1, deleted: false, updatedAt: 1, deviceId: 'a', box: box1 }]
+              : [{ id: `login-${page}`, kind: 'passhold.login' as const, serverRev: page, rev: 1, deleted: false, updatedAt: 1, deviceId: 'a', box: box1 }],
+          serverRev: page,
+          hasMore: page < 45,
+        };
+      },
+      push: async (records: { id: string; rev: number }[]) => {
+        pagedDeleted.push(...records.map((r) => r.id));
+        return { accepted: records.map((r) => ({ id: r.id, rev: r.rev })), conflicts: [] };
+      },
+    };
+    const pass1 = await clearPasskeyRecords(pagedStore, 'dev-1', { before: 45, since: 0 });
+    expect(pass1).toEqual({ done: false, nextSince: 40 });
+    expect(pagedDeleted).toEqual([]);
+    const pass2 = await clearPasskeyRecords(pagedStore, 'dev-1', { before: 45, since: pass1.nextSince });
+    expect(pass2).toEqual({ done: true, nextSince: 45 });
+    expect(pulledSince[40]).toBe(40);
+    expect(pagedDeleted).toEqual([id1]);
+
+    // 150 stale passkey records are tombstoned in batches of at most 100 per push (staying under server's 500 cap).
+    const manyRecords = Array.from({ length: 150 }, (_, index) => {
+      const id = passkeyRecordId(Buffer.from(randomBytes(16)).toString('base64'));
+      return { id, kind: PASSKEY_KIND, serverRev: index + 1, rev: 1, deleted: false, updatedAt: 1, deviceId: 'old', box: box1 };
+    });
+    const batchSizes: number[] = [];
+    const clearedIds = new Set<string>();
+    const batched = await clearPasskeyRecords(
+      {
+        pull: async () => ({ records: manyRecords, serverRev: 150, hasMore: false }),
+        push: async (records) => {
+          if (records.length > 100) throw new Error(`batch too large: ${records.length}`);
+          batchSizes.push(records.length);
+          for (const rec of records) {
+            expect(rec.deleted).toBe(true);
+            expect(rec.box).toBeNull();
+            clearedIds.add(rec.id);
+          }
+          return { accepted: records.map((r) => ({ id: r.id, rev: r.rev })), conflicts: [] };
+        },
+      },
+      'dev-1',
+      { before: 150 },
+    );
+    expect(batched).toEqual({ done: true, nextSince: 150 });
+    expect(batchSizes).toEqual([100, 50]);
+    expect(clearedIds.size).toBe(150);
   });
 });

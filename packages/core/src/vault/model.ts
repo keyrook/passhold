@@ -373,6 +373,11 @@ export interface AccountLink {
   previousKey: string | null;
   /** The generation of `previousKey`, kept alongside it so agents can move to Passhold's new key (`moveAgentsToNewKey`). */
   previousKeyGeneration?: number;
+  /**
+   * True only when `previousKey` was a key this device vouched for (from a key replacement,
+   * never from "Secure"): families and agents never trust or move keys from an unvouched previous key.
+   */
+  previousKeyVouched?: boolean;
   /** True while agents are still under `previousKey` and waiting to move or start afresh; keeps `previousKey` until settled. */
   agentsMovePending?: boolean;
   /**
@@ -454,6 +459,18 @@ export interface AccountLink {
    * the old shared key, to be taken down once signed in again.
    */
   passkey: string | null;
+  /**
+   * This vault previously had a Passhold passkey for new computers, and a key
+   * change cleared it: shown as a reminder to turn it on again until re-enrolled
+   * or dismissed.
+   */
+  passkeyReset?: boolean;
+  /**
+   * A key replacement or "Secure" happened here at `before` (`serverRev`), and
+   * stale `passhold.passkey` records up through `before` are being tombstoned
+   * starting from `since` until complete.
+   */
+  passkeyClear?: { before: number; since: number };
   /**
    * The plan the account's server last named (`GET /account/billing`, read as
    * Passhold syncs): kept, so that a server that cannot be asked takes away

@@ -212,8 +212,8 @@ function SignInFirst({
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <ProviderButtons />
             <AccountPasskeyButton join onIn={onPasskeyIn} />
+            <ProviderButtons />
           </div>
           <Or />
           <form onSubmit={submit} className="flex flex-col gap-3">

@@ -204,13 +204,14 @@ export async function syncOwnRecords(
     // only after a complete pull (an incomplete pull may have skipped records still under `previous`)
     // and unless agents still need it to move (`moveAgentsToNewKey`).
     const dropPrevious = !incomplete && Boolean(account.previousKey) && allSent(merged.known) && account.agentsMovePending !== true;
-    const { previousKeyGeneration: prevGen, ...restAccount } = account;
+    const { previousKeyGeneration: prevGen, previousKeyVouched: prevVouched, ...restAccount } = account;
     const nextAccount: AccountLink = {
       ...restAccount,
       known: merged.known,
       lastSyncAt: Date.now(),
       previousKey: dropPrevious ? null : account.previousKey,
       ...(!dropPrevious && prevGen !== undefined ? { previousKeyGeneration: prevGen } : {}),
+      ...(!dropPrevious && prevVouched !== undefined ? { previousKeyVouched: prevVouched } : {}),
     };
     return { data: { ...merged.data, account: nextAccount }, value: undefined };
   });

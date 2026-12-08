@@ -1,6 +1,6 @@
 {
   "name": "@passhold/web",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "private": true,
   "type": "module",
   "description": "Passhold's web vault, at vault.keyrook.com: the vault in any browser, phones first.",

@@ -13,6 +13,7 @@ import {
   HttpSyncAdapter,
   namedClient,
   startRegistration,
+  turnOnAgents,
   type AccountKeysResponse,
   type Fetcher,
   type LoginResponse,
@@ -48,7 +49,7 @@ let browser: Fetcher;
 beforeAll(async () => {
   if (!existsSync(KIT)) return;
   const kit = (await import(/* @vite-ignore */ KIT)) as Kit;
-  running = await kit.startServer({ products: { passhold: [EXTENSION] }, nativeProducts: ['passhold'], personalPlan: 'paid' });
+  running = await kit.startServer({ products: { passhold: [EXTENSION] }, nativeProducts: ['passhold'], personalPlan: 'paid', agents: true });
   browser = namedClient(running.fetcherFrom(EXTENSION), 'passhold/0.9.0');
 }, 60_000);
 afterAll(async () => running?.close());
@@ -221,5 +222,103 @@ describe.skipIf(!existsSync(KIT))('Passhold for desktop’s key, on disk and on 
     expect(afterRestart.log.filter((line) => line === 'PUT /account/keys/binding')).toEqual([]);
     expect(await afterRestart.status()).toMatchObject({ state: 'unlocked', account: { key: 'replace' } });
     expect(await afterRestart.refused({ type: 'vault/mutate', mutation: { op: 'login/add', draft: { title: 'Blocked', username: 'u', password: 'p', urls: [], notes: '' } } })).toBe('error.keyReplaceDue');
+  });
+
+  it('never treats a pre-Secure unvouched previousKey as vouched after restarting from disk', async () => {
+    const owner = await account('desktop-secure-prev@example.test');
+    // Turn on agents under Gen 1 (simulating an authority sealed under an unvouched key before Secure).
+    await turnOnAgents(connect(browser, owner.made.session), owner.made.productKey);
+
+    const disk = { text: null as string | null };
+    let blockPush = false;
+    const make = (bend: Bend | null = null) => {
+      const log: string[] = [];
+      const fetcher: Fetcher = namedClient(async (input, init) => {
+        const path = String(input).split('?')[0]!;
+        const method = init?.method ?? 'GET';
+        log.push(`${method} ${path}`);
+        if (blockPush && method === 'POST' && path.endsWith('/sync')) {
+          return new Response(JSON.stringify({ error: 'unavailable', message: 'held' }), { status: 503, headers: { 'content-type': 'application/json' } });
+        }
+        const answer = await running.fetcher(input, init);
+        if (!bend || method !== 'GET' || !path.endsWith('/account/keys') || !answer.ok) return answer;
+        return new Response(JSON.stringify(await bend((await answer.json()) as AccountKeysResponse)), { status: answer.status, headers: { 'content-type': 'application/json' } });
+      }, 'passhold-macos/0.1.0');
+      const vault = new DesktopVault(
+        { baseUrl: '', fetcher, deviceName: 'Passhold on macOS · test', emit: (msg) => void vault.heard(msg) },
+        {
+          async call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+            if (command === 'vault_read') return disk.text as T;
+            if (command === 'vault_write') {
+              disk.text = String(args?.text ?? '');
+              return undefined as T;
+            }
+            if (command === 'vault_forget') {
+              disk.text = null;
+              return undefined as T;
+            }
+            if (command === 'touch_available' || command === 'hello_available') return false as T;
+            throw new Error(`unexpected desktop command: ${command}`);
+          },
+        },
+      );
+      const ask = async <T,>(request: Parameters<typeof vault.handle>[0]): Promise<T> => {
+        const envelope = await vault.answer(request as never);
+        if (!envelope.ok) throw Object.assign(new Error(envelope.error), { key: envelope.key });
+        return envelope.value as T;
+      };
+      const refused = async (request: Parameters<typeof vault.handle>[0]): Promise<string | undefined> => {
+        const envelope = await vault.answer(request as never);
+        if (envelope.ok) throw new Error(`${(request as DesktopRequest).type} was not refused`);
+        return envelope.key;
+      };
+      return { vault, ask, refused, log };
+    };
+
+    const first = make(stripped);
+    await first.ask({ type: 'web/signIn', email: owner.email, password: PASSWORD });
+    // Secure the unbound key while POST /sync is blocked so previousKey stays persisted on disk.
+    blockPush = true;
+    await first.ask({ type: 'key/secure', password: PASSWORD, andEnd: true }).catch(() => undefined);
+    await first.ask({ type: 'desktop/settle' });
+    const saved = await unlockVault((JSON.parse(disk.text!) as Kept).vault, PASSWORD);
+    expect(saved.data.account?.previousKey).not.toBeNull();
+    expect(saved.data.account?.previousKeyVouched).toBe(false);
+
+    // Restart Desktop from disk while Gen-1 agent authority still sits on the server:
+    // MUST NOT treat pre-Secure previousKey as vouched, MUST NOT offer or perform agents/move!
+    const restarted = make(null);
+    await restarted.ask({ type: 'web/unlock', password: PASSWORD });
+    expect(await restarted.ask({ type: 'agents/view' })).toMatchObject({ status: 'key-replaced', hasPreviousKey: false });
+    expect(await restarted.refused({ type: 'agents/move' })).toBe('error.agentNoMove');
+
+    // Legacy 0.8.2 link (missing `previousKeyVouched`):
+    // 1) WITHOUT `agentsMovePending` -> still fails closed (unvouched).
+    const parsedDisk = JSON.parse(disk.text!) as Kept;
+    const { previousKeyVouched: _dropVouched, ...legacyNoPending } = saved.data.account!;
+    void _dropVouched;
+    const legacyNoPendingVault = await sealVault(parsedDisk.vault, saved.dataKey, {
+      ...saved.data,
+      account: { ...legacyNoPending, previousKeyGeneration: 1 },
+    });
+    const noPendingDisk = { text: JSON.stringify({ ...parsedDisk, vault: legacyNoPendingVault } satisfies Kept) };
+    const noPendingApp = make(null);
+    // Point vault_read to noPendingDisk by using makeDesktop-like wrapper through shared disk.
+    disk.text = noPendingDisk.text;
+    await noPendingApp.ask({ type: 'web/unlock', password: PASSWORD });
+    expect(await noPendingApp.ask({ type: 'agents/view' })).toMatchObject({ status: 'key-replaced', hasPreviousKey: false });
+    expect(await noPendingApp.refused({ type: 'agents/move' })).toBe('error.agentNoMove');
+
+    // 2) WITH `agentsMovePending: true` (interrupted 0.8.2 vouched key replacement) -> agents/move STILL works!
+    const legacyPendingVault = await sealVault(parsedDisk.vault, saved.dataKey, {
+      ...saved.data,
+      account: { ...legacyNoPending, previousKeyGeneration: 1, agentsMovePending: true },
+    });
+    disk.text = JSON.stringify({ ...parsedDisk, vault: legacyPendingVault } satisfies Kept);
+    const pendingApp = make(null);
+    await pendingApp.ask({ type: 'web/unlock', password: PASSWORD });
+    expect(await pendingApp.ask({ type: 'agents/view' })).toMatchObject({ status: 'key-replaced', hasPreviousKey: true });
+    expect(await pendingApp.ask({ type: 'agents/move' })).toMatchObject({ status: 'open' });
+    blockPush = false;
   });
 });

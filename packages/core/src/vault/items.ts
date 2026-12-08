@@ -252,6 +252,7 @@ function cleanAccount(value: unknown): AccountLink | null {
     ...(previousKey && Number.isSafeInteger(raw.previousKeyGeneration) && (raw.previousKeyGeneration as number) >= 1
       ? { previousKeyGeneration: raw.previousKeyGeneration as number }
       : {}),
+    ...(previousKey && typeof raw.previousKeyVouched === 'boolean' ? { previousKeyVouched: raw.previousKeyVouched } : {}),
     ...(keyed && raw.agentsMovePending === true ? { agentsMovePending: true } : {}),
     ...(agents ? { agents } : {}),
     root: keyed ? short(raw.root, 128) : null,
@@ -274,6 +275,8 @@ function cleanAccount(value: unknown): AccountLink | null {
     // As stored; a link from before it was kept says only its provider, which then meant no password.
     passwordless: typeof raw.passwordless === 'boolean' ? raw.passwordless : raw.provider === 'google' || raw.provider === 'github',
     passkey: short(raw.passkey, 512),
+    ...(keyed && raw.passkeyReset === true ? { passkeyReset: true } : {}),
+    ...(keyed ? cleanPasskeyClear(raw.passkeyClear) : {}),
     ...(keyed && raw.plan !== undefined ? { plan: readPlan(raw.plan) } : {}),
     ...(keyed && typeof raw.plansOffered === 'boolean' ? { plansOffered: raw.plansOffered } : {}),
     ...(keyed && typeof raw.sendOffered === 'boolean' ? { sendOffered: raw.sendOffered } : {}),
@@ -288,6 +291,14 @@ function cleanAccount(value: unknown): AccountLink | null {
  * growing without one; past it, the oldest roots are the ones forgotten.
  */
 const ROOTS_LEFT_KEPT = 256;
+
+function cleanPasskeyClear(value: unknown): { passkeyClear?: { before: number; since: number } } {
+  if (typeof value !== 'object' || value === null) return {};
+  const raw = value as Record<string, unknown>;
+  if (!Number.isSafeInteger(raw.before) || (raw.before as number) < 1) return {};
+  const since = Number.isSafeInteger(raw.since) && (raw.since as number) >= 0 ? (raw.since as number) : 0;
+  return { passkeyClear: { before: raw.before as number, since } };
+}
 
 /** The roots a link moved off, as stored: each a public half, none twice, oldest first. None at all for a link that never moved. */
 function rootsLeftOf(value: unknown): { rootsLeft?: string[] } {
