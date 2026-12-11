@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Klucz dostępu Twojego konta Keyrook otwiera teraz sejf na nowym urządzeniu, od razu gotowy do edycji, bez hasła i klucza odzyskiwania. Możesz nim też zabezpieczyć sejf lub utworzyć nowy klucz, gdy konto o to poprosi.",
-  "android": "Klucz dostępu Twojego konta Keyrook otwiera teraz sejf na nowym urządzeniu, od razu gotowy do edycji, bez hasła i klucza odzyskiwania."
+  "release": "0.8.4",
+  "extension": "Dostęp awaryjny w Passhold jest bezpieczniejszy: zaufany kontakt otrzymuje teraz tylko klucz, który odczytuje Twój sejf, nigdy klucza do Twojego konta Keyrook. Może też otwierać pliki dołączone do Twoich elementów, tylko do odczytu.",
+  "android": "Passhold korzysta teraz z najnowszych aktualizacji zabezpieczeń Twojego konta Keyrook."
 }

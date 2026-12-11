@@ -1,6 +1,6 @@
 {
   "name": "@passhold/desktop",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": true,
   "type": "module",
   "description": "Passhold for macOS, Windows and Linux: the web vault's window in an app of its own.",

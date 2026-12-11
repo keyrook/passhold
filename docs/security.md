@@ -1182,15 +1182,28 @@ either way (`e2e/paid.spec.ts`, a server that sells no plans yet).
   records are never sent up (`e2e/family.spec.ts`). A record not signed by
   someone who may edit it does not open, and shows as an item that does not.
 - **Emergency access.** Passhold makes its own box of the account's contact
-  key as it syncs, and hands its key over only to a contact whose key was
-  compared here, on both screens. A key the server swaps in after that is a
-  code to compare again, and nothing is sealed to it (`paid.test.ts`). The
-  contact reads the grantor's vault, once access opens, read only, with a key
-  the account's code draws from the grantor's and keeps from Passhold —
-  every kind of item, never a passkey's private key, and none of the
-  versions or files that would be asked of the contact's own vault.
-  Settings shows emergency access as the last sync saw it, so opening it asks
-  the server nothing.
+  key as it syncs, and hands over only to a contact whose key was compared
+  here, on both screens. A key the server swaps in after that is a code to
+  compare again, and nothing is sealed to it (`paid.test.ts`). What it hands
+  over is never Passhold's key, which also opens the account's contact key,
+  pins, a family's and a link's keys: it is the key Passhold's records are
+  sealed under, drawn from Passhold's key one way (HKDF), by the account's
+  code (keyrook-account's design of emergency access, *A key that only reads*). One for
+  the key's generation now and, while this browser still moves records off a
+  key it replaced, one for that key's too, so a contact reads the whole vault
+  through a replacement; a deletion left under the key before is not seen.
+  Nothing is handed over from, or read with, a key this browser does not
+  vouch for or must replace. The contact reads the grantor's vault, once
+  access opens, read only, with a key that only decrypts and never leaves
+  the service worker — every kind of item as it is kept, never a passkey's
+  private key, nor the versions a page would ask of the contact's own vault.
+  Files show too, read only: a page is handed a file's key only for the one
+  it opens, from a record of the grantor's the worker opened, and fetches it
+  through the grant (`downloadEmergencyFile`'s address). Each claim is tried
+  by a server that hands the box over as another generation, by keys left
+  unvouched, and by a key that opens Passhold's records and nothing else
+  (`paid.test.ts`, `e2e/paid.spec.ts`). Settings shows emergency access as
+  the last sync saw it, so opening it asks the server nothing.
 - **Files kept with an item** (`packages/core/src/account/files.ts` and
   `vault/attachments.ts`).
   A file is sealed on the device that adds it, by the account's own flow,

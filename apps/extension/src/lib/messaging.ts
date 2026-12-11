@@ -583,6 +583,8 @@ export type Request =
   | { type: 'emergency/trust'; grantId: string }
   /** A grantor's vault, once access opened: to read only. */
   | { type: 'emergency/read'; grantId: string }
+  /** One of a grantor's files, as `files/open` is for this vault's own: read only. */
+  | { type: 'emergency/file'; grantId: string; itemId: string; fileId: string }
   /**
    * A file added to an item, as the page that read it moves the bytes: room
    * for it in the account, sealed `size` bytes under the id the account's
@@ -792,18 +794,19 @@ export interface OpenedFile {
   file: Attachment;
 }
 
-/**
- * A grantor's vault as their emergency contact reads it: every live item of
- * every kind, read only — without a passkey's private key, which never
- * reaches a page, or the versions and files that would be asked of this
- * account's own vault.
- */
 /** The email alias services a vault holds keys for: which, never the keys. `last`: the one asked for an alias last, to offer first. */
 export interface AliasView {
   keys: AliasProviderId[];
   last: AliasProviderId | null;
 }
 
+/**
+ * A grantor's vault as their emergency contact reads it: every live item of
+ * every kind, read only — without a passkey's private key, which never
+ * reaches a page, or the versions that would be asked of this account's own
+ * vault. Its files are named without their keys: each is opened through
+ * `emergency/file`.
+ */
 export type EmergencyRead =
   | { status: 'compare' | 'nothing' }
   | { status: 'open'; items: LoginItem[]; wallet: WalletItem[] };
@@ -842,7 +845,7 @@ export type ResponseFor<R extends Request> = R extends {
                   ? SendView
                 : R extends { type: 'files/begin' }
                   ? { url: string; expiresAt: number }
-                : R extends { type: 'files/open' }
+                : R extends { type: 'files/open' | 'emergency/file' }
                   ? OpenedFile
                 : R extends { type: 'checkup/breach' }
                   ? { exposed: { id: string; count: number }[] }

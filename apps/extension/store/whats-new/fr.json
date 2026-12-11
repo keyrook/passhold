@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "La clé d’accès de votre compte Keyrook ouvre désormais votre coffre sur un nouvel appareil, prêt à être modifié, sans mot de passe ni clé de récupération. Elle permet aussi de sécuriser votre coffre ou de créer une nouvelle clé quand votre compte le demande.",
-  "android": "La clé d’accès de votre compte Keyrook ouvre désormais votre coffre sur un nouvel appareil, prêt à être modifié, sans mot de passe ni clé de récupération."
+  "release": "0.8.4",
+  "extension": "L’accès d’urgence de Passhold est plus sûr : un contact de confiance reçoit désormais seulement une clé qui lit votre coffre, jamais la clé de votre compte Keyrook. Il peut aussi ouvrir les fichiers joints à vos éléments, en lecture seule.",
+  "android": "Passhold suit désormais les dernières mises à jour de sécurité de votre compte Keyrook."
 }

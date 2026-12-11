@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Cheia de acces a contului dvs. Keyrook deschide acum seiful pe un dispozitiv nou, gata de editat, fără parolă sau cheie de recuperare. Cu ea puteți și securiza seiful sau crea o cheie nouă când contul v-o cere.",
-  "android": "Cheia de acces a contului dvs. Keyrook deschide acum seiful pe un dispozitiv nou, gata de editat, fără parolă sau cheie de recuperare."
+  "release": "0.8.4",
+  "extension": "Accesul de urgență din Passhold este mai sigur: un contact de încredere primește acum doar o cheie care îți citește seiful, niciodată cheia contului tău Keyrook. Poate deschide și fișierele atașate elementelor tale, doar pentru citire.",
+  "android": "Passhold urmează acum cele mai noi actualizări de securitate ale contului tău Keyrook."
 }

@@ -1,5 +1,13 @@
 # Passhold for desktop: changes
 
+## 0.1.3
+
+- **An emergency contact keeps working through a key change.** When
+  Passhold's key is replaced on this computer, your Keyrook account's
+  emergency contact key moves to the new key with it, so a contact you named
+  before can still be compared and trusted.
+- **The web vault's screens and worker as Web Vault 0.2.9 has them.**
+
 ## 0.1.2
 
 - **Only a key this computer vouched for moves your agents.** When

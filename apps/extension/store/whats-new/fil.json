@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Binubuksan na ng passkey ng iyong Keyrook account ang vault mo sa bagong device, handang i-edit, nang walang password o recovery key. Magagamit din ito para i-secure ang vault mo, o gumawa ng bagong key kapag hiniling ng account mo.",
-  "android": "Binubuksan na ng passkey ng iyong Keyrook account ang vault mo sa bagong device, handang i-edit, nang walang password o recovery key."
+  "release": "0.8.4",
+  "extension": "Mas ligtas na ang emergency access sa Passhold: ang contact na pinagkakatiwalaan mo ay tumatanggap na lang ng susi na nagbabasa ng iyong vault, hindi kailanman ang susi ng iyong Keyrook account. Mabubuksan din nila ang mga file sa iyong mga item, pagbasa lamang.",
+  "android": "Sinusunod na ngayon ng Passhold ang pinakabagong mga update sa seguridad ng iyong Keyrook account."
 }

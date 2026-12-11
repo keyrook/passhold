@@ -14,9 +14,11 @@ import { Button, Callout, Spinner } from './primitives.js';
  * which keeps them. `organiser`: of the shared vault shown, or the vault's own
  * is — only an organiser deletes what a family keeps. `settings`: the
  * settings tab, where a file is chosen; the popup sends its owner there, as
- * a popup closes when a file chooser opens over it.
+ * a popup closes when a file chooser opens over it. `grantId`: the vault of
+ * someone who named this account their emergency contact, whose files open
+ * through that grant and nothing else.
  */
-export const FilesContext = createContext({ linked: false, organiser: true, settings: false });
+export const FilesContext = createContext<{ linked: boolean; organiser: boolean; settings: boolean; grantId?: string }>({ linked: false, organiser: true, settings: false });
 
 type Shown = { id: string; as: 'picture' | 'text'; content: string };
 
@@ -30,7 +32,7 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
   const plan = usePlan();
   const viewOnly = useContext(ViewOnlyContext);
   const place = useContext(PlaceContext);
-  const { linked, organiser, settings } = useContext(FilesContext);
+  const { linked, organiser, settings, grantId } = useContext(FilesContext);
   const change = useChange();
   const chooser = useRef<HTMLInputElement>(null);
   const [working, setWorking] = useState<{ id: string; text: string } | null>(null);
@@ -54,7 +56,7 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
   const look = (file: Attachment) => {
     if (shown?.id === file.id) return setShown(null);
     busy(file.id, t('files.opening', { name: file.name }), async () => {
-      const { bytes } = await openAttachment(item.id, place, file.id);
+      const { bytes } = await openAttachment(item.id, place, file.id, grantId);
       const as = shownAs(file);
       if (as === 'picture') setShown({ id: file.id, as, content: pictureSource(file, bytes) });
       else if (as === 'text') setShown({ id: file.id, as, content: new TextDecoder().decode(bytes) });
@@ -63,7 +65,7 @@ export function Files({ item }: { item: LoginItem | WalletItem }) {
 
   const download = (file: Attachment) =>
     busy(file.id, t('files.opening', { name: file.name }), async () => {
-      const { bytes } = await openAttachment(item.id, place, file.id);
+      const { bytes } = await openAttachment(item.id, place, file.id, grantId);
       saveFile(file, bytes);
     });
 

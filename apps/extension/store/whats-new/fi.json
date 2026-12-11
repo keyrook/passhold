@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Keyrook-tilisi avainkoodi avaa nyt holvisi uudella laitteella heti muokattavaksi, ilman salasanaa tai palautusavainta. Sillä voi myös suojata holvin tai luoda uuden avaimen, kun tili pyytää sitä.",
-  "android": "Keyrook-tilisi avainkoodi avaa nyt holvisi uudella laitteella heti muokattavaksi, ilman salasanaa tai palautusavainta."
+  "release": "0.8.4",
+  "extension": "Passholdin hätäkäyttö on turvallisempaa: luotettu yhteyshenkilö saa nyt vain avaimen, jolla holvisi luetaan, ei koskaan Keyrook-tilisi avainta. Hän voi myös avata kohteisiisi liitetyt tiedostot, vain luettavaksi.",
+  "android": "Passhold seuraa nyt Keyrook-tilisi uusimpia tietoturvapäivityksiä."
 }

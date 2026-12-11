@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Kunci laluan akaun Keyrook anda kini membuka peti besi anda pada peranti baharu, sedia untuk disunting, tanpa kata laluan atau kunci pemulihan. Ia juga boleh melindungi peti besi anda, atau mencipta kunci baharu apabila akaun anda memintanya.",
-  "android": "Kunci laluan akaun Keyrook anda kini membuka peti besi anda pada peranti baharu, sedia untuk disunting, tanpa kata laluan atau kunci pemulihan."
+  "release": "0.8.4",
+  "extension": "Akses kecemasan dalam Passhold lebih selamat: kenalan yang anda percayai kini hanya menerima kunci untuk membaca peti besi anda, bukan kunci akaun Keyrook anda. Mereka juga boleh membuka fail pada item anda, untuk dibaca sahaja.",
+  "android": "Passhold kini mengikut kemas kini keselamatan terbaharu akaun Keyrook anda."
 }

@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "A chave de acesso da sua conta Keyrook agora abre seu cofre em um novo dispositivo, pronto para editar, sem sua senha ou chave de recuperação. Ela também protege seu cofre ou cria uma nova chave quando sua conta pedir.",
-  "android": "A chave de acesso da sua conta Keyrook agora abre seu cofre em um novo dispositivo, pronto para editar, sem sua senha ou chave de recuperação."
+  "release": "0.8.4",
+  "extension": "O acesso de emergência do Passhold está mais seguro: um contato de confiança agora recebe só uma chave que lê seu cofre, nunca a chave da sua conta Keyrook. Ele também pode abrir os arquivos dos seus itens, apenas para leitura.",
+  "android": "O Passhold agora acompanha as atualizações de segurança mais recentes da sua conta Keyrook."
 }

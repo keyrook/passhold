@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Ufunguo wa siri wa akaunti yako ya Keyrook sasa unafungua hifadhi yako kwenye kifaa kipya, tayari kuhaririwa, bila nenosiri wala ufunguo wa urejeshaji. Unaweza pia kulinda hifadhi yako, au kuunda ufunguo mpya akaunti yako inapouomba.",
-  "android": "Ufunguo wa siri wa akaunti yako ya Keyrook sasa unafungua hifadhi yako kwenye kifaa kipya, tayari kuhaririwa, bila nenosiri wala ufunguo wa urejeshaji."
+  "release": "0.8.4",
+  "extension": "Ufikiaji wa dharura katika Passhold ni salama zaidi: mwasiliani unayemwamini sasa anapokea ufunguo wa kusoma hifadhi yako tu, kamwe si ufunguo wa akaunti yako ya Keyrook. Anaweza pia kufungua faili za vipengee vyako, kwa kusoma tu.",
+  "android": "Passhold sasa inafuata masasisho ya hivi karibuni ya usalama ya akaunti yako ya Keyrook."
 }

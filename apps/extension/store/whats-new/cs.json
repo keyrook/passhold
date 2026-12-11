@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Přístupový klíč vašeho účtu Keyrook nyní otevře trezor na novém zařízení, hned připravený k úpravám, bez hesla či klíče pro obnovení. Můžete jím také zabezpečit trezor nebo vytvořit nový klíč, když o to účet požádá.",
-  "android": "Přístupový klíč vašeho účtu Keyrook nyní otevře trezor na novém zařízení, hned připravený k úpravám, bez hesla či klíče pro obnovení."
+  "release": "0.8.4",
+  "extension": "Nouzový přístup v Passhold je bezpečnější: důvěryhodný kontakt nyní dostane jen klíč, který čte váš trezor, nikdy klíč k vašemu účtu Keyrook. Může také otevřít soubory u vašich položek, pouze ke čtení.",
+  "android": "Passhold nyní využívá nejnovější bezpečnostní aktualizace vašeho účtu Keyrook."
 }

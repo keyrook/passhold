@@ -12,9 +12,12 @@ import {
   consoleLinkProducts,
   consoleSignIn,
   createAccount,
+  checkRecoveryKey,
   createSend,
+  downloadEmergencyFile,
   HttpSyncAdapter,
   login,
+  nameEmergencyContact,
   namedClient,
   newContactKey,
   openContactKey,
@@ -25,6 +28,7 @@ import {
   pullLink,
   readEmergencyVault,
   readSendLink,
+  replaceProductKey,
   startRegistration,
   type AccountServer,
   type Fetcher,
@@ -36,6 +40,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addLinkedCode,
   addLogin,
+  attachFile,
   base32Bytes,
   codeFitsLogin,
   emergencyView,
@@ -50,7 +55,9 @@ import {
   readLinkedCodes,
   readTotpSetup,
   recordsKey,
+  sealTombstone,
   showCode,
+  storeFile,
   totpCode,
   trustEmergency,
   websitesOf,
@@ -117,7 +124,7 @@ async function server(options: Record<string, unknown> = {}) {
     await running.resetMailLimits(email);
     await startRegistration('', email, fetcher);
     const made = await createAccount({ baseUrl: '', fetcher }, { email, code: running.codeFor(email)!, password: PASSWORD, product: PRODUCT, ...DEVICE });
-    return { api: connect(made.session), session: made.session, productKey: made.productKey, accountId: made.productKey.accountId };
+    return { api: connect(made.session), session: made.session, productKey: made.productKey, accountId: made.productKey.accountId, recoveryKey: made.recoveryKey };
   };
   /** Keyrook Authenticator on a phone, signed in with the same password: its own key. */
   const authenticator = async (email: string) => {
@@ -148,7 +155,26 @@ async function server(options: Record<string, unknown> = {}) {
     const plan = await planPush(data, {}, await recordsKey(productKey.key), DEVICE.deviceId);
     await api.push(plan.records);
   };
-  return { running, connect, signUp, authenticator, linkOnPage, send, watched };
+  /**
+   * `grantor` names `contact` their emergency contact for Passhold, as the
+   * account's flows do (the choice sealed under the grantor's contact key);
+   * the contact accepts, both compare the code, the contact asks and the wait
+   * is over. Nothing is handed over yet: that is the grantor's sync.
+   */
+  const openGrant = async (grantor: { api: HttpSyncAdapter; productKey: ProductKey }, contact: { api: HttpSyncAdapter; productKey: ProductKey }, email: string) => {
+    const opened = await openContactKey(grantor.api, grantor.productKey);
+    if ('status' in opened) throw new Error(opened.status);
+    const { grantId } = await nameEmergencyContact(grantor.api, opened, grantor.productKey, { email, waitDays: 1, products: [PRODUCT] });
+    await contact.api.acceptEmergency(grantId);
+    await emergencyView(contact.api, contact.productKey);
+    await emergencyView(grantor.api, grantor.productKey);
+    await trustEmergency(grantor.api, grantor.productKey, grantId);
+    await trustEmergency(contact.api, contact.productKey, grantId);
+    await contact.api.requestEmergency(grantId);
+    await running.sql.query('UPDATE emergency_contacts SET requested_at = $2 WHERE id = $1', [grantId, Date.now() - 2 * 86_400_000]);
+    return grantId;
+  };
+  return { running, connect, signUp, authenticator, linkOnPage, send, watched, openGrant };
 }
 
 const refusal = (promise: Promise<unknown>) => promise.then(() => null, (error: Error) => error.message);
@@ -301,8 +327,10 @@ describe.skipIf(!existsSync(KIT))('the paid plans, on the Keyrook account’s se
     const bob = await signUp('bob@example.test');
     await send(alice.api, alice.productKey, addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'bank-Secret-2!', urls: [], notes: '' }).data);
 
-    // Named on the account page, accepted there; each Passhold makes its contact key as it syncs.
-    await alice.api.nameEmergencyContact({ email: 'bob@example.test', waitDays: 1, products: [PRODUCT] });
+    // Named as the account's flows name someone, accepted on the account page; each Passhold makes its contact key as it syncs.
+    const named = await openContactKey(alice.api, alice.productKey);
+    if ('status' in named) throw new Error(named.status);
+    await nameEmergencyContact(alice.api, named, alice.productKey, { email: 'bob@example.test', waitDays: 1, products: [PRODUCT] });
     expect(await handOverEmergency(alice.api, alice.productKey)).toEqual({ handed: [], compare: [] });
     const grantId = (await bob.api.emergency()).namedMe[0]!.id;
     await bob.api.acceptEmergency(grantId);
@@ -335,6 +363,67 @@ describe.skipIf(!existsSync(KIT))('the paid plans, on the Keyrook account’s se
     if ('status' in contact) throw new Error(contact.status);
     const plain = await readEmergencyVault(bob.api, contact, bob.productKey, contact.state.namedMe[0]!);
     expect(plain.status === 'open' && (await crypto.subtle.exportKey('raw', plain.grantorKey).then(() => 'exported', () => 'held'))).toBe('held');
+    await running.close();
+  });
+
+  it('reads the grantor’s vault through a replacement of their key: records under the key before and the key now, and the files', async () => {
+    const { running, signUp, send, openGrant } = await server({ personalPlan: 'paid', files: true });
+    const alice = await signUp('alice@example.test');
+    const bob = await signUp('bob@example.test');
+    const carol = await signUp('carol@example.test');
+
+    // Bob is named, and the code compared, before the replacement: Alice's contact key and her pin of Bob's are
+    // sealed under her first key, and the replacement carries them to the new one.
+    const forBob = await openGrant(alice, bob, 'bob@example.test');
+    // Before the replacement: a login with a file, and a login deleted for good, both under the first key.
+    const passport = 'Passport P1234567, scanned';
+    const file = await storeFile(alice.api, { bytes: new TextEncoder().encode(passport), name: 'passport.txt', type: 'text/plain', place: null }, running.fetcher);
+    const old = addLogin(emptyData(), { title: 'Old bank', username: 'alice', password: 'old-Secret-1!', urls: [], notes: '' });
+    const gone = addLogin(old.data, { title: 'Gone', username: 'alice', password: 'gone-Secret-1!', urls: [], notes: '' });
+    const before = attachFile(gone.data, old.item.id, file);
+    const firstKey = await recordsKey(alice.productKey.key);
+    const sent = await planPush(before, {}, firstKey, 'a');
+    await alice.api.push(sent.records);
+    // Gone for good, the deletion sealed under the first key, which a device that never moved it leaves there.
+    await alice.api.push([
+      { id: gone.item.id, kind: sent.records.find((record) => record.id === gone.item.id)!.kind, serverRev: 0, rev: 2, deleted: true, updatedAt: Date.now(), deviceId: 'a', box: await sealTombstone(firstKey, sent.records.find((record) => record.id === gone.item.id)!.kind, gone.item.id, 2) },
+    ]);
+
+    // Replaced: a new login goes up under the new key, the old ones are still to move.
+    const root = await checkRecoveryKey(alice.api, alice.accountId, alice.recoveryKey);
+    const replaced = await replaceProductKey(alice.api, alice.productKey, root);
+    expect(replaced.productKey.keyGeneration).toBe(alice.productKey.keyGeneration + 1);
+    await send(alice.api, replaced.productKey, addLogin(emptyData(), { title: 'New bank', username: 'alice', password: 'new-Secret-2!', urls: [], notes: '' }).data);
+
+    // Bob: handed over while Alice's device still holds the key before, from the contact key and pin made under it.
+    // Carol: named after, by a device that no longer holds it.
+    const now = { api: alice.api, productKey: replaced.productKey };
+    const previous = { key: replaced.previousKey, generation: alice.productKey.keyGeneration };
+    expect(await handOverEmergency(alice.api, replaced.productKey, previous)).toEqual({ handed: [forBob], compare: [] });
+    const boxes = (await running.sql.query('SELECT generation FROM emergency_key_boxes WHERE grant_id = $1 ORDER BY generation', [forBob])) as { generation: number }[];
+    expect(boxes.map((box) => Number(box.generation))).toEqual([alice.productKey.keyGeneration, replaced.productKey.keyGeneration]);
+    // Each generation once: the next sync hands nothing over again.
+    expect(await handOverEmergency(alice.api, replaced.productKey, previous)).toEqual({ handed: [], compare: [] });
+
+    const read = await readEmergency(bob.api, bob.productKey, forBob);
+    if (read.status !== 'open') throw new Error(read.status);
+    expect(read.data.items.map((item) => [item.title, item.password]).sort()).toEqual([
+      ['New bank', 'new-Secret-2!'],
+      ['Old bank', 'old-Secret-1!'],
+    ]);
+    // The file, named in Alice's record with its key, opens for Bob through the grant, and only as it was sealed.
+    const named = read.data.items.find((item) => item.title === 'Old bank')!.attachments![0]!;
+    expect(named).toMatchObject({ id: file.id, name: 'passport.txt', size: passport.length });
+    expect(new TextDecoder().decode(await downloadEmergencyFile(bob.api, forBob, named, running.fetcher))).toBe(passport);
+    expect(await refusal(downloadEmergencyFile(bob.api, forBob, { ...named, key: file.key.replace(/^./, (c) => (c === 'A' ? 'B' : 'A')) }, running.fetcher))).toBeTruthy();
+
+    const forCarol = await openGrant(now, carol, 'carol@example.test');
+    expect(await handOverEmergency(alice.api, replaced.productKey)).toEqual({ handed: [forCarol], compare: [] });
+    const partly = await readEmergency(carol.api, carol.productKey, forCarol);
+    if (partly.status !== 'open') throw new Error(partly.status);
+    // Only what went up under the key now: why the key before is handed over while it is held.
+    expect(partly.data.items.map((item) => item.title)).toEqual(['New bank']);
+    expect(partly.skipped).toBeGreaterThan(0);
     await running.close();
   });
 
@@ -402,11 +491,78 @@ describe.skipIf(!existsSync(KIT))('the paid plans, against a server that is not 
     await running.close();
   });
 
+  it('hands a contact a key that opens Passhold’s records and nothing else of the grantor’s', async () => {
+    const { running, signUp, send, openGrant } = await server({ personalPlan: 'paid' });
+    const alice = await signUp('alice@example.test');
+    const bob = await signUp('bob@example.test');
+    await send(alice.api, alice.productKey, addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'bank-Secret-2!', urls: [], notes: '' }).data);
+    const grantId = await openGrant(alice, bob, 'bob@example.test');
+    await handOverEmergency(alice.api, alice.productKey);
+
+    const contact = await openContactKey(bob.api, bob.productKey);
+    if ('status' in contact) throw new Error(contact.status);
+    const read = await readEmergencyVault(bob.api, contact, bob.productKey, contact.state.namedMe.find((grant) => grant.id === grantId)!);
+    if (read.status !== 'open') throw new Error(read.status);
+    // It reads, and does no more: nothing Bob seals with it would pass as Alice's, and it never leaves his device.
+    expect(read.grantorKey.usages).toEqual(['decrypt']);
+    expect(read.grantorKey.extractable).toBe(false);
+    expect(await refusal(crypto.subtle.encrypt({ name: 'AES-GCM', iv: new Uint8Array(12) }, read.grantorKey, new Uint8Array(1)))).toBeTruthy();
+
+    // Whatever Alice's account seals under her product key itself — her contact key, pins, a family's or a link's
+    // keys — does not open with it. Sealed here as the account seals them, AES-GCM under that key.
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const underProductKey = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await crypto.subtle.importKey('raw', await crypto.subtle.exportKey('raw', alice.productKey.key), 'AES-GCM', false, ['encrypt']), new TextEncoder().encode('member key'));
+    expect(await refusal(crypto.subtle.decrypt({ name: 'AES-GCM', iv }, read.grantorKey, underProductKey))).toBeTruthy();
+    // And it is not her product key in another form: her records key, drawn from it, is what it decrypts.
+    const underRecords = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await recordsKey(alice.productKey.key), new TextEncoder().encode('a record'));
+    expect(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, read.grantorKey, underRecords))).toBe('a record');
+    // What the server holds for Bob is a box that holds 32 bytes, never Alice's product key.
+    const held = JSON.stringify(await running.sql.query('SELECT * FROM emergency_key_boxes'));
+    expect(held).not.toContain(Buffer.from(await crypto.subtle.exportKey('raw', alice.productKey.key)).toString('base64'));
+    await running.close();
+  });
+
+  it('reads nothing, and keeps nothing, with a key this device does not vouch for, and hands nothing over from one', async () => {
+    const { running, signUp, send, openGrant } = await server({ personalPlan: 'paid' });
+    const alice = await signUp('alice@example.test');
+    const bob = await signUp('bob@example.test');
+    await send(alice.api, alice.productKey, addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'bank-Secret-2!', urls: [], notes: '' }).data);
+    const grantId = await openGrant(alice, bob, 'bob@example.test');
+
+    // A key the server's box alone gave — one it may have chosen — or one to be replaced hands nothing over.
+    for (const productKey of [{ ...alice.productKey, vouched: false }, { ...alice.productKey, vouched: undefined }, { ...alice.productKey, mustReplace: true }]) {
+      expect(await handOverEmergency(alice.api, productKey as ProductKey)).toEqual({ handed: [], compare: [] });
+    }
+    expect(await running.sql.query('SELECT * FROM emergency_key_boxes')).toEqual([]);
+
+    await handOverEmergency(alice.api, alice.productKey);
+    for (const productKey of [{ ...bob.productKey, vouched: false }, { ...bob.productKey, vouched: undefined }, { ...bob.productKey, mustReplace: true }]) {
+      expect(await refusal(readEmergency(bob.api, productKey as ProductKey, grantId))).toBe('This key isn’t confirmed yet. Open it on a device where it is, or secure it here.');
+    }
+    expect((await readEmergency(bob.api, bob.productKey, grantId)).status).toBe('open');
+    await running.close();
+  });
+
+  it('opens no records key the server moved to another generation', async () => {
+    const { running, signUp, send, openGrant } = await server({ personalPlan: 'paid' });
+    const alice = await signUp('alice@example.test');
+    const bob = await signUp('bob@example.test');
+    await send(alice.api, alice.productKey, addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'bank-Secret-2!', urls: [], notes: '' }).data);
+    const grantId = await openGrant(alice, bob, 'bob@example.test');
+    await handOverEmergency(alice.api, alice.productKey);
+    // The box was sealed for generation 1; the server hands it over as generation 2.
+    await running.sql.query('UPDATE emergency_key_boxes SET generation = generation + 1 WHERE grant_id = $1', [grantId]);
+    expect(await readEmergency(bob.api, bob.productKey, grantId)).toEqual({ status: 'nothing' });
+    await running.close();
+  });
+
   it('compares the code again, and hands over nothing, when the server swaps a contact’s key after it was compared', async () => {
     const { running, signUp } = await server({ personalPlan: 'paid' });
     const alice = await signUp('alice@example.test');
     const bob = await signUp('bob@example.test');
-    await alice.api.nameEmergencyContact({ email: 'bob@example.test', waitDays: 1, products: [PRODUCT] });
+    const named = await openContactKey(alice.api, alice.productKey);
+    if ('status' in named) throw new Error(named.status);
+    await nameEmergencyContact(alice.api, named, alice.productKey, { email: 'bob@example.test', waitDays: 1, products: [PRODUCT] });
     await emergencyView(alice.api, alice.productKey);
     const grantId = (await bob.api.emergency()).namedMe[0]!.id;
     await bob.api.acceptEmergency(grantId);

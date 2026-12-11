@@ -110,7 +110,8 @@ const CARD = 'min-h-[440px]';
  * A grantor's vault, read only: everything that was handed over, every kind,
  * as they kept it — searched, opened and copied from as the vault's own is,
  * with nothing to change, move or delete, and nothing asked of this
- * account's own vault for it (its files and versions are not handed to a page).
+ * account's own vault for it. Its files open, to look at or save, through the
+ * grant; its versions are not handed to a page.
  */
 function GrantorVault({ entry, read, onBack }: { entry: EmergencyEntry; read: EmergencyRead; onBack: () => void }) {
   const t = useT();
@@ -130,7 +131,7 @@ function GrantorVault({ entry, read, onBack }: { entry: EmergencyEntry; read: Em
       <>
         <SubpageHeader title={title} description={t('emergency.readOnly')} onBack={back} />
         <ViewOnlyContext.Provider value>
-          <FilesContext.Provider value={{ linked: false, organiser: false, settings: true }}>
+          <FilesContext.Provider value={{ linked: false, organiser: false, settings: true, grantId: entry.id }}>
             <Section>
               {login && <ItemScreen item={login} data={data} className={CARD} onBack={back} onEdit={back} />}
               {card && <WalletItemScreen item={card} className={CARD} onBack={back} onEdit={back} />}

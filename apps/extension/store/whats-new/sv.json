@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Passkeyn för ditt Keyrook-konto öppnar nu ditt valv på en ny enhet, redo att redigeras, utan lösenord eller återställningsnyckel. Den kan också skydda ditt valv eller skapa en ny nyckel när ditt konto ber om det.",
-  "android": "Passkeyn för ditt Keyrook-konto öppnar nu ditt valv på en ny enhet, redo att redigeras, utan lösenord eller återställningsnyckel."
+  "release": "0.8.4",
+  "extension": "Nödåtkomst i Passhold är säkrare: en kontakt du litar på får nu bara en nyckel som läser ditt valv, aldrig nyckeln till ditt Keyrook-konto. Personen kan också öppna filerna i dina objekt, bara för läsning.",
+  "android": "Passhold följer nu de senaste säkerhetsuppdateringarna för ditt Keyrook-konto."
 }

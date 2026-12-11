@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Your Keyrook account passkey now opens your vault on a new device, ready to edit, without your password or recovery key. It can also secure your vault, or make a new key when your account asks for one.",
-  "android": "Your Keyrook account passkey now opens your vault on a new device, ready to edit, without your password or recovery key."
+  "release": "0.8.4",
+  "extension": "Emergency access in Passhold is safer: a contact you trust now receives only a key that reads your vault, never the key to your Keyrook account. They can also open the files kept with your items, read only.",
+  "android": "Passhold now follows the latest security updates to your Keyrook account."
 }

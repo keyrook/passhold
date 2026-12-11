@@ -25,6 +25,7 @@ import {
   PassholdError,
   withoutFileKeys,
   type Attachment,
+  attachmentsOf,
   judgeSentAddress,
   judgeSentCard,
   saveSent,
@@ -318,6 +319,7 @@ import {
   type KeySecureView,
   type SentView,
   type EmergencyRead,
+  type OpenedFile,
   type SyncResult,
   type RestoreResult,
   type SecurityKey,
@@ -1474,7 +1476,9 @@ async function besideTheVault(): Promise<void> {
         // Passhold's own box of the contact key, its key handed to each contact compared here, and what Settings shows.
         // Handed over only from a key this browser vouches for: one the server's box alone gave would go on as the account's.
         (async () => {
-          if (productKey.vouched && !productKey.mustReplace && replaceDueFor !== open?.data.account?.productKey) await handOverEmergency(api, productKey);
+          if (productKey.vouched && !productKey.mustReplace && replaceDueFor !== open?.data.account?.productKey) {
+            await handOverEmergency(api, productKey, await previousToHandOver(open?.data.account, productKey));
+          }
           await saveEmergency({ accountId: productKey.accountId, view: await emergencyView(api, productKey) });
         })(),
         // The plan the server names now, and whether it sells plans; one it cannot
@@ -4197,18 +4201,65 @@ async function deleteLeftFiles(api: HttpSyncAdapter): Promise<void> {
   }
 }
 
+/**
+ * The key Passhold's replaced, for an emergency contact to read the records
+ * still sealed under it, while this browser holds it to move them and vouched
+ * for it; undefined otherwise. Without it a contact would see the vault shrink
+ * at every replacement, until each record went up again under the new key.
+ */
+async function previousToHandOver(link: AccountLink | null | undefined, productKey: ProductKey): Promise<{ key: CryptoKey; generation: number } | undefined> {
+  if (!link?.previousKey || !isPreviousKeyVouched(link)) return undefined;
+  const generation = link.previousKeyGeneration ?? productKey.keyGeneration - 1;
+  // The account's code hands over only the generation just before; any other is not this key's.
+  if (generation !== productKey.keyGeneration - 1) return undefined;
+  return { key: await importDataKey(link.previousKey), generation };
+}
+
+/**
+ * The files of the grantor's vault last read here, by grant: what opens each
+ * one, kept in this worker's memory alone and only until the vault locks, so
+ * opening a file asks the server for its address and nothing else.
+ */
+let grantorFiles: { locks: number; accountId: string; grantId: string; files: Map<string, { itemId: string; file: Attachment }> } | null = null;
+
 async function readGrantor(grantId: string): Promise<EmergencyRead> {
-  const read = await withProductKey((api, productKey) => readEmergency(api, productKey, grantId));
+  const at = locks;
+  const read = await withProductKey((api, productKey) => readEmergency(api, productKey, grantId).then((answer) => ({ answer, accountId: productKey.accountId })));
   if (!read) fail('error.accountNone');
-  if (read.status !== 'open') return read;
-  // Every kind, read only: no passkey's private key reaches a page, and no
-  // versions or files, which a page would ask of this account's own vault.
-  const strip = <T extends { versions?: unknown; attachments?: unknown; detached?: unknown }>({ versions: _v, attachments: _a, detached: _d, ...rest }: T) => rest;
+  if (read.answer.status !== 'open') return read.answer;
+  const { data } = read.answer;
+  // Every kind, read only, as the grantor keeps it: no passkey's private key
+  // reaches a page, nor the versions a page would ask of this account's own
+  // vault. Files are named, and each one's key stays here until it is opened.
+  const strip = <T extends { versions?: unknown; detached?: unknown }>({ versions: _v, detached: _d, ...rest }: T) => rest;
+  const live = { items: data.items.filter((item) => item.deletedAt === null), wallet: data.wallet.filter((item) => item.deletedAt === null) };
+  const files = new Map<string, { itemId: string; file: Attachment }>();
+  for (const item of [...live.items, ...live.wallet]) for (const file of attachmentsOf(item)) files.set(file.id, { itemId: item.id, file });
+  if (locks === at) grantorFiles = { locks: at, accountId: read.accountId, grantId, files };
+  const named = <T extends LoginItem | WalletItem>(item: T): T => (item.attachments ? { ...item, attachments: item.attachments.map((file) => ({ ...file, key: '' })) } : item);
   return {
     status: 'open',
-    items: read.data.items.filter((item) => item.deletedAt === null).map((item) => ({ ...strip(item), passkey: null })),
-    wallet: read.data.wallet.filter((item) => item.deletedAt === null).map((item) => strip(item) as WalletItem),
+    items: live.items.map((item) => named({ ...strip(item), passkey: null } as LoginItem)),
+    wallet: live.wallet.map((item) => named(strip(item) as WalletItem)),
   };
+}
+
+/**
+ * One of the grantor's files, for the page to fetch and open: where, for a
+ * few minutes, and what opens that one file, named in a record of theirs this
+ * worker opened. The server checks the grant is open and the file theirs.
+ */
+async function openGrantorFile(grantId: string, itemId: string, fileId: string): Promise<OpenedFile> {
+  const account = (await requireUnlocked()).data.account;
+  const kept = () =>
+    grantorFiles && grantorFiles.locks === locks && grantorFiles.grantId === grantId && grantorFiles.accountId === account?.accountId ? grantorFiles.files.get(fileId) : undefined;
+  // A worker Chrome stopped and started again kept nothing: the vault is read again.
+  if (!kept()) await readGrantor(grantId);
+  const found = kept();
+  if (!found || found.itemId !== itemId) fail('error.fileGone');
+  const address = await withProductKey((api) => api.emergencyFileAddress(grantId, fileId)).catch(fileFailure);
+  if (!address) fail('error.accountNone');
+  return { url: new URL(address.url, SERVER.baseUrl).href, expiresAt: address.expiresAt, file: found.file };
 }
 
 // --- Starting over, with nothing left but the email -------------------------------------
@@ -5345,13 +5396,15 @@ async function handle(request: Request, sender: chrome.runtime.MessageSender): P
     case 'emergency/trust':
       await withProductKey(async (api, productKey) => {
         await trustEmergency(api, productKey, request.grantId);
-        // Compared: Passhold's key goes to them now if this account named them, and Settings shows where things stand.
-        await handOverEmergency(api, productKey);
+        // Compared: the records key goes to them now if this account named them, and Settings shows where things stand.
+        await handOverEmergency(api, productKey, await previousToHandOver((await current())?.data.account, productKey));
         await saveEmergency({ accountId: productKey.accountId, view: await emergencyView(api, productKey) });
       });
       return;
     case 'emergency/read':
       return readGrantor(request.grantId);
+    case 'emergency/file':
+      return openGrantorFile(request.grantId, request.itemId, request.fileId);
 
     case 'family/trust':
       return trustMember(request.orgId, request.accountId, request.memberKey);

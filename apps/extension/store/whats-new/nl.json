@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "De passkey van je Keyrook-account opent je kluis nu op een nieuw apparaat, meteen klaar om te bewerken, zonder wachtwoord of herstelsleutel. Je kunt er ook je kluis mee beveiligen, of een nieuwe sleutel mee maken als je account daarom vraagt.",
-  "android": "De passkey van je Keyrook-account opent je kluis nu op een nieuw apparaat, meteen klaar om te bewerken, zonder wachtwoord of herstelsleutel."
+  "release": "0.8.4",
+  "extension": "Noodtoegang in Passhold is veiliger: een contact dat je vertrouwt krijgt nu alleen een sleutel die je kluis leest, nooit de sleutel van je Keyrook-account. Diegene kan ook de bestanden bij je items openen, alleen om te lezen.",
+  "android": "Passhold volgt nu de nieuwste beveiligingsupdates van je Keyrook-account."
 }

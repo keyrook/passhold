@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Keyrook-fiókja azonosítókulcsa mostantól új eszközön is megnyitja a széfet, azonnal szerkeszthetően, jelszó és helyreállítási kulcs nélkül. Vele a széfet is levédheti, vagy új kulcsot hozhat létre, amikor a fiókja kéri.",
-  "android": "Keyrook-fiókja azonosítókulcsa mostantól új eszközön is megnyitja a széfet, azonnal szerkeszthetően, jelszó és helyreállítási kulcs nélkül."
+  "release": "0.8.4",
+  "extension": "A Passhold vészhelyzeti hozzáférése biztonságosabb: a megbízható kapcsolattartó most csak a széfed olvasására szolgáló kulcsot kapja meg, a Keyrook-fiókod kulcsát soha. Az elemeidhez csatolt fájlokat is megnyithatja, csak olvasásra.",
+  "android": "A Passhold mostantól követi a Keyrook-fiókod legújabb biztonsági frissítéseit."
 }

@@ -228,6 +228,7 @@ export const SERVER_SENTENCES: Record<string, MessageKey | null> = {
   'Watching your address is not offered yet.': null,
   'You already have Premium.': null,
   'You can name up to ${MAX_CONTACTS} emergency contacts.': null,
+  'That emergency grant id is taken. Name them again.': null,
   'You did not name that contact.': null,
   'You named this address already.': null,
   'Your emergency contact is someone else.': null,
@@ -489,6 +490,7 @@ export const ACCOUNT_SENTENCES: Record<string, MessageKey | null> = {
   // --- the paid plans (keyrook-account a003bf5) ---
   // The account page's: linking two apps, who may view or edit a vault, naming a contact.
   'A contact is someone else.': null,
+  'You did not name that contact.': null,
   'An organiser can always edit, and only someone let into a vault can be set to view it.': null,
   'Only someone let into this vault can be set to view it.': null,
   'Only someone who may edit this vault can let another edit it.': null,
@@ -592,6 +594,13 @@ export const ACCOUNT_SENTENCES: Record<string, MessageKey | null> = {
   'The server listed a product twice. Nothing was changed.': 'error.accountServerWrong',
   'The server named one organiser twice. Nothing was changed.': 'error.accountServerWrong',
   'This account’s contact key is not the one your account vouches for. Nothing was changed.': 'error.accountServerWrong',
+  // A grant whose sealed choice, or a records key handed over, does not read as the account's code made it.
+  'Malformed emergency grant id.': 'error.accountServerWrong',
+  'Malformed emergency grant.': 'error.accountServerWrong',
+  'That is not a records key.': 'error.accountServerWrong',
+  'Your choice for this emergency contact does not check out. Name them again.': 'error.accountServerWrong',
+  // Only a product whose records are sealed under a key drawn for them is handed over.
+  'That product cannot be read by an emergency contact.': 'error.emergencyNothing',
   'This account’s contact key isn’t confirmed yet. Open a Keyrook app signed in to this account, then try again.': 'error.accountServerWrong',
   'Your key for your family is not the one your account vouches for. Nothing was changed.': 'error.accountServerWrong',
   // A family whose key this browser has not confirmed: the account page makes it again, and a code is compared.

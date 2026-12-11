@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Der Passkey Ihres Keyrook-Kontos öffnet Ihren Tresor jetzt auf einem neuen Gerät, sofort bearbeitbar, ohne Passwort oder Wiederherstellungsschlüssel. Er kann auch Ihren Tresor sichern oder einen neuen Schlüssel erstellen, wenn Ihr Konto darum bittet.",
-  "android": "Der Passkey Ihres Keyrook-Kontos öffnet Ihren Tresor jetzt auf einem neuen Gerät, sofort bearbeitbar, ohne Passwort oder Wiederherstellungsschlüssel."
+  "release": "0.8.4",
+  "extension": "Der Notfallzugang in Passhold ist sicherer: Ein Kontakt, dem Sie vertrauen, erhält jetzt nur einen Schlüssel, der Ihren Tresor liest, nie den Schlüssel zu Ihrem Keyrook-Konto. Er kann auch die Dateien Ihrer Einträge öffnen, nur lesend.",
+  "android": "Passhold folgt jetzt den neuesten Sicherheitsupdates Ihres Keyrook-Kontos."
 }

@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Kunci sandi akun Keyrook Anda kini membuka brankas di perangkat baru, siap diedit, tanpa kata sandi atau kunci pemulihan. Kunci sandi ini juga bisa mengamankan brankas Anda, atau membuat kunci baru saat akun Anda memintanya.",
-  "android": "Kunci sandi akun Keyrook Anda kini membuka brankas di perangkat baru, siap diedit, tanpa kata sandi atau kunci pemulihan."
+  "release": "0.8.4",
+  "extension": "Akses darurat di Passhold kini lebih aman: kontak tepercaya hanya menerima kunci untuk membaca brankas Anda, tidak pernah kunci akun Keyrook Anda. Mereka juga dapat membuka file yang tersimpan pada item Anda, hanya untuk dibaca.",
+  "android": "Passhold kini mengikuti pembaruan keamanan terbaru akun Keyrook Anda."
 }

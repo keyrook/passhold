@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Jūsų „Keyrook“ paskyros prieigos raktas dabar atidaro saugyklą naujame įrenginyje, iškart paruoštą redaguoti, be slaptažodžio ar atkūrimo rakto. Juo taip pat galite apsaugoti saugyklą arba sukurti naują raktą, kai to paprašo paskyra.",
-  "android": "Jūsų „Keyrook“ paskyros prieigos raktas dabar atidaro saugyklą naujame įrenginyje, iškart paruoštą redaguoti, be slaptažodžio ar atkūrimo rakto."
+  "release": "0.8.4",
+  "extension": "Passhold skubi prieiga saugesnė: patikimas kontaktas dabar gauna tik raktą, kuriuo skaitoma jūsų saugykla, niekada ne jūsų Keyrook paskyros raktą. Jis taip pat gali atidaryti prie įrašų pridėtus failus, tik skaityti.",
+  "android": "Passhold dabar seka naujausius jūsų Keyrook paskyros saugos atnaujinimus."
 }

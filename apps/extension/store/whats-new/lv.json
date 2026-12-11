@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Jūsu Keyrook konta piekļuves atslēga tagad atver glabātuvi jaunā ierīcē, uzreiz gatavu rediģēšanai, bez paroles vai atkopšanas atslēgas. Ar to var arī aizsargāt glabātuvi vai izveidot jaunu atslēgu, kad konts to lūdz.",
-  "android": "Jūsu Keyrook konta piekļuves atslēga tagad atver glabātuvi jaunā ierīcē, uzreiz gatavu rediģēšanai, bez paroles vai atkopšanas atslēgas."
+  "release": "0.8.4",
+  "extension": "Passhold ārkārtas piekļuve ir drošāka: uzticamā kontaktpersona tagad saņem tikai atslēgu, kas lasa tavu glabātuvi, nekad ne tava Keyrook konta atslēgu. Tā var arī atvērt failus pie taviem ierakstiem, tikai lasīšanai.",
+  "android": "Passhold tagad seko jaunākajiem tava Keyrook konta drošības atjauninājumiem."
 }

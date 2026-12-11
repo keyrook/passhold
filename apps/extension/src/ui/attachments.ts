@@ -56,10 +56,13 @@ export async function attachChosen(itemId: string, place: VaultPlace | null, cho
   }
 }
 
-/** A file an item names, fetched and opened here. */
-export async function openAttachment(itemId: string, place: VaultPlace | null, fileId: string): Promise<{ file: Attachment; bytes: Uint8Array }> {
+/**
+ * A file an item names, fetched and opened here. `grantId`: an item of the
+ * vault of someone who named this account their emergency contact, read only.
+ */
+export async function openAttachment(itemId: string, place: VaultPlace | null, fileId: string, grantId?: string): Promise<{ file: Attachment; bytes: Uint8Array }> {
   try {
-    const opened = await send({ type: 'files/open', itemId, place, fileId });
+    const opened = await send(grantId ? { type: 'emergency/file', grantId, itemId, fileId } : { type: 'files/open', itemId, place, fileId });
     const bytes = await fetchFile(async () => ({ url: opened.url, size: opened.file.size, expiresAt: opened.expiresAt }), opened.file);
     return { file: opened.file, bytes };
   } catch (error) {

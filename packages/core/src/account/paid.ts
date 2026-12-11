@@ -32,7 +32,7 @@ import { PassholdError } from '../errors.js';
 import { fileFits } from './files.js';
 import { totpCode, type TotpSetup } from '../totp.js';
 import { newId } from '../util/id.js';
-import { applyPulled, RECORDS_DRAWING, type RemoteRecord } from './sync.js';
+import { applyPulled, type RemoteRecord } from './sync.js';
 import { emptyData } from '../vault/vault.js';
 import type { LoginItem, VaultData } from '../vault/model.js';
 
@@ -237,18 +237,31 @@ export async function trustEmergency(api: HttpSyncAdapter, productKey: ProductKe
 }
 
 /**
- * As the grantor's device syncs: its contact key made the first time, and
- * Passhold's key handed to each contact whose key was compared here. The
- * names of those still to compare come back.
+ * As the grantor's device syncs: its contact key made the first time, and the
+ * key Passhold's records are sealed under — drawn by the account's code from
+ * Passhold's key, never the key itself — handed to each contact whose key was
+ * compared here. `previous`: the key Passhold's replaced, while this device
+ * still moves records off it; the records still under it are handed over
+ * too, so a contact reads the whole vault through a replacement. The names
+ * of those still to compare come back.
  */
-export async function handOverEmergency(api: HttpSyncAdapter, productKey: ProductKey): Promise<{ handed: string[]; compare: string[] } | null> {
+export async function handOverEmergency(
+  api: HttpSyncAdapter,
+  productKey: ProductKey,
+  previous?: { key: CryptoKey; generation: number },
+): Promise<{ handed: string[]; compare: string[] } | null> {
   const contact = await opened(api, productKey);
   if (!contact) return null;
-  const { handed, compare } = await handOverEmergencyKeys(api, contact, productKey);
+  const { handed, compare } = await handOverEmergencyKeys(api, contact, productKey, previous);
   return { handed, compare };
 }
 
-/** The grantor's vault, opened as Passhold opens its own, to read only. */
+/**
+ * The grantor's vault, opened as Passhold opens its own, to read only: with
+ * the records key of their key's generation now, and the one before while
+ * they still move records off it. A record under neither is skipped; so is a
+ * deletion still sealed under a key from before, which leaves nothing to show.
+ */
 export async function readEmergency(
   api: HttpSyncAdapter,
   productKey: ProductKey,
@@ -258,9 +271,8 @@ export async function readEmergency(
   if (!contact) return { status: 'compare' };
   const grant = contact.state.namedMe.find((each) => each.id === grantId);
   if (!grant) throw new Error('There is no such grant.');
-  // The grantor's records key, drawn by the account's code from their product key, which never leaves it.
-  const read = await readEmergencyVault(api, contact, productKey, grant, { salt: new Uint8Array(RECORDS_DRAWING.salt), info: RECORDS_DRAWING.info });
+  const read = await readEmergencyVault(api, contact, productKey, grant);
   if (read.status !== 'open') return read;
-  const pulled = await applyPulled(emptyData(), {}, read.records as RemoteRecord[], read.grantorKey);
+  const pulled = await applyPulled(emptyData(), {}, read.records as RemoteRecord[], read.grantorKey, read.previousKey);
   return { status: 'open', data: pulled.data, skipped: pulled.skipped };
 }

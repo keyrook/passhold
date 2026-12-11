@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Keyrook hesabınızın geçiş anahtarı artık yeni bir cihazda kasanızı açıyor; kasa hemen düzenlemeye hazır, parola ya da kurtarma anahtarı gerekmez. Kasanızı güvenceye almak veya hesabınız istediğinde yeni bir anahtar oluşturmak için de kullanılabilir.",
-  "android": "Keyrook hesabınızın geçiş anahtarı artık yeni bir cihazda kasanızı açıyor; kasa hemen düzenlemeye hazır, parola ya da kurtarma anahtarı gerekmez."
+  "release": "0.8.4",
+  "extension": "Passhold'daki acil erişim daha güvenli: güvendiğiniz kişi artık yalnızca kasanızı okuyan bir anahtar alır, Keyrook hesabınızın anahtarını asla almaz. Öğelerinize ekli dosyaları da yalnızca okumak için açabilir.",
+  "android": "Passhold artık Keyrook hesabınızın en son güvenlik güncellemelerini izliyor."
 }

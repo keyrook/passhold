@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "Sinu Keyrooki konto pääsuvõti avab nüüd hoidla uues seadmes kohe muutmiseks valmis, ilma paroolita ja taastevõtmeta. Sellega saab ka hoidlat kaitsta või luua uue võtme, kui konto seda palub.",
-  "android": "Sinu Keyrooki konto pääsuvõti avab nüüd hoidla uues seadmes kohe muutmiseks valmis, ilma paroolita ja taastevõtmeta."
+  "release": "0.8.4",
+  "extension": "Passholdi hädajuurdepääs on turvalisem: usaldatud kontakt saab nüüd ainult võtme, mis loeb sinu hoidlat, mitte kunagi sinu Keyrooki konto võtit. Ta saab avada ka sinu kirjete faile, ainult lugemiseks.",
+  "android": "Passhold järgib nüüd sinu Keyrooki konto uusimaid turvauuendusi."
 }

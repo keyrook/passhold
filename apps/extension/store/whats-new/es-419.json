@@ -1,5 +1,5 @@
 {
-  "release": "0.8.3",
-  "extension": "La llave de acceso de tu cuenta Keyrook ahora abre tu bóveda en un dispositivo nuevo, lista para editar, sin tu contraseña ni tu clave de recuperación. También sirve para proteger tu bóveda o crear una clave nueva cuando tu cuenta lo solicite.",
-  "android": "La llave de acceso de tu cuenta Keyrook ahora abre tu bóveda en un dispositivo nuevo, lista para editar, sin tu contraseña ni tu clave de recuperación."
+  "release": "0.8.4",
+  "extension": "El acceso de emergencia de Passhold es más seguro: un contacto de confianza ahora recibe solo una clave que lee tu bóveda, nunca la clave de tu cuenta de Keyrook. También puede abrir los archivos de tus elementos, solo para lectura.",
+  "android": "Passhold ahora sigue las mejoras de seguridad más recientes de tu cuenta de Keyrook."
 }
