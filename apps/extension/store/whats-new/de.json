@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Der Notfallzugang in Passhold ist sicherer: Ein Kontakt, dem Sie vertrauen, erhält jetzt nur einen Schlüssel, der Ihren Tresor liest, nie den Schlüssel zu Ihrem Keyrook-Konto. Er kann auch die Dateien Ihrer Einträge öffnen, nur lesend.",
-  "android": "Passhold folgt jetzt den neuesten Sicherheitsupdates Ihres Keyrook-Kontos."
+  "release": "0.8.5",
+  "extension": "Ihre Passwörter in Passhold zu bringen sind jetzt drei klare Schritte, geschrieben für den Browser, den Sie verwenden. Beim Bezahlen füllt Passhold das Ablaufjahr Ihrer Karte wieder auf Seiten aus, deren Jahresliste früher beginnt.",
+  "android": "Ein leerer Passhold-Tresor hat jetzt eine Schaltfläche für Ihre erste Anmeldung und sagt Ihnen, wie Sie Ihre vorhandenen Passwörter mitbringen."
 }

@@ -975,6 +975,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Εισαγωγή',
   'settings.importBody':
     'Φέρτε τους κωδικούς σας από Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass ή NordPass: Εξαγάγετέ τους εκεί ως αρχείο CSV, και επιλέξτε το εδώ. Οι κάρτες, οι διευθύνσεις και οι σημειώσεις στο αρχείο έρχονται επίσης. Από το Bitwarden, εξαγάγετε ως JSON (χωρίς κρυπτογράφηση): Το CSV του αφήνει έξω κάρτες, ταυτότητες και κλειδιά πρόσβασης. Το Dashlane βάζει αυτά σε δικά τους αρχεία: Επιλέξτε το καθένα με τη σειρά.',
+  'settings.importOpen': 'Ανοίξτε τους κωδικούς που κρατά ο {browser}.',
+  'settings.importOpenAt': 'Στον {browser}, ανοίξτε μια νέα καρτέλα και πηγαίνετε στο {address}.',
+  'settings.importPhone': 'Αν ο {browser} είναι συνδεδεμένος στον Λογαριασμό σας Google, εκεί είναι και όσα αποθήκευσε το τηλέφωνό σας στο Google Password Manager.',
+  'settings.importExport': 'Εξαγάγετε εκεί τους κωδικούς σας: θα πάρετε ένα αρχείο CSV.',
   'settings.importChoose': 'Επιλογή αρχείου',
   'settings.importFound': 'Βρέθηκαν για εισαγωγή: {what}.',
   'settings.importLogins': { one: '{count} σύνδεση', other: '{count} συνδέσεις' },

@@ -983,6 +983,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Імпорт',
   'settings.importBody':
     'Перенесіть паролі з Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass або NordPass: експортуйте їх там як CSV-файл, потім оберіть його тут. Картки, адреси й нотатки у файлі також перенесуться. З Bitwarden експортуйте як JSON (не зашифрований): його CSV не містить карток, посвідчень і ключів доступу. Dashlane розміщує їх у власних файлах: оберіть кожен по черзі.',
+  'settings.importOpen': 'Відкрийте паролі, які зберігає {browser}.',
+  'settings.importOpenAt': 'Відкрийте в {browser} нову вкладку й перейдіть на {address}.',
+  'settings.importPhone': 'Якщо в {browser} виконано вхід у ваш обліковий запис Google, там є й те, що телефон зберіг у Google Password Manager.',
+  'settings.importExport': 'Експортуйте там свої паролі: ви отримаєте CSV-файл.',
   'settings.importChoose': 'Оберіть файл',
   'settings.importFound': 'Знайдено {what} для імпорту.',
   'settings.importLogins': { one: '{count} запис', few: '{count} записи', many: '{count} записів', other: '{count} запису' },

@@ -30,6 +30,7 @@ import {
   readSendLink,
   replaceProductKey,
   startRegistration,
+  trustEmergencyContact,
   type AccountServer,
   type Fetcher,
   type LoginResponse,
@@ -579,6 +580,40 @@ describe.skipIf(!existsSync(KIT))('the paid plans, against a server that is not 
     expect(view.entries[0]!.code).not.toBe(compared.entries[0]!.code);
     expect(await handOverEmergency(alice.api, alice.productKey)).toEqual({ handed: [], compare: [grantId] });
     expect(await running.sql.query('SELECT * FROM emergency_key_boxes')).toEqual([]);
+    await running.close();
+  });
+
+  it('keeps the key it compared when the server lists another and an unchecked pin is made for it', async () => {
+    const { running, signUp, send, openGrant } = await server({ personalPlan: 'paid' });
+    const alice = await signUp('alice@example.test');
+    const bob = await signUp('bob@example.test');
+    await send(alice.api, alice.productKey, addLogin(emptyData(), { title: 'Bank', username: 'alice', password: 'bank-Secret-2!', urls: [], notes: '' }).data);
+    const grantId = await openGrant(alice, bob, 'bob@example.test');
+    const before = await running.sql.query('SELECT * FROM contact_pins');
+    const [{ public_key: bobsKey }] = await running.sql.query('SELECT public_key FROM contact_keys WHERE account_id = $1', [bob.accountId]);
+
+    // The server lists a key of its own making as Bob's, and something pins what it is shown, unchecked.
+    const mallory = await newContactKey();
+    await running.sql.query('UPDATE contact_keys SET public_key = $2 WHERE account_id = $1', [bob.accountId, mallory.publicKey]);
+    const swapped = await openContactKey(alice.api, alice.productKey);
+    if ('status' in swapped) throw new Error(swapped.status);
+    const grant = swapped.state.named.find((each) => each.id === grantId)!;
+    expect(grant.otherKey).toBe(mallory.publicKey);
+    await trustEmergencyContact(alice.api, swapped, alice.productKey, grant, false);
+    // Nothing was written over Bob's compared pin, and the swapped key is still a code to compare.
+    expect(await running.sql.query('SELECT * FROM contact_pins')).toEqual(before);
+    const view = await emergencyView(alice.api, alice.productKey);
+    if (view.status !== 'open') throw new Error(view.status);
+    expect(view.entries[0]).toMatchObject({ trust: 'compare' });
+    expect(await handOverEmergency(alice.api, alice.productKey)).toEqual({ handed: [], compare: [grantId] });
+
+    // Bob's own key listed again: trusted at once, nothing to compare again, and his key is handed over.
+    await running.sql.query('UPDATE contact_keys SET public_key = $2 WHERE account_id = $1', [bob.accountId, bobsKey]);
+    const again = await emergencyView(alice.api, alice.productKey);
+    if (again.status !== 'open') throw new Error(again.status);
+    expect(again.entries[0]).toMatchObject({ trust: 'trusted', code: null });
+    expect((await handOverEmergency(alice.api, alice.productKey)).handed).toEqual([grantId]);
+    expect((await readEmergency(bob.api, bob.productKey, grantId)).status).toBe('open');
     await running.close();
   });
 });

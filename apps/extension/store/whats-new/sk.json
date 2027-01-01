@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Núdzový prístup v Passhold je bezpečnejší: dôveryhodný kontakt teraz dostane iba kľúč, ktorý číta váš trezor, nikdy nie kľúč k vášmu účtu Keyrook. Môže tiež otvoriť súbory pri vašich položkách, iba na čítanie.",
-  "android": "Passhold teraz využíva najnovšie bezpečnostné aktualizácie vášho účtu Keyrook."
+  "release": "0.8.5",
+  "extension": "Preniesť heslá do Passhold teraz zvládnete v troch jasných krokoch, napísaných pre prehliadač, ktorý používate. Pri platení Passhold znova vyplní rok platnosti karty aj na stránkach, kde sa zoznam rokov začína skôr.",
+  "android": "Prázdny trezor Passhold má teraz tlačidlo pre vaše prvé prihlásenie a povie vám, ako preniesť heslá, ktoré už máte."
 }

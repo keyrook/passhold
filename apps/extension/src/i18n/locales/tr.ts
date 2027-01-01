@@ -921,6 +921,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'İçe aktar',
   'settings.importBody':
     'Parolalarınızı Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass ya da NordPass’ten getirin: orada CSV dosyası olarak dışa aktarın, sonra burada seçin. Dosyadaki kartlar, adresler ve notlar da gelir. Bitwarden’dan JSON olarak dışa aktarın (şifresiz): CSV’si kartları, kimlikleri ve geçiş anahtarlarını dışarıda bırakır. Dashlane bunları kendi dosyalarında verir: her birini sırayla seçin.',
+  'settings.importOpen': '{browser} tarayıcısının sakladığı parolaları açın.',
+  'settings.importOpenAt': '{browser} tarayıcısında yeni bir sekme açıp {address} adresine gidin.',
+  'settings.importPhone': '{browser} Google Hesabınızda oturum açmışsa, telefonunuzun Google Password Manager’a kaydettikleri de oradadır.',
+  'settings.importExport': 'Parolalarınızı orada dışa aktarın: bir CSV dosyası alırsınız.',
   'settings.importChoose': 'Dosya seç',
   'settings.importFound': 'İçe aktarılacak {what} bulundu.',
   'settings.importLogins': { one: '{count} giriş', other: '{count} giriş' },

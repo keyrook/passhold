@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "L’accesso di emergenza di Passhold è più sicuro: un contatto fidato ora riceve solo una chiave che legge la tua cassaforte, mai la chiave del tuo account Keyrook. Può anche aprire i file dei tuoi elementi, in sola lettura.",
-  "android": "Passhold ora segue gli ultimi aggiornamenti di sicurezza del tuo account Keyrook."
+  "release": "0.8.5",
+  "extension": "Portare le tue password in Passhold ora richiede tre passaggi chiari, scritti per il browser che usi. Al pagamento, Passhold compila di nuovo l’anno di scadenza della carta nelle pagine il cui elenco di anni inizia prima.",
+  "android": "Una cassaforte Passhold vuota ora ha un pulsante per il tuo primo accesso e ti dice come portare le password che hai già."
 }

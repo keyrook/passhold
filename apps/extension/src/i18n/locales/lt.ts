@@ -994,6 +994,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Importuoti',
   'settings.importBody':
     'Atneškite slaptažodžius iš Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass ar NordPass: ten eksportuokite juos kaip CSV failą, tada čia pasirinkite. Failo kortelės, adresai ir pastabos taip pat ateina. Iš Bitwarden eksportuokite kaip JSON (neužšifruotą): jo CSV praleidžia korteles, tapatybes ir prieigos raktus. Dashlane tai dedami į atskirus failus: pasirinkite kiekvieną paeiliui.',
+  'settings.importOpen': 'Atidarykite slaptažodžius, kuriuos saugo {browser}.',
+  'settings.importOpenAt': 'Naršyklėje {browser} atidarykite naują kortelę ir eikite į {address}.',
+  'settings.importPhone': 'Jei {browser} prisijungusi prie jūsų „Google“ paskyros, ten yra ir tai, ką telefonas įrašė į Google Password Manager.',
+  'settings.importExport': 'Ten eksportuokite savo slaptažodžius: gausite CSV failą.',
   'settings.importChoose': 'Pasirinkti failą',
   'settings.importFound': 'Rasta, ką importuoti: {what}.',
   'settings.importLogins': {

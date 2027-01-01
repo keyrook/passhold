@@ -1079,6 +1079,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'استيراد',
   'settings.importBody':
     'استورد كلمات المرور من Chrome أو Edge أو Firefox أو Safari أو Apple Passwords أو Bitwarden أو 1Password أو LastPass أو KeePass أو Dashlane أو Proton Pass أو NordPass: صدّرها من هناك كملف CSV، ثم اختره هنا. تأتي البطاقات والعناوين والملاحظات الموجودة في الملف أيضًا. من Bitwarden، صدّر بصيغة JSON (غير مشفّرة): ملف CSV الخاص به لا يتضمن البطاقات والهويات ومفاتيح المرور. يضع Dashlane هذه في ملفات خاصة بها: اختر كل ملف تباعًا.',
+  'settings.importOpen': 'افتح كلمات المرور التي يحتفظ بها {browser}.',
+  'settings.importOpenAt': 'في {browser}، افتح علامة تبويب جديدة وانتقل إلى {address}.',
+  'settings.importPhone': 'إذا كان {browser} مسجَّلًا بحسابك على Google، فستجد هناك أيضًا ما حفظه هاتفك في Google Password Manager.',
+  'settings.importExport': 'صدّر كلمات مرورك من هناك: ستحصل على ملف CSV.',
   'settings.importChoose': 'اختر ملفًا',
   'settings.importFound': 'تم العثور على {what} للاستيراد.',
   'settings.importLogins': {

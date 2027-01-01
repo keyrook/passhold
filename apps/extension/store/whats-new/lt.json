@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Passhold skubi prieiga saugesnė: patikimas kontaktas dabar gauna tik raktą, kuriuo skaitoma jūsų saugykla, niekada ne jūsų Keyrook paskyros raktą. Jis taip pat gali atidaryti prie įrašų pridėtus failus, tik skaityti.",
-  "android": "Passhold dabar seka naujausius jūsų Keyrook paskyros saugos atnaujinimus."
+  "release": "0.8.5",
+  "extension": "Slaptažodžių perkėlimas į „Passhold“ dabar yra trys aiškūs žingsniai, parašyti jūsų naudojamai naršyklei. Mokant „Passhold“ vėl užpildo kortelės galiojimo metus puslapiuose, kurių metų sąrašas prasideda anksčiau.",
+  "android": "Tuščias „Passhold“ tresorius dabar turi mygtuką pirmajam prisijungimui ir pasako, kaip atsinešti jau turimus slaptažodžius."
 }

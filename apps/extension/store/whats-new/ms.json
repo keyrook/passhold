@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Akses kecemasan dalam Passhold lebih selamat: kenalan yang anda percayai kini hanya menerima kunci untuk membaca peti besi anda, bukan kunci akaun Keyrook anda. Mereka juga boleh membuka fail pada item anda, untuk dibaca sahaja.",
-  "android": "Passhold kini mengikut kemas kini keselamatan terbaharu akaun Keyrook anda."
+  "release": "0.8.5",
+  "extension": "Membawa kata laluan anda ke Passhold kini hanya tiga langkah jelas, ditulis untuk pelayar yang anda gunakan. Semasa membayar, Passhold mengisi semula tahun tamat tempoh kad anda di halaman yang senarai tahunnya bermula lebih awal.",
+  "android": "Peti kebal Passhold yang kosong kini ada butang untuk log masuk pertama anda, dan memberitahu cara membawa kata laluan yang anda sudah ada."
 }

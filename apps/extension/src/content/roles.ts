@@ -102,20 +102,88 @@ const CARD_NUMBER = words('card ?(number|num|no|nr)', 'cardnumber', 'cc ?(number
 
 const BIRTH = words('birth', 'birthday', 'birth ?date', 'dob', 'ngày sinh', 'ngay sinh', 'sinh nhật', 'geburt(sdatum|stag)?', 'naissance', 'nacimiento');
 
+/** Years that run past this one and are still no card's: when a course ends, which school year. */
+const COURSE = words('graduat(e|ed|ing|ion)', 'class ?of', 'class ?year', 'school ?year', 'academic ?year', 'tốt nghiệp', 'tot nghiep', 'năm học', 'nam hoc', 'niên khóa', 'niên khoá', 'nien khoa', 'abschluss(jahr)?', 'schuljahr', 'diplôme', 'graduación', 'laurea');
+
+/** A year as a list of them writes it: never 0000 or 9999, where a list says "none" or "never". */
+const FOUR_DIGITS = /^(19|20)\d{2}$/;
+
+/** What a list offers, as numbers: each option's value where that is one, its words where it is not ("0: 2027", value "27" for 2027). */
+function numbersIn(list: HTMLSelectElement, digits: RegExp): number[] {
+  return [...list.options].flatMap((option) => {
+    const number = [option.value, option.text].map((text) => text.trim()).find((text) => digits.test(text));
+    return number === undefined ? [] : [Number(number)];
+  });
+}
+
+/**
+ * Whether a list of years is a card's expiry. Where it starts says nothing: a
+ * checkout written years ago still lists its first year, one more of them past
+ * each January. Where it ends does: a card's years run on past this one, a
+ * birthday's stop about now. A list for any date at all — from half a century
+ * back to some years ahead — holds birthdays too, and is left alone.
+ */
+export function yearsOfExpiry(years: readonly number[], thisYear: number): boolean {
+  const listed = new Set(years);
+  const first = Math.min(...listed);
+  const last = Math.max(...listed);
+  // Every year between its ends, as years are listed: 2000, 2500, 3000 is a price.
+  if (listed.size < 5 || last - first !== listed.size - 1) return false;
+  return last >= thisYear + 3 && first > thisYear - 50;
+}
+
+function isDay(control: Control): boolean {
+  if (control instanceof HTMLSelectElement) {
+    const days = numbersIn(control, /^\d{1,2}$/);
+    return days.includes(1) && days.includes(28) && Math.max(...days) <= 31;
+  }
+  return /^(d|dd|jj|tt|gg|day|ngày)$/i.test((control.getAttribute('placeholder') ?? '').trim());
+}
+
+/** A month or a year, whoever's: the parts a day stands beside in a date. */
+function isMonthOrYear(control: Control): boolean {
+  if (control instanceof HTMLSelectElement) {
+    if (numbersIn(control, FOUR_DIGITS).length >= 5) return true;
+    return control.options.length >= 12 && control.options.length <= 13;
+  }
+  return /^(m|mm|yy|yyyy|aa|aaaa|jjjj)$/i.test((control.getAttribute('placeholder') ?? '').trim());
+}
+
+/**
+ * Whether this month or year is part of a date that names its day — a
+ * birthday, a delivery — which a card's expiry never does. The fields of one
+ * date follow each other, in whichever order the country writes them.
+ */
+function besideDay(control: Control): boolean {
+  const scope: ParentNode = control.form ?? control.ownerDocument;
+  const fields = [...scope.querySelectorAll<Control>('input, select, textarea')].filter((field) => !(field instanceof HTMLInputElement && field.type === 'hidden'));
+  const at = fields.indexOf(control);
+  for (const step of [-1, 1]) {
+    for (let next = at + step, far = 0; far < 2 && fields[next]; next += step, far++) {
+      if (isDay(fields[next]!)) return true;
+      if (!isMonthOrYear(fields[next]!)) break;
+    }
+  }
+  return false;
+}
+
 /**
  * An expiry date's month or year by its shape, for the many checkouts that
- * name it no more than "MM", or put up a list of months and one of years
- * from this one on. Never a birthday's: those years are past.
+ * name it no more than "MM", or put up a list of months and one of years.
+ * Never a birthday's.
  */
 function expiryByShape(control: Control, text: string): CardRole | null {
-  if (BIRTH.test(text)) return null;
+  if (BIRTH.test(text) || COURSE.test(text)) return null;
+  const role = partByShape(control, text);
+  return role && role !== 'cc-exp' && besideDay(control) ? null : role;
+}
+
+function partByShape(control: Control, text: string): CardRole | null {
   if (control instanceof HTMLSelectElement) {
-    const values = [...control.options].map((option) => (option.value || option.text).trim()).filter((value) => /^\d{1,4}$/.test(value)).map(Number);
+    const values = numbersIn(control, /^\d{1,2}$/);
     // Twelve options from 1 to 12 is also a quantity: a month only when the field says so.
     if (MONTH.test(text) && values.length >= 12 && values.length <= 13 && [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].every((month) => values.includes(month))) return 'cc-exp-month';
-    const years = values.filter((value) => value >= 1000);
-    if (years.length >= 5 && Math.min(...years) >= new Date().getFullYear() - 1) return 'cc-exp-year';
-    return null;
+    return yearsOfExpiry(numbersIn(control, FOUR_DIGITS), new Date().getFullYear()) ? 'cc-exp-year' : null;
   }
   const hint = (control.getAttribute('placeholder') ?? '').trim().toLowerCase();
   if (hint === 'mm') return 'cc-exp-month';

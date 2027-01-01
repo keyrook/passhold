@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Dostęp awaryjny w Passhold jest bezpieczniejszy: zaufany kontakt otrzymuje teraz tylko klucz, który odczytuje Twój sejf, nigdy klucza do Twojego konta Keyrook. Może też otwierać pliki dołączone do Twoich elementów, tylko do odczytu.",
-  "android": "Passhold korzysta teraz z najnowszych aktualizacji zabezpieczeń Twojego konta Keyrook."
+  "release": "0.8.5",
+  "extension": "Przeniesienie haseł do Passhold to teraz trzy jasne kroki, napisane dla przeglądarki, której używasz. Przy płatności Passhold znów wypełnia rok ważności karty na stronach, na których lista lat zaczyna się wcześniej.",
+  "android": "Pusty sejf Passhold ma teraz przycisk do pierwszego loginu i mówi, jak przenieść hasła, które już masz."
 }

@@ -448,11 +448,14 @@ function PlaceScreen({
             <p className="font-semibold">{t('vault.empty')}</p>
             <p className="text-[13px] leading-relaxed text-neutral-600 dark:text-neutral-400">{t('vault.emptyBody')}</p>
             <div className="flex gap-2 pt-1">
-              <Button size="sm" variant="primary" onClick={() => setView({ name: 'edit', id: null })}>
+              {/* Import first: most people come with passwords a browser keeps already. Into the vault's own logins alone. */}
+              {!place && (
+                <Button size="sm" variant="primary" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#import') })}>
+                  {t('vault.import')}
+                </Button>
+              )}
+              <Button size="sm" variant={place ? 'primary' : 'secondary'} onClick={() => setView({ name: 'edit', id: null })}>
                 {t('vault.add')}
-              </Button>
-              <Button size="sm" onClick={() => void chrome.tabs.create({ url: chrome.runtime.getURL('options.html#import') })}>
-                {t('vault.import')}
               </Button>
             </div>
           </div>

@@ -983,6 +983,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'درون‌ریزی',
   'settings.importBody':
     'گذرواژه‌هایتان را از Chrome، Edge، Firefox، Safari، Apple Passwords، Bitwarden، 1Password، LastPass، KeePass، Dashlane، Proton Pass یا NordPass بیاورید: آنجا به‌صورت فایل CSV برونبری کنید، سپس اینجا آن را انتخاب کنید. کارت‌ها، نشانی‌ها و یادداشت‌های داخل فایل هم می‌آیند. از Bitwarden به‌صورت JSON (رمزگذاری‌نشده) برونبری کنید: CSV آن کارت‌ها، هویت‌ها و کلیدهای عبور را جا می‌گذارد. Dashlane اینها را در فایل‌های جدا می‌گذارد: هر کدام را پشت سر هم انتخاب کنید.',
+  'settings.importOpen': 'گذرواژه‌هایی را که {browser} نگه می‌دارد باز کنید.',
+  'settings.importOpenAt': 'در {browser} یک زبانهٔ تازه باز کنید و به {address} بروید.',
+  'settings.importPhone': 'اگر {browser} به حساب Google شما وارد شده باشد، آنچه گوشی‌تان در Google Password Manager ذخیره کرده هم همان‌جاست.',
+  'settings.importExport': 'گذرواژه‌هایتان را آنجا برونبری کنید: یک فایل CSV می‌گیرید.',
   'settings.importChoose': 'انتخاب فایل',
   'settings.importFound': 'برای درون‌ریزی پیدا شد: {what}.',
   'settings.importLogins': { one: '{count} ورود', other: '{count} ورود' },

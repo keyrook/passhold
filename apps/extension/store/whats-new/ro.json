@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Accesul de urgență din Passhold este mai sigur: un contact de încredere primește acum doar o cheie care îți citește seiful, niciodată cheia contului tău Keyrook. Poate deschide și fișierele atașate elementelor tale, doar pentru citire.",
-  "android": "Passhold urmează acum cele mai noi actualizări de securitate ale contului tău Keyrook."
+  "release": "0.8.5",
+  "extension": "Aducerea parolelor în Passhold înseamnă acum trei pași clari, scriși pentru browserul pe care îl folosiți. La plată, Passhold completează din nou anul de expirare al cardului pe paginile a căror listă de ani începe mai devreme.",
+  "android": "Un seif Passhold gol are acum un buton pentru prima dvs. autentificare și vă spune cum să aduceți parolele pe care le aveți deja."
 }

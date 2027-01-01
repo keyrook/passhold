@@ -925,6 +925,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'இறக்குமதி',
   'settings.importBody':
     'Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass அல்லது NordPass-இலிருந்து உங்கள் கடவுச்சொற்களைக் கொண்டுவாருங்கள்: அங்கே CSV கோப்பாக ஏற்றுமதி செய்து, இங்கே அதைத் தேர்ந்தெடுங்கள். கோப்பில் உள்ள அட்டைகள், முகவரிகள் மற்றும் குறிப்புகளும் வரும். Bitwarden-இலிருந்து JSON ஆக ஏற்றுமதி செய்யுங்கள் (குறியாக்கம் இல்லாமல்): அதன் CSV அட்டைகள், அடையாளங்கள் மற்றும் கடவுச்சாவிகளை விட்டுவிடும். Dashlane அவற்றைத் தனிக் கோப்புகளில் வைக்கும்: ஒவ்வொன்றாகத் தேர்ந்தெடுங்கள்.',
+  'settings.importOpen': '{browser} வைத்திருக்கும் கடவுச்சொற்களைத் திறக்கவும்.',
+  'settings.importOpenAt': '{browser} இல் புதிய தாவலைத் திறந்து {address} க்குச் செல்லவும்.',
+  'settings.importPhone': '{browser} உங்கள் Google கணக்கில் உள்நுழைந்திருந்தால், உங்கள் ஃபோன் Google Password Manager இல் சேமித்ததும் அங்கேயே இருக்கும்.',
+  'settings.importExport': 'அங்கே உங்கள் கடவுச்சொற்களை ஏற்றுமதி செய்யுங்கள்: ஒரு CSV கோப்பு கிடைக்கும்.',
   'settings.importChoose': 'கோப்பைத் தேர்ந்தெடு',
   'settings.importFound': 'இறக்குமதி செய்ய {what} கண்டறியப்பட்டது.',
   'settings.importLogins': { one: '{count} உள்நுழைவு', other: '{count} உள்நுழைவுகள்' },

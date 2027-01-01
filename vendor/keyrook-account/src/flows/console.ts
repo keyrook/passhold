@@ -2988,7 +2988,8 @@ export async function consoleEmergencyTrust(
   }
   for (const { product, key } of here.products) {
     const existing = await contactPinOf({ ...here, state }, otherId, product);
-    if (answer === 'unchecked' && existing?.compared === true && existing.contactKey === grant.otherKey) continue;
+    // An unchecked answer replaces no compared pin, whatever key is listed now.
+    if (answer === 'unchecked' && existing?.compared === true) continue;
     const box = await sealContactPin(key, { contactKey: grant.otherKey, compared: answer === 'match' }, here.held.accountId, otherId, product);
     state = await api.putContactPin(otherId, product, wire(box));
   }

@@ -1004,6 +1004,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'ייבוא',
   'settings.importBody':
     'הבא את הסיסמאות שלך מ־Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass או NordPass: ייצא אותן שם כקובץ CSV, ואז בחר אותו כאן. כרטיסים, כתובות והערות שבקובץ מגיעים גם הם. מ־Bitwarden ייצא כ־JSON (לא מוצפן): ה־CSV שלו משמיט כרטיסים, זהויות ומפתחות גישה. Dashlane שם אותם בקבצים משלו: בחר כל אחד בתורו.',
+  'settings.importOpen': 'פתח את הסיסמאות ש־{browser} שומר.',
+  'settings.importOpenAt': 'ב־{browser}, פתח כרטיסייה חדשה ועבור אל {address}.',
+  'settings.importPhone': 'אם {browser} מחובר לחשבון Google שלך, גם מה שהטלפון שמר ב־Google Password Manager נמצא שם.',
+  'settings.importExport': 'ייצא שם את הסיסמאות שלך: תקבל קובץ CSV.',
   'settings.importChoose': 'בחירת קובץ',
   'settings.importFound': 'נמצא לייבוא: {what}.',
   'settings.importLogins': { one: 'פרט כניסה {count}', two: '{count} פרטי כניסה', other: '{count} פרטי כניסה' },

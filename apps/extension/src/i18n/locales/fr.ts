@@ -996,6 +996,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Importer',
   'settings.importBody':
     'Importez vos mots de passe depuis Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass ou NordPass : exportez-les là-bas en fichier CSV, puis choisissez-le ici. Les cartes, adresses et notes du fichier suivent aussi. Depuis Bitwarden, exportez en JSON (non chiffré) : son CSV omet les cartes, identités et clés d’accès. Dashlane range celles-ci dans des fichiers à part : choisissez chacun à son tour.',
+  'settings.importOpen': 'Ouvrez les mots de passe que {browser} garde.',
+  'settings.importOpenAt': 'Dans {browser}, ouvrez un nouvel onglet et allez à {address}.',
+  'settings.importPhone': 'Si {browser} est connecté à votre compte Google, ce que votre téléphone a enregistré dans Google Password Manager s’y trouve aussi.',
+  'settings.importExport': 'Exportez-y vos mots de passe : vous obtenez un fichier CSV.',
   'settings.importChoose': 'Choisir le fichier',
   'settings.importFound': 'Trouvé à importer : {what}.',
   'settings.importLogins': { one: '{count} connexion', many: '{count} connexions', other: '{count} connexions' },

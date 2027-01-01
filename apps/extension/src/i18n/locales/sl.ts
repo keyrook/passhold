@@ -996,6 +996,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Uvoz',
   'settings.importBody':
     'Prinesite svoja gesla iz Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass ali NordPass: tam jih izvozite kot datoteko CSV, nato jo tukaj izberite. Kartice, naslovi in opombe v datoteki pridejo prav tako. Iz Bitwarden izvozite kot JSON (nešifrirano): njihov CSV izpušča kartice, identitete in ključe za dostop. Dashlane shranjuje te v lastne datoteke: izberite vsako po vrsti.',
+  'settings.importOpen': 'Odprite gesla, ki jih hrani {browser}.',
+  'settings.importOpenAt': 'V brskalniku {browser} odprite nov zavihek in pojdite na {address}.',
+  'settings.importPhone': 'Če je {browser} prijavljen v vaš račun Google, je tam tudi to, kar je telefon shranil v Google Password Manager.',
+  'settings.importExport': 'Tam izvozite svoja gesla: dobite datoteko CSV.',
   'settings.importChoose': 'Izberi datoteko',
   'settings.importFound': 'Najdeno za uvoz: {what}.',
   'settings.importLogins': {

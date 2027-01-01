@@ -8,7 +8,7 @@ import { send } from '../lib/messaging.js';
 import { useVault } from '../ui/hooks.js';
 import { readItemAddress } from '../ui/place.js';
 import { CloudIcon, CodeIcon, KeyIcon, LockIcon, PassholdMark, SettingsIcon, ShareIcon, ShieldIcon, UsersIcon } from '../ui/icons.js';
-import { Callout, cx } from '../ui/primitives.js';
+import { Callout, cx, Spinner } from '../ui/primitives.js';
 import { AgentModeScreen } from '../popup/AgentModeScreen.js';
 import { RecoveryKeyScreen, type RecoveryKind } from '../popup/RecoveryKeyScreen.js';
 import { UnlockScreen } from '../popup/UnlockScreen.js';
@@ -76,6 +76,8 @@ const START = fromHash();
 const SEND_ITEM = location.hash.startsWith('#send=') ? readItemAddress(location.hash.slice('#send='.length)) : null;
 /** The item the popup sent here to attach a file to, if it did. */
 const FILES_ITEM = location.hash.startsWith('#files=') ? readItemAddress(location.hash.slice('#files='.length)) : null;
+/** How long a page just signed in to waits for the account's first sync before it opens all the same. */
+const FIRST_SYNC_WAIT = 8_000;
 /** Sent here to see the recovery key again — to print it, say: asked for at once. */
 const SHOW_RECOVERY = location.hash === '#recovery';
 
@@ -95,6 +97,8 @@ export function App() {
   const [shown, setShown] = useState<{ key: string; kind: RecoveryKind } | null>(null);
   // A vault just made here to open with a password or code: a PIN offered before anything else.
   const [pinOffer, setPinOffer] = useState<string | null>(null);
+  // Signed in here to an account from before: what its first sync brings decides which tab opens.
+  const [arriving, setArriving] = useState(false);
   const setRecoveryKey = (key: string) => setShown({ key, kind: 'vault' });
   // A start over just asked for: its recovery key and its day, before anything else.
   const [startedOver, setStartedOver] = useState<StartedOver | null>(null);
@@ -126,6 +130,28 @@ export function App() {
       alive = false;
     };
   }, [linked, tab, visit]);
+
+  const arrived = arriving && status?.state === 'unlocked';
+  const synced = status?.state === 'unlocked' && (status.account?.lastSyncAt ?? null) !== null;
+  const nothingHere = data !== null && data.families.length === 0 && ![...data.items, ...data.wallet].some((item) => item.deletedAt === null);
+  useEffect(() => {
+    if (!arrived) return;
+    // Now, not when the worker's own round comes; one that fails or hangs holds nobody here.
+    const open = () => setArriving(false);
+    void send({ type: 'account/sync' }).catch(open);
+    const timer = setTimeout(open, FIRST_SYNC_WAIT);
+    return () => clearTimeout(timer);
+  }, [arrived]);
+  useEffect(() => {
+    if (!arrived || !synced) return;
+    // An account with nothing in Passhold yet — one made for another Keyrook app, say — needs what a new one does:
+    // Import and New login, which Account & sync shows nowhere near the top.
+    if (nothingHere) {
+      setTab('passwords');
+      history.replaceState(null, '', '#passwords');
+    }
+    setArriving(false);
+  }, [arrived, synced, nothingHere]);
 
   useEffect(() => {
     document.title = `${t('settings.title')} · ${APP_NAME}`;
@@ -196,15 +222,25 @@ export function App() {
           onOpenedWith={setPinOffer}
           // A brand-new account opens straight onto Passwords so its owner sees
           // Import and New login right away; signing in to an existing one opens
-          // on Account & sync to show what arrived.
+          // on Account & sync to show what arrived — or on Passwords, if nothing did.
           onJoined={(created) => {
             const next: Tab = created ? 'passwords' : 'account';
             setTab(next);
+            setArriving(!created);
             setJob(null);
             history.replaceState(null, '', `#${next}`);
           }}
         />
       </Gate>
+    );
+  }
+
+  // Which tab opens is not known yet: nothing drawn that the answer would swap.
+  if (arriving) {
+    return (
+      <div className="flex min-h-screen items-center justify-center gap-2.5 text-[14px] text-neutral-600 dark:text-neutral-400" role="status">
+        <Spinner /> {t('accountBar.syncing')}
+      </div>
     );
   }
 

@@ -137,6 +137,23 @@ test('fills a Vietnamese checkout by its words and its lists, and a code hidden 
   expect(page.frames().some((frame) => frame.url().includes('prompt.html'))).toBe(false);
 });
 
+test('fills the year of a checkout whose list starts years ago, and leaves the birthday above it alone', async ({ context, extensionId }) => {
+  const popup = await setUp(context, extensionId);
+  // Good until next year: in the checkout's list whenever this runs, and in no birthday's.
+  const expYear = new Date().getFullYear() + 1;
+  await addWallet(popup, { ...CARD, expYear });
+  const page = await context.newPage();
+  await page.goto('https://shop.example.test/vi-cu');
+
+  await pressFieldButton(page.mainFrame(), '#so-the');
+  await (await frameOf(page, 'menu.html')).getByRole('button', { name: /Visa •••• 4242/ }).click();
+  await expect(page.locator('#so-the')).toHaveValue('4242424242424242');
+  await expect(page.locator('#thang')).toHaveValue('8');
+  await expect(page.locator('#nam')).toHaveValue(String(expYear));
+  await expect(page.locator('#cvv')).toHaveValue('123');
+  for (const id of ['#ngay-sinh', '#thang-sinh', '#nam-sinh']) await expect(page.locator(id)).toHaveValue('');
+});
+
 test('fills a card split across a payment provider’s frames: each frame of that provider, none of another site', async ({ context, extensionId }) => {
   const popup = await setUp(context, extensionId);
   await addWallet(popup, CARD);

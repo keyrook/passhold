@@ -924,6 +924,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Importera',
   'settings.importBody':
     'Hämta dina lösenord från Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass eller NordPass: exportera dem där som en CSV-fil och välj den här. Kort, adresser och anteckningar i filen kommer med. Från Bitwarden, exportera som JSON (inte krypterad): deras CSV utelämnar kort, identiteter och åtkomstnycklar. Dashlane lägger dem i egna filer: välj var och en i tur och ordning.',
+  'settings.importOpen': 'Öppna lösenorden som {browser} sparar.',
+  'settings.importOpenAt': 'Öppna en ny flik i {browser} och gå till {address}.',
+  'settings.importPhone': 'Om {browser} är inloggad på ditt Google-konto finns det din telefon har sparat i Google Password Manager också där.',
+  'settings.importExport': 'Exportera dina lösenord där: du får en CSV-fil.',
   'settings.importChoose': 'Välj fil',
   'settings.importFound': 'Hittade {what} att importera.',
   'settings.importLogins': { one: '{count} inloggning', other: '{count} inloggningar' },

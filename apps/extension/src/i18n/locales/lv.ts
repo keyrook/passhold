@@ -933,6 +933,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Imports',
   'settings.importBody':
     'Atnesiet savas paroles no Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass vai NordPass: tur eksportējiet tās kā CSV failu un šeit izvēlieties to. Faila kartes, adreses un piezīmes arī nonāk šeit. No Bitwarden eksportējiet kā JSON (nešifrētu): tā CSV izlaiž kartes, identitātes un piekļuves atslēgas. Dashlane šos ieliek atsevišķos failos: izvēlieties katru pēc kārtas.',
+  'settings.importOpen': 'Atveriet paroles, ko glabā {browser}.',
+  'settings.importOpenAt': 'Pārlūkā {browser} atveriet jaunu cilni un dodieties uz {address}.',
+  'settings.importPhone': 'Ja {browser} ir pierakstījies jūsu Google kontā, tur ir arī tas, ko tālrunis saglabājis Google Password Manager.',
+  'settings.importExport': 'Eksportējiet tur savas paroles: jūs iegūsiet CSV failu.',
   'settings.importChoose': 'Izvēlēties failu',
   'settings.importFound': 'Atrasts, ko importēt: {what}.',
   'settings.importLogins': { one: '{count} pieteikšanās', zero: '{count} pieteikšanos', other: '{count} pieteikšanās' },

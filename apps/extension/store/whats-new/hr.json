@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Hitni pristup u Passholdu sigurniji je: kontakt kojem vjerujete sada dobiva samo ključ koji čita vaš trezor, nikada ključ vašeg Keyrook računa. Može otvoriti i datoteke uz vaše stavke, samo za čitanje.",
-  "android": "Passhold sada prati najnovija sigurnosna ažuriranja vašeg Keyrook računa."
+  "release": "0.8.5",
+  "extension": "Prijenos lozinki u Passhold sada su tri jasna koraka, napisana za preglednik koji koristite. Pri plaćanju Passhold ponovno ispunjava godinu isteka kartice na stranicama čiji popis godina počinje ranije.",
+  "android": "Prazan trezor Passhold sada ima gumb za vašu prvu prijavu i govori vam kako donijeti lozinke koje već imate."
 }

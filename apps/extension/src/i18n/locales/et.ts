@@ -968,6 +968,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Impordi',
   'settings.importBody':
     'Too oma paroolid Chrome’ist, Edge’ist, Firefoxist, Safarist, Apple Passwordsist, Bitwardenist, 1Passwordist, LastPassist, KeePassist, Dashlane’ist, Proton Passist või NordPassist: ekspordi need seal CSV-failina ja vali see siin. Ka faili kaardid, aadressid ja märkmed tulevad kaasa. Bitwardenist ekspordi JSON-ina (krüpteerimata): nende CSV jätab kaardid, isikud ja pääsuvõtmed välja. Dashlane paneb need eraldi failidesse: vali igaüks järjest.',
+  'settings.importOpen': 'Ava paroolid, mida {browser} hoiab.',
+  'settings.importOpenAt': 'Ava brauseris {browser} uus vaheleht ja mine aadressile {address}.',
+  'settings.importPhone': 'Kui {browser} on sinu Google’i kontole sisse logitud, on seal ka see, mille telefon Google Password Manageri salvestas.',
+  'settings.importExport': 'Ekspordi oma paroolid sealt: saad CSV-faili.',
   'settings.importChoose': 'Vali fail',
   'settings.importFound': 'Importimiseks leitud: {what}.',
   'settings.importLogins': { one: '{count} sisselogimine', other: '{count} sisselogimist' },

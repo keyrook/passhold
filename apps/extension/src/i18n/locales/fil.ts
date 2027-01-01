@@ -987,6 +987,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'I-import',
   'settings.importBody':
     'Ilipat ang iyong mga password mula sa Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass o NordPass: i-export doon bilang CSV file, saka piliin dito. Kasama rin ang mga card, address, at note sa file. Mula sa Bitwarden, i-export bilang JSON (hindi naka-encrypt): ang CSV nito ay walang kasamang card, identity, at passkey. Inilalagay ng Dashlane ang mga ito sa sarili nilang file: piliin ang bawat isa nang paisa-isa.',
+  'settings.importOpen': 'Buksan ang mga password na itinatago ng {browser}.',
+  'settings.importOpenAt': 'Sa {browser}, magbukas ng bagong tab at pumunta sa {address}.',
+  'settings.importPhone': 'Kung naka-sign in ang {browser} sa iyong Google Account, naroon din ang na-save ng iyong telepono sa Google Password Manager.',
+  'settings.importExport': 'I-export doon ang iyong mga password: makakakuha ka ng CSV file.',
   'settings.importChoose': 'Pumili ng file',
   'settings.importFound': 'Nakita para i-import: {what}.',
   'settings.importLogins': { one: '{count} login', other: '{count} login' },

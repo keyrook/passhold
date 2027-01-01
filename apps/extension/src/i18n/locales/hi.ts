@@ -990,6 +990,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'आयात',
   'settings.importBody':
     'Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass या NordPass से अपने पासवर्ड लाएँ: वहाँ उन्हें CSV फ़ाइल के रूप में निर्यात करें, फिर यहाँ चुनें। फ़ाइल में मौजूद कार्ड, पते और नोट भी आ जाते हैं। Bitwarden से JSON के रूप में निर्यात करें (एन्क्रिप्टेड नहीं): उसकी CSV में कार्ड, पहचान और पासकी नहीं होतीं। Dashlane उन्हें अपनी अलग फ़ाइलों में रखता है: हर एक को बारी-बारी से चुनें।',
+  'settings.importOpen': '{browser} में रखे पासवर्ड खोलें।',
+  'settings.importOpenAt': '{browser} में नया टैब खोलें और {address} पर जाएँ।',
+  'settings.importPhone': '{browser} आपके Google खाते में साइन इन हो, तो आपके फ़ोन ने Google Password Manager में जो सहेजा है वह भी वहीं है।',
+  'settings.importExport': 'वहाँ अपने पासवर्ड निर्यात करें: आपको एक CSV फ़ाइल मिलेगी।',
   'settings.importChoose': 'फ़ाइल चुनें',
   'settings.importFound': 'आयात के लिए मिला: {what}।',
   'settings.importLogins': { one: '{count} लॉगिन', other: '{count} लॉगिन' },

@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Nödåtkomst i Passhold är säkrare: en kontakt du litar på får nu bara en nyckel som läser ditt valv, aldrig nyckeln till ditt Keyrook-konto. Personen kan också öppna filerna i dina objekt, bara för läsning.",
-  "android": "Passhold följer nu de senaste säkerhetsuppdateringarna för ditt Keyrook-konto."
+  "release": "0.8.5",
+  "extension": "Att hämta dina lösenord till Passhold är nu tre tydliga steg, skrivna för webbläsaren du använder. När du betalar fyller Passhold åter i kortets utgångsår på sidor där listan med år börjar tidigare.",
+  "android": "Ett tomt Passhold-valv har nu en knapp för din första inloggning och berättar hur du hämtar lösenorden du redan har."
 }

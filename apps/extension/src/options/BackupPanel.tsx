@@ -21,9 +21,12 @@ import { describeError } from '../i18n/errors.js';
 import type { MessageKey } from '../i18n/locales/en.js';
 import { useT } from '../i18n/react.js';
 import { send, type RestoreResult, type SecurityKey } from '../lib/messaging.js';
+import { browserName, keepsInGoogle } from '../lib/name.js';
+import { isFirefox } from '../lib/platform.js';
+import { openBrowserPasswords } from '../ui/browserPasswords.js';
 import { useAction } from '../ui/hooks.js';
 import { BackupIcon, DownloadIcon, ExportIcon, ExternalIcon, ImportIcon, KeyIcon, PassholdMark } from '../ui/icons.js';
-import { Button, Callout } from '../ui/primitives.js';
+import { Button, Callout, cx } from '../ui/primitives.js';
 import { QrCode } from '../ui/QrCode.js';
 import { PasswordInput } from '../popup/PasswordInput.js';
 import { useProof } from '../ui/Proof.js';
@@ -106,7 +109,7 @@ export function BackupPanel({
   if (job === 'import') {
     return (
       <>
-        <SubpageHeader title={t('settings.import')} description={t('settings.importBody')} onBack={back} />
+        <SubpageHeader title={t('settings.import')} description={t('backup.importRow')} onBack={back} />
         <Import data={data} />
       </>
     );
@@ -373,10 +376,11 @@ function Import({ data }: { data: VaultData }) {
     <Section id="import">
       <Card>
         <input ref={input} type="file" accept=".csv,.json,.1pux,.kdbx,text/csv,application/json" className="hidden" onChange={(event) => void choose(event.target.files?.[0])} data-testid="import-file" />
-        <div>
-          <Button onClick={() => input.current?.click()}>{t('settings.importChoose')}</Button>
-        </div>
-        <p className="text-[12.5px] text-neutral-600 dark:text-neutral-400">{t('settings.importOnePux')}</p>
+        <ImportSteps>
+          <Button variant="primary" onClick={() => input.current?.click()}>
+            {t('settings.importChoose')}
+          </Button>
+        </ImportSteps>
         {pendingKdbx && (
           <form onSubmit={unlockKdbx} className="flex flex-col gap-3 rounded-xl bg-neutral-100 p-3 dark:bg-neutral-800" data-testid="import-kdbx-form">
             <p className="truncate font-mono text-[12.5px] text-neutral-700 dark:text-neutral-300">{pendingKdbx.name}</p>
@@ -475,7 +479,52 @@ function Import({ data }: { data: VaultData }) {
         )}
         {error && <Callout tone="danger">{error}</Callout>}
       </Card>
+      <div className="flex flex-col gap-2 border-t border-neutral-100 p-4 text-[12.5px] leading-relaxed text-neutral-600 dark:border-neutral-800/80 dark:text-neutral-400">
+        <p className="max-w-[72ch]">{t('settings.importBody')}</p>
+        <p className="max-w-[72ch]">{t('settings.importOnePux')}</p>
+      </div>
     </Section>
+  );
+}
+
+/**
+ * The way from the browser Passhold runs in, which is where most people's
+ * passwords are: open what it keeps, export it there, choose the file. Only
+ * the browser can write that file. Firefox lets no extension open its page of
+ * logins, so there its address is given to type.
+ */
+function ImportSteps({ children }: { children: ReactNode }) {
+  const t = useT();
+  const browser = browserName();
+  const steps = [
+    isFirefox() ? (
+      <p>{t('settings.importOpenAt', { browser, address: 'about:logins' })}</p>
+    ) : (
+      <>
+        <p>{t('settings.importOpen', { browser })}</p>
+        <Button size="sm" onClick={openBrowserPasswords}>
+          {t('general.browserSavingOpen')} <ExternalIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        </Button>
+        {keepsInGoogle() && <p className="text-[12.5px] text-neutral-600 dark:text-neutral-400">{t('settings.importPhone', { browser })}</p>}
+      </>
+    ),
+    <p>{t('settings.importExport')}</p>,
+    children,
+  ];
+  return (
+    <ol className="flex flex-col gap-4" data-testid="import-steps">
+      {steps.map((step, index) => (
+        <li key={index} className={cx('flex gap-3', step === children && 'items-center')}>
+          <span
+            aria-hidden="true"
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[12.5px] font-semibold text-brand-700 dark:bg-brand-500/10 dark:text-brand-300"
+          >
+            {new Intl.NumberFormat(t.locale).format(index + 1)}
+          </span>
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-2 pt-0.5 text-[13.5px] leading-relaxed">{step}</div>
+        </li>
+      ))}
+    </ol>
   );
 }
 

@@ -982,6 +982,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Import',
   'settings.importBody':
     'Aduceți-vă parolele din Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass sau NordPass: exportați-le acolo ca fișier CSV, apoi alegeți-l aici. Cardurile, adresele și notițele din fișier vin și ele. De la Bitwarden, exportați ca JSON (necriptat): CSV-ul lui lasă afară cardurile, identitățile și cheile de acces. Dashlane pune acestea în fișiere separate: alegeți-le pe rând.',
+  'settings.importOpen': 'Deschideți parolele pe care le păstrează {browser}.',
+  'settings.importOpenAt': 'În {browser}, deschideți o filă nouă și mergeți la {address}.',
+  'settings.importPhone': 'Dacă {browser} este conectat la Contul dvs. Google, acolo este și ce a salvat telefonul în Google Password Manager.',
+  'settings.importExport': 'Exportați-vă parolele de acolo: primiți un fișier CSV.',
   'settings.importChoose': 'Alegeți fișierul',
   'settings.importFound': 'S-au găsit {what} de importat.',
   'settings.importLogins': {

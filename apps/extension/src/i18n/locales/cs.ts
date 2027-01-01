@@ -961,6 +961,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Import',
   'settings.importBody':
     'Přineste svá hesla z Chrome, Edge, Firefoxu, Safari, Apple Passwords, Bitwardenu, 1Password, LastPassu, KeePassu, Dashlane, Proton Pass nebo NordPassu: exportujte je tam jako soubor CSV a pak ho tady vyberte. Karty, adresy a poznámky v souboru se přenesou také. Z Bitwardenu exportujte jako JSON (nešifrovaný): jeho CSV vynechává karty, identity a přístupové klíče. Dashlane ukládá tyto věci do vlastních souborů: vyberte je jeden po druhém.',
+  'settings.importOpen': 'Otevřete hesla, která {browser} uchovává.',
+  'settings.importOpenAt': 'V prohlížeči {browser} otevřete novou kartu a přejděte na {address}.',
+  'settings.importPhone': 'Je-li {browser} přihlášený k vašemu účtu Google, je tam i to, co telefon uložil do Google Password Manageru.',
+  'settings.importExport': 'Exportujte tam svá hesla: dostanete soubor CSV.',
   'settings.importChoose': 'Vybrat soubor',
   'settings.importFound': 'Nalezeno k importu: {what}.',
   'settings.importLogins': { one: '{count} přihlášení', few: '{count} přihlášení', many: '{count} přihlášení', other: '{count} přihlášení' },

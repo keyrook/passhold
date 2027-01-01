@@ -935,6 +935,13 @@ export const en = {
   'settings.import': 'Import',
   'settings.importBody':
     'Bring your passwords from Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass or NordPass: export them there as a CSV file, then choose it here. Cards, addresses and notes in the file come too. From Bitwarden, export as JSON (not encrypted): its CSV leaves out cards, identities and passkeys. Dashlane puts those in files of their own: choose each in turn.',
+  // The steps on the Import page, for the browser it is open in.
+  'settings.importOpen': 'Open the passwords {browser} keeps.',
+  // Firefox: {address} is about:logins, typed by hand.
+  'settings.importOpenAt': 'In {browser}, open a new tab and go to {address}.',
+  // Chrome alone: what an Android phone saved is in the same place.
+  'settings.importPhone': 'With {browser} signed in to your Google Account, what your phone saved in Google Password Manager is there too.',
+  'settings.importExport': 'Export your passwords there: you get a CSV file.',
   'settings.importChoose': 'Choose file',
   'settings.importFound': 'Found {what} to import.',
   'settings.importLogins': { one: '{count} login', other: '{count} logins' },

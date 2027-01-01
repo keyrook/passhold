@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "O acesso de emergência do Passhold está mais seguro: um contacto de confiança recebe agora apenas uma chave que lê o seu cofre, nunca a chave da sua conta Keyrook. Pode também abrir os ficheiros dos seus itens, apenas para leitura.",
-  "android": "O Passhold acompanha agora as atualizações de segurança mais recentes da sua conta Keyrook."
+  "release": "0.8.5",
+  "extension": "Trazer as suas palavras-passe para o Passhold são agora três passos claros, escritos para o navegador que utiliza. Ao pagar, o Passhold volta a preencher o ano de validade do cartão em páginas cuja lista de anos começa antes.",
+  "android": "Um cofre do Passhold vazio tem agora um botão para o seu primeiro início de sessão e diz como trazer as palavras-passe que já tem."
 }

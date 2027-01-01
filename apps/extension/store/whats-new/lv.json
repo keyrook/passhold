@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Passhold ārkārtas piekļuve ir drošāka: uzticamā kontaktpersona tagad saņem tikai atslēgu, kas lasa tavu glabātuvi, nekad ne tava Keyrook konta atslēgu. Tā var arī atvērt failus pie taviem ierakstiem, tikai lasīšanai.",
-  "android": "Passhold tagad seko jaunākajiem tava Keyrook konta drošības atjauninājumiem."
+  "release": "0.8.5",
+  "extension": "Paroļu pārnešana uz Passhold tagad ir trīs skaidri soļi, kas uzrakstīti jūsu izmantotajam pārlūkam. Maksājot Passhold atkal aizpilda kartes derīguma gadu lapās, kuru gadu saraksts sākas agrāk.",
+  "android": "Tukšā Passhold seifā tagad ir poga pirmajam pieteikšanās ierakstam, un tas pastāsta, kā pārnest paroles, kas jums jau ir."
 }

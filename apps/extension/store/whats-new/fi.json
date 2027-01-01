@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Passholdin hätäkäyttö on turvallisempaa: luotettu yhteyshenkilö saa nyt vain avaimen, jolla holvisi luetaan, ei koskaan Keyrook-tilisi avainta. Hän voi myös avata kohteisiisi liitetyt tiedostot, vain luettavaksi.",
-  "android": "Passhold seuraa nyt Keyrook-tilisi uusimpia tietoturvapäivityksiä."
+  "release": "0.8.5",
+  "extension": "Salasanojen tuominen Passholdiin on nyt kolme selkeää vaihetta, jotka on kirjoitettu käyttämällesi selaimelle. Maksaessasi Passhold täyttää taas kortin viimeisen voimassaolovuoden sivuilla, joiden vuosiluettelo alkaa aiemmin.",
+  "android": "Tyhjässä Passhold-holvissa on nyt painike ensimmäiselle kirjautumistiedollesi, ja se kertoo, miten tuot salasanat, jotka sinulla jo on."
 }

@@ -930,6 +930,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Увоз',
   'settings.importBody':
     'Донесите лозинке из Chrome-а, Edge-а, Firefox-а, Safari-ја, Apple Passwords, Bitwarden-а, 1Password-а, LastPass-а, KeePass-а, Dashlane-а, Proton Pass-а или NordPass-а: извезите их тамо као CSV датотеку, па је изаберите овде. Картице, адресе и белешке у датотеци долазе такође. Из Bitwarden-а извезите као JSON (није шифровано): његов CSV изоставља картице, идентитете и приступне кључеве. Dashlane их ставља у сопствене датотеке: изаберите сваку редом.',
+  'settings.importOpen': 'Отворите лозинке које чува {browser}.',
+  'settings.importOpenAt': 'У прегледачу {browser} отворите нову картицу и идите на {address}.',
+  'settings.importPhone': 'Ако је {browser} пријављен на ваш Google налог, тамо је и оно што је телефон сачувао у Google Password Manager.',
+  'settings.importExport': 'Извезите тамо своје лозинке: добијате CSV датотеку.',
   'settings.importChoose': 'Изаберите датотеку',
   'settings.importFound': 'Пронађено за увоз: {what}.',
   'settings.importLogins': { one: '{count} пријава', few: '{count} пријаве', other: '{count} пријава' },

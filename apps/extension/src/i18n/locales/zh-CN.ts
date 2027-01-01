@@ -847,6 +847,10 @@ export const dictionary: Dictionary = {
 
   'settings.import': '导入',
   'settings.importBody': '将您在 Chrome、Edge、Firefox、Safari、Apple Passwords、Bitwarden、1Password、LastPass、KeePass、Dashlane、Proton Pass 或 NordPass 中的密码导入：请先在那里将它们导出为 CSV 文件，然后在此处选择。文件中的银行卡、地址和笔记也会一并导入。从 Bitwarden 导出时请选择 JSON（未加密）：其 CSV 不包含银行卡、身份信息和通行密钥。Dashlane 会将这些内容放在单独的文件中：请依次选择每个文件。',
+  'settings.importOpen': '打开 {browser} 保存的密码。',
+  'settings.importOpenAt': '在 {browser} 中打开新标签页，然后前往 {address}。',
+  'settings.importPhone': '如果 {browser} 已登录您的 Google 账号，手机保存在 Google Password Manager 中的密码也在那里。',
+  'settings.importExport': '在那里导出您的密码：您会得到一个 CSV 文件。',
   'settings.importChoose': '选择文件',
   'settings.importFound': '找到要导入的 {what}。',
   'settings.importLogins': { other: '{count} 个登录项' },

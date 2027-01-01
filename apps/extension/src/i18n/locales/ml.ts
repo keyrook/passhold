@@ -922,6 +922,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'ഇമ്പോർട്ട്',
   'settings.importBody':
     'Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass അല്ലെങ്കിൽ NordPass-ൽ നിന്ന് നിങ്ങളുടെ പാസ്‌വേഡുകൾ കൊണ്ടുവരിക: അവിടെ അവ ഒരു CSV ഫയലായി എക്സ്പോർട്ട് ചെയ്യുക, എന്നിട്ട് ഇവിടെ തിരഞ്ഞെടുക്കുക. ഫയലിലെ കാർഡുകളും വിലാസങ്ങളും കുറിപ്പുകളും കൂടി വരും. Bitwarden-ൽ നിന്ന് JSON ആയി (എൻക്രിപ്റ്റ് ചെയ്യാത്തത്) എക്സ്പോർട്ട് ചെയ്യുക: അതിന്റെ CSV കാർഡുകളും ഐഡന്റിറ്റികളും പാസ്‌കീകളും ഒഴിവാക്കുന്നു. Dashlane അവ പ്രത്യേക ഫയലുകളിലാക്കുന്നു: ഓരോന്നും മാറി മാറി തിരഞ്ഞെടുക്കുക.',
+  'settings.importOpen': '{browser} സൂക്ഷിക്കുന്ന പാസ്‌വേഡുകൾ തുറക്കുക.',
+  'settings.importOpenAt': '{browser}-ൽ ഒരു പുതിയ ടാബ് തുറന്ന് {address} എന്നതിലേക്ക് പോകുക.',
+  'settings.importPhone': '{browser} നിങ്ങളുടെ Google അക്കൗണ്ടിൽ സൈൻ ഇൻ ചെയ്തിട്ടുണ്ടെങ്കിൽ, നിങ്ങളുടെ ഫോൺ Google Password Manager-ൽ സംരക്ഷിച്ചതും അവിടെയുണ്ട്.',
+  'settings.importExport': 'അവിടെ നിങ്ങളുടെ പാസ്‌വേഡുകൾ എക്സ്പോർട്ട് ചെയ്യുക: ഒരു CSV ഫയൽ ലഭിക്കും.',
   'settings.importChoose': 'ഫയൽ തിരഞ്ഞെടുക്കുക',
   'settings.importFound': 'ഇമ്പോർട്ട് ചെയ്യാൻ കണ്ടെത്തി: {what}.',
   'settings.importLogins': { one: '{count} ലോഗിൻ', other: '{count} ലോഗിനുകൾ' },

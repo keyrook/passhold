@@ -924,6 +924,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Ingiza',
   'settings.importBody':
     'Leta nywila zako kutoka Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass au NordPass: zisafirishe huko kama faili ya CSV, kisha uchague hapa. Kadi, anwani na vidokezo vilivyomo kwenye faili vinakuja pia. Kutoka Bitwarden, safirisha kama JSON (haijasimbwa kwa njia fiche): CSV yake haijumuishi kadi, vitambulisho wala passkeys. Dashlane inaviweka kwenye faili zake: chagua kila moja kwa zamu.',
+  'settings.importOpen': 'Fungua nywila ambazo {browser} inahifadhi.',
+  'settings.importOpenAt': 'Katika {browser}, fungua kichupo kipya na uende kwenye {address}.',
+  'settings.importPhone': 'Ikiwa {browser} imeingia kwenye Akaunti yako ya Google, yale ambayo simu yako imehifadhi katika Google Password Manager yapo hapo pia.',
+  'settings.importExport': 'Safirisha nywila zako huko: utapata faili ya CSV.',
   'settings.importChoose': 'Chagua faili',
   'settings.importFound': 'Imepatikana {what} kuingiza.',
   'settings.importLogins': { one: 'Akaunti {count} ya kuingia', other: 'Akaunti {count} za kuingia' },

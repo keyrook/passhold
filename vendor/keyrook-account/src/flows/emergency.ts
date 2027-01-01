@@ -277,7 +277,9 @@ export async function trustEmergencyContact(api: HttpSyncAdapter, opened: Emerge
     }
   }
   const existing = await pinOf(state, productKey, otherId);
-  if (!compared && existing?.compared && existing.contactKey === grant.otherKey) {
+  // Whatever key the server lists now, an unchecked pin replaces no compared
+  // one: the listing may be a swap, and the compared key would be lost with it.
+  if (!compared && existing?.compared) {
     return { ...opened, state };
   }
   const box = await sealContactPin(productKey.key, { contactKey: grant.otherKey, compared }, productKey.accountId, otherId, productKey.product);

@@ -925,6 +925,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'దిగుమతి',
   'settings.importBody':
     'Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass లేదా NordPass నుండి మీ పాస్‌వర్డ్‌లను తీసుకురండి: అక్కడ CSV ఫైల్‌గా ఎగుమతి చేసి, ఇక్కడ దాన్ని ఎంచుకోండి. ఫైల్‌లోని కార్డ్‌లు, చిరునామాలు మరియు నోట్‌లు కూడా వస్తాయి. Bitwarden నుండి JSON గా ఎగుమతి చేయండి (ఎన్‌క్రిప్ట్ చేయకుండా): దాని CSV కార్డ్‌లు, గుర్తింపులు మరియు పాస్‌కీలను వదిలేస్తుంది. Dashlane వాటిని వేర్వేరు ఫైళ్ళలో ఉంచుతుంది: ఒక్కొక్కటీ వరుసగా ఎంచుకోండి.',
+  'settings.importOpen': '{browser} ఉంచే పాస్‌వర్డ్‌లను తెరవండి.',
+  'settings.importOpenAt': '{browser}లో కొత్త ట్యాబ్ తెరిచి {address}కు వెళ్లండి.',
+  'settings.importPhone': '{browser} మీ Google ఖాతాలో సైన్ ఇన్ అయి ఉంటే, మీ ఫోన్ Google Password Managerలో సేవ్ చేసినవి కూడా అక్కడే ఉంటాయి.',
+  'settings.importExport': 'అక్కడ మీ పాస్‌వర్డ్‌లను ఎగుమతి చేయండి: మీకు CSV ఫైల్ వస్తుంది.',
   'settings.importChoose': 'ఫైల్‌ను ఎంచుకో',
   'settings.importFound': 'దిగుమతి చేయడానికి {what} కనుగొనబడ్డాయి.',
   'settings.importLogins': { one: '{count} లాగిన్', other: '{count} లాగిన్‌లు' },

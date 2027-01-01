@@ -891,6 +891,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Nhập vào',
   'settings.importBody':
     'Mang mật khẩu từ Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass hoặc NordPass sang: xuất chúng ra file CSV ở đó, rồi chọn file ở đây. Thẻ, địa chỉ và ghi chú trong file cũng được mang theo. Với Bitwarden, hãy xuất dạng JSON (không mã hoá): file CSV của Bitwarden không có thẻ, danh tính và passkey. Dashlane để những thứ đó trong các file riêng: hãy chọn lần lượt từng file.',
+  'settings.importOpen': 'Mở chỗ {browser} giữ mật khẩu.',
+  'settings.importOpenAt': 'Trong {browser}, mở một tab mới rồi vào {address}.',
+  'settings.importPhone': 'Nếu {browser} đang đăng nhập Tài khoản Google của bạn, những gì điện thoại đã lưu trong Google Password Manager cũng ở đó.',
+  'settings.importExport': 'Xuất mật khẩu của bạn ở đó: bạn sẽ có một file CSV.',
   'settings.importChoose': 'Chọn file',
   'settings.importFound': 'Tìm thấy {what} để nhập.',
   'settings.importLogins': { other: '{count} đăng nhập' },

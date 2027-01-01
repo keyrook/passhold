@@ -965,6 +965,10 @@ export const dictionary: Dictionary = {
   'settings.import': '가져오기',
   'settings.importBody':
     'Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass, NordPass에서 비밀번호를 가져올 수 있습니다. 각 서비스에서 CSV 파일로 내보낸 뒤 여기에서 선택하세요. 파일에 있는 카드, 주소, 메모도 함께 가져옵니다. Bitwarden은 JSON(암호화되지 않음)으로 내보내세요. Bitwarden의 CSV에는 카드, 신원 정보, 패스키가 빠져 있습니다. Dashlane은 이것들을 별도의 파일로 나눠 내보내므로, 하나씩 차례로 선택하세요.',
+  'settings.importOpen': '{browser}에 저장된 비밀번호를 여세요.',
+  'settings.importOpenAt': '{browser}에서 새 탭을 열고 {address}(으)로 이동하세요.',
+  'settings.importPhone': '{browser}에서 Google 계정에 로그인했다면, 휴대전화가 Google Password Manager에 저장한 것도 그곳에 있습니다.',
+  'settings.importExport': '그곳에서 비밀번호를 내보내세요. CSV 파일이 만들어집니다.',
   'settings.importChoose': '파일 선택',
   'settings.importFound': '가져올 항목: {what}.',
   'settings.importLogins': { other: '로그인 정보 {count}개' },

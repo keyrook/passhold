@@ -989,6 +989,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Tuo',
   'settings.importBody':
     'Tuo salasanasi Chromesta, Edgestä, Firefoxista, Safarista, Apple Passwordsista, Bitwardenista, 1Passwordista, LastPassista, KeePassista, Dashlanesta, Proton Passista tai NordPassista: vie ne siellä CSV-tiedostona ja valitse se täällä. Myös tiedoston kortit, osoitteet ja muistiinpanot tulevat mukaan. Bitwardenista vie JSON-muodossa (ei salattuna): sen CSV jättää pois kortit, henkilöllisyydet ja passkeyt. Dashlane laittaa nämä omiin tiedostoihinsa: valitse jokainen vuorollaan.',
+  'settings.importOpen': 'Avaa salasanat, jotka {browser} säilyttää.',
+  'settings.importOpenAt': 'Avaa uusi välilehti selaimessa {browser} ja siirry osoitteeseen {address}.',
+  'settings.importPhone': 'Jos {browser} on kirjautunut Google-tilillesi, siellä on myös se, minkä puhelimesi on tallentanut Google Password Manageriin.',
+  'settings.importExport': 'Vie salasanasi siellä: saat CSV-tiedoston.',
   'settings.importChoose': 'Valitse tiedosto',
   'settings.importFound': 'Löytyi tuotavaksi: {what}.',
   'settings.importLogins': { one: '{count} kirjautumistieto', other: '{count} kirjautumistietoa' },

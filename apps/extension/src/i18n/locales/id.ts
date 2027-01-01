@@ -889,6 +889,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Impor',
   'settings.importBody':
     'Bawa sandi Anda dari Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass, atau NordPass: ekspor di sana sebagai berkas CSV, lalu pilih di sini. Kartu, alamat, dan catatan dalam berkas itu ikut juga. Dari Bitwarden, ekspor sebagai JSON (tidak terenkripsi): CSV-nya tidak menyertakan kartu, identitas, dan kunci sandi. Dashlane memasukkan itu dalam berkas tersendiri: pilih masing-masing secara bergantian.',
+  'settings.importOpen': 'Buka sandi yang disimpan {browser}.',
+  'settings.importOpenAt': 'Di {browser}, buka tab baru lalu buka {address}.',
+  'settings.importPhone': 'Jika {browser} masuk ke Akun Google Anda, yang disimpan ponsel Anda di Google Password Manager juga ada di sana.',
+  'settings.importExport': 'Ekspor sandi Anda di sana: Anda mendapat berkas CSV.',
   'settings.importChoose': 'Pilih berkas',
   'settings.importFound': 'Ditemukan {what} untuk diimpor.',
   'settings.importLogins': { other: '{count} login' },

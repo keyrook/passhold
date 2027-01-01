@@ -287,14 +287,15 @@ function PasswordsAt({
                 <Muted>{t('vault.emptyBody')}</Muted>
                 {!viewOnly && (
                   <div className="flex flex-wrap justify-center gap-2 pt-1">
-                    <Button size="sm" variant="primary" onClick={() => setOpen({ name: 'edit', id: null })}>
-                      {t('vault.add')}
-                    </Button>
+                    {/* Import first: most people come with passwords a browser keeps already. */}
                     {!place && (
-                      <Button size="sm" onClick={onImport}>
+                      <Button size="sm" variant="primary" onClick={onImport}>
                         {t('vault.import')}
                       </Button>
                     )}
+                    <Button size="sm" variant={place ? 'primary' : 'secondary'} onClick={() => setOpen({ name: 'edit', id: null })}>
+                      {t('vault.add')}
+                    </Button>
                   </div>
                 )}
               </div>

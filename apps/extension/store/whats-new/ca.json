@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "L’accés d’emergència de Passhold és més segur: un contacte de confiança ara rep només una clau que llegeix la teva caixa forta, mai la clau del teu compte de Keyrook. També pot obrir els fitxers dels teus elements, només per llegir-los.",
-  "android": "Passhold ara segueix les últimes millores de seguretat del teu compte de Keyrook."
+  "release": "0.8.5",
+  "extension": "Portar les teves contrasenyes a Passhold ara són tres passos clars, escrits per al navegador que fas servir. En pagar, Passhold torna a omplir l’any de caducitat de la targeta a les pàgines on la llista d’anys comença abans.",
+  "android": "Una caixa forta de Passhold buida ara té un botó per al teu primer inici de sessió, i et diu com portar-hi les contrasenyes que ja tens."
 }

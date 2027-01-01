@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Noodtoegang in Passhold is veiliger: een contact dat je vertrouwt krijgt nu alleen een sleutel die je kluis leest, nooit de sleutel van je Keyrook-account. Diegene kan ook de bestanden bij je items openen, alleen om te lezen.",
-  "android": "Passhold volgt nu de nieuwste beveiligingsupdates van je Keyrook-account."
+  "release": "0.8.5",
+  "extension": "Je wachtwoorden naar Passhold halen gaat nu in drie duidelijke stappen, geschreven voor de browser die je gebruikt. Bij het afrekenen vult Passhold het vervaljaar van je kaart weer in op pagina’s waar de lijst met jaren eerder begint.",
+  "android": "Een lege Passhold-kluis heeft nu een knop voor je eerste login en vertelt je hoe je de wachtwoorden meeneemt die je al hebt."
 }

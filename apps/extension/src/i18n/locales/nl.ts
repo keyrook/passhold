@@ -923,6 +923,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Importeren',
   'settings.importBody':
     'Haal je wachtwoorden uit Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass of NordPass: exporteer ze daar als csv-bestand en kies het hier. Kaarten, adressen en notities in het bestand komen ook mee. Exporteer uit Bitwarden als json (niet versleuteld): de csv daarvan laat kaarten, identiteiten en toegangssleutels weg. Dashlane zet die in eigen bestanden: kies ze om de beurt.',
+  'settings.importOpen': 'Open de wachtwoorden die {browser} bewaart.',
+  'settings.importOpenAt': 'Open in {browser} een nieuw tabblad en ga naar {address}.',
+  'settings.importPhone': 'Is {browser} ingelogd op je Google-account, dan staat daar ook wat je telefoon in Google Password Manager heeft opgeslagen.',
+  'settings.importExport': 'Exporteer je wachtwoorden daar: je krijgt een csv-bestand.',
   'settings.importChoose': 'Bestand kiezen',
   'settings.importFound': '{what} gevonden om te importeren.',
   'settings.importLogins': { one: '{count} inlog', other: '{count} inlogs' },

@@ -972,6 +972,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'インポート',
   'settings.importBody':
     'Chrome、Edge、Firefox、Safari、Apple Passwords、Bitwarden、1Password、LastPass、KeePass、Dashlane、Proton Pass、NordPass からパスワードを取り込みます。それぞれで CSV ファイルとしてエクスポートし、ここで選んでください。ファイル内のカード、住所、メモも取り込まれます。Bitwarden からは JSON（暗号化されていないもの）でエクスポートしてください。Bitwarden の CSV にはカード、ID、パスキーが含まれません。Dashlane はそれらを別のファイルに分けます。順番に 1 つずつ選んでください。',
+  'settings.importOpen': '{browser} に保存されているパスワードを開きます。',
+  'settings.importOpenAt': '{browser} で新しいタブを開き、{address} に移動します。',
+  'settings.importPhone': '{browser} で Google アカウントにログインしていれば、スマートフォンが Google Password Manager に保存したものもそこにあります。',
+  'settings.importExport': 'そこでパスワードをエクスポートします。CSV ファイルができます。',
   'settings.importChoose': 'ファイルを選択',
   'settings.importFound': '取り込むもの：{what}。',
   'settings.importLogins': { other: '{count} 件のログイン情報' },

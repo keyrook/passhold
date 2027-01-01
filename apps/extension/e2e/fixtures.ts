@@ -3,10 +3,10 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 // The test build: it talks to a Keyrook server on 127.0.0.1 — the kit's, in account-fixtures.ts — never the real one.
-const EXTENSION_PATH = resolve(import.meta.dirname, '../../../.tmp/extension-test');
+export const EXTENSION_PATH = resolve(import.meta.dirname, '../../../.tmp/extension-test');
 // Throwaway profiles stay inside the repository: nothing a test does may
 // leave anything behind on the machine.
-const PROFILE_ROOT = resolve(import.meta.dirname, '../../../.tmp/profiles');
+export const PROFILE_ROOT = resolve(import.meta.dirname, '../../../.tmp/profiles');
 const DOWNLOADS = resolve(import.meta.dirname, '../../../.tmp/downloads');
 
 export const MASTER = 'correct horse battery staple';
@@ -85,6 +85,9 @@ const PAY = `<!doctype html><title>Pay</title>
     <input id="cc-csc" autocomplete="cc-csc" placeholder="CVC">
     <button type="submit">Pay</button>
   </form>`;
+
+/** A list's options, one for each number from the first to the last. */
+const listed = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, i) => `<option>${first + i}</option>`).join('');
 
 export const SITES: Record<string, string> = {
   'https://passkeys.example.test/': `<!doctype html><title>Passkeys</title><h1>Passkeys</h1>${PASSKEY_SITE}`,
@@ -225,7 +228,20 @@ export const SITES: Record<string, string> = {
       <input id="so-the" name="so_the" placeholder="Số thẻ">
       <input id="chu-the" placeholder="Tên chủ thẻ">
       <label for="thang">Tháng</label><select id="thang" name="thang"><option value="">--</option>${[...Array(12)].map((_, i) => `<option value="${String(i + 1).padStart(2, '0')}">${String(i + 1).padStart(2, '0')}</option>`).join('')}</select>
-      <label for="nam">Năm</label><select id="nam" name="nam"><option value="">--</option>${[...Array(12)].map((_, i) => `<option>${2025 + i}</option>`).join('')}</select>
+      <label for="nam">Năm</label><select id="nam" name="nam"><option value="">--</option>${[...Array(12)].map((_, i) => `<option>${new Date().getFullYear() + i}</option>`).join('')}</select>
+      <input id="cvv" type="password" placeholder="CVV">
+      <button type="submit">Thanh toán</button>
+    </form></html>`,
+  // The same kind of checkout, its years written out long ago and never touched since, under a birthday in three lists:
+  // both dates say "Tháng" and "Năm" and no more.
+  'https://shop.example.test/vi-cu': `<!doctype html><html lang="vi"><title>Thanh toán</title>
+    <form id="the" action="/xong" method="post">
+      <label for="ngay-sinh">Ngày</label><select id="ngay-sinh"><option value="">--</option>${listed(1, 31)}</select>
+      <label for="thang-sinh">Tháng</label><select id="thang-sinh"><option value="">--</option>${listed(1, 12)}</select>
+      <label for="nam-sinh">Năm</label><select id="nam-sinh"><option value="">--</option>${listed(1930, new Date().getFullYear())}</select>
+      <input id="so-the" name="so_the" placeholder="Số thẻ">
+      <label for="thang">Tháng</label><select id="thang" name="thang"><option value="">--</option>${listed(1, 12)}</select>
+      <label for="nam">Năm</label><select id="nam" name="nam"><option value="">--</option>${listed(2020, new Date().getFullYear() + 9)}</select>
       <input id="cvv" type="password" placeholder="CVV">
       <button type="submit">Thanh toán</button>
     </form></html>`,
@@ -260,11 +276,12 @@ export interface Extension {
 /**
  * A browser with the test build loaded, in a throwaway profile: one device.
  * `extension` and `args`: another build, and what else Chromium is started
- * with (e2e/store-build.spec.ts).
+ * with (e2e/store-build.spec.ts). `kept`: a profile of the caller's own, left
+ * on disk as the browser closes, to open again.
  */
-export async function launchBrowser({ extension = EXTENSION_PATH, args = [] }: { extension?: string; args?: string[] } = {}): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
+export async function launchBrowser({ extension = EXTENSION_PATH, args = [], kept }: { extension?: string; args?: string[]; kept?: string } = {}): Promise<{ context: BrowserContext; close: () => Promise<void> }> {
   mkdirSync(PROFILE_ROOT, { recursive: true });
-  const profile = mkdtempSync(join(PROFILE_ROOT, 'chrome-'));
+  const profile = kept ?? mkdtempSync(join(PROFILE_ROOT, 'chrome-'));
   const context = await chromium.launchPersistentContext(profile, {
     channel: 'chromium',
     downloadsPath: DOWNLOADS,
@@ -275,7 +292,7 @@ export async function launchBrowser({ extension = EXTENSION_PATH, args = [] }: {
     context,
     close: async () => {
       await context.close();
-      rmSync(profile, { recursive: true, force: true });
+      if (!kept) rmSync(profile, { recursive: true, force: true });
     },
   };
 }

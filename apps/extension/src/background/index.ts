@@ -510,7 +510,11 @@ async function current(): Promise<UnlockedVault | null> {
   if (!key) return null;
   const dataKey = await importDataKey(key);
   const opened: UnlockedVault = { file, dataKey, data: await readPayload(file, dataKey) };
-  if (epoch === locks) cached = opened;
+  if (epoch === locks) {
+    cached = opened;
+    // This worker has just started, the vault already open. Reading the vault neither waits for the alarm nor fails with it.
+    if (opened.data.account?.tokens) void armSync().catch(() => undefined);
+  }
   return opened;
 }
 
@@ -693,7 +697,10 @@ async function opened(vault: UnlockedVault, pin: 'renew' | 'keep' = 'renew'): Pr
   await chrome.alarms.create(AUTO_LOCK_ALARM, { periodInMinutes: 1 });
   broadcast();
   const unlock = await loadDevice();
-  if (vault.data.account?.tokens) scheduleSync(1_000);
+  if (vault.data.account?.tokens) {
+    await armSync();
+    scheduleSync(1_000);
+  }
   return unlockedView(vault, unlock && credentialOf(unlock), (await loadKeys()).map(keyOf));
 }
 
@@ -1418,6 +1425,18 @@ function cancelScheduledSync(): boolean {
   syncTimer = undefined;
   syncAgain = false;
   return had;
+}
+
+/**
+ * The round every five minutes, which brings in what other devices changed
+ * while the vault stays open. Chrome drops an extension's alarms when it
+ * updates it, and Firefox when it closes, so signing in is not the only time
+ * it is set: each time the vault opens, or a worker finds it open, it is set
+ * again if it is gone. One still running is left to its own time, or whoever
+ * unlocks often would never hear of a change.
+ */
+async function armSync(): Promise<void> {
+  if (!(await chrome.alarms.get(SYNC_ALARM))) await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
 }
 
 /** Soon, and once: a burst of edits is one sync. If a sync is already running when the timer fires, another follows right after. */
@@ -2397,7 +2416,7 @@ async function adopt(auth: Authenticated): Promise<{ joined: boolean }> {
     return { joined: true };
   }
   await keep(auth);
-  await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
+  await armSync();
   scheduleSync(0);
   return { joined: false };
 }
@@ -2421,7 +2440,7 @@ async function signIn(
     accountFailure(error);
   }
   await followAccountPassword(String(password));
-  await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
+  await armSync();
   return { ...(await syncNow()), recoveryKey };
 }
 
@@ -2604,7 +2623,7 @@ async function signInWithAccountPasskey(touch: AccountPasskeyTouch): Promise<Syn
   } catch (error) {
     accountFailure(error);
   }
-  await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
+  await armSync();
   return syncNow();
 }
 
@@ -2618,7 +2637,7 @@ async function joined(): Promise<AccountLink> {
 /** The sign-in is in the vault now: out of session memory, and syncing on schedule. */
 async function settleJoin(): Promise<void> {
   await chrome.storage.session.remove(JOIN);
-  await chrome.alarms.create(SYNC_ALARM, { periodInMinutes: 5 });
+  await armSync();
 }
 
 /** A vault just made, with the account in it from the start. */

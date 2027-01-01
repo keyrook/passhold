@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Akses darurat di Passhold kini lebih aman: kontak tepercaya hanya menerima kunci untuk membaca brankas Anda, tidak pernah kunci akun Keyrook Anda. Mereka juga dapat membuka file yang tersimpan pada item Anda, hanya untuk dibaca.",
-  "android": "Passhold kini mengikuti pembaruan keamanan terbaru akun Keyrook Anda."
+  "release": "0.8.5",
+  "extension": "Membawa sandi Anda ke Passhold kini hanya tiga langkah jelas, ditulis untuk browser yang Anda pakai. Saat membayar, Passhold kembali mengisi tahun kedaluwarsa kartu Anda di halaman yang daftar tahunnya dimulai lebih awal.",
+  "android": "Brankas Passhold yang kosong kini punya tombol untuk login pertama Anda, dan memberi tahu cara membawa sandi yang sudah Anda miliki."
 }

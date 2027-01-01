@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Passholdi hädajuurdepääs on turvalisem: usaldatud kontakt saab nüüd ainult võtme, mis loeb sinu hoidlat, mitte kunagi sinu Keyrooki konto võtit. Ta saab avada ka sinu kirjete faile, ainult lugemiseks.",
-  "android": "Passhold järgib nüüd sinu Keyrooki konto uusimaid turvauuendusi."
+  "release": "0.8.5",
+  "extension": "Paroolide toomine Passholdi on nüüd kolm selget sammu, kirjutatud brauserile, mida kasutad. Maksmisel täidab Passhold taas kaardi aegumisaasta ka lehtedel, kus aastate loend algab varem.",
+  "android": "Tühjal Passholdi hoidlal on nüüd nupp sinu esimese sisselogimise jaoks ning see ütleb, kuidas tuua paroolid, mis sul juba on."
 }

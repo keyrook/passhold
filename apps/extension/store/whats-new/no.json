@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Nødtilgang i Passhold er tryggere: En kontakt du stoler på, får nå bare en nøkkel som leser hvelvet ditt, aldri nøkkelen til Keyrook-kontoen din. De kan også åpne filene i elementene dine, bare for lesing.",
-  "android": "Passhold følger nå de nyeste sikkerhetsoppdateringene for Keyrook-kontoen din."
+  "release": "0.8.5",
+  "extension": "Å ta med passordene dine til Passhold er nå tre tydelige steg, skrevet for nettleseren du bruker. Når du betaler, fyller Passhold igjen ut kortets utløpsår på sider der listen over år begynner tidligere.",
+  "android": "Et tomt Passhold-hvelv har nå en knapp for din første innlogging, og forteller deg hvordan du tar med passordene du allerede har."
 }

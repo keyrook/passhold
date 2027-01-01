@@ -930,6 +930,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'Importa',
   'settings.importBody':
     'Porta les teves contrasenyes de Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass o NordPass: exporta-les allà com a fitxer CSV, i després tria’l aquí. Les targetes, adreces i notes del fitxer també arriben. Des de Bitwarden, exporta com a JSON (no xifrat): el seu CSV deixa fora targetes, identitats i claus d’accés. Dashlane posa aquestes coses en fitxers propis: tria’n cada un per torn.',
+  'settings.importOpen': 'Obre les contrasenyes que guarda {browser}.',
+  'settings.importOpenAt': 'A {browser}, obre una pestanya nova i ves a {address}.',
+  'settings.importPhone': 'Si {browser} té la sessió iniciada al teu compte de Google, també hi ha el que el telèfon ha desat al Google Password Manager.',
+  'settings.importExport': 'Exporta-hi les teves contrasenyes: obtindràs un fitxer CSV.',
   'settings.importChoose': 'Tria el fitxer',
   'settings.importFound': 'S’ha trobat {what} per importar.',
   'settings.importLogins': { one: '{count} inici de sessió', many: '{count} inicis de sessió', other: '{count} inicis de sessió' },

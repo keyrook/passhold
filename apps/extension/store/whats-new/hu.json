@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "A Passhold vészhelyzeti hozzáférése biztonságosabb: a megbízható kapcsolattartó most csak a széfed olvasására szolgáló kulcsot kapja meg, a Keyrook-fiókod kulcsát soha. Az elemeidhez csatolt fájlokat is megnyithatja, csak olvasásra.",
-  "android": "A Passhold mostantól követi a Keyrook-fiókod legújabb biztonsági frissítéseit."
+  "release": "0.8.5",
+  "extension": "A jelszavak áthozatala a Passholdba mostantól három világos lépés, az Ön böngészőjéhez írva. Fizetéskor a Passhold ismét kitölti a kártya lejárati évét azokon az oldalakon is, ahol az évek listája korábban kezdődik.",
+  "android": "Az üres Passhold-széfben mostantól gomb van az első bejelentkezéshez, és elmondja, hogyan hozhatja át a már meglévő jelszavait."
 }

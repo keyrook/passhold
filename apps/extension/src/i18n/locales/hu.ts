@@ -881,6 +881,10 @@ export const dictionary: Dictionary = {
 
   'settings.import': 'Importálás',
   'settings.importBody': 'Hozza át a jelszavait ezekből: Chrome, Edge, Firefox, Safari, Apple Passwords, Bitwarden, 1Password, LastPass, KeePass, Dashlane, Proton Pass vagy NordPass. Ott exportálja CSV-fájlként, majd itt válassza ki. A fájlban lévő kártyák, címek és jegyzetek is átjönnek. A Bitwardenből JSON-ként exportáljon (nincs titkosítva): a CSV-je nem tartalmazza a kártyákat, identitásokat és hozzáférési kulcsokat. A Dashlane ezeket külön fájlokba teszi: mindegyiket sorban válassza ki.',
+  'settings.importOpen': 'Nyissa meg a jelszavakat, amelyeket a {browser} tárol.',
+  'settings.importOpenAt': 'A {browser} böngészőben nyisson egy új lapot, és menjen ide: {address}.',
+  'settings.importPhone': 'Ha a {browser} be van jelentkezve a Google-fiókjába, az is ott van, amit a telefonja a Google Password Managerbe mentett.',
+  'settings.importExport': 'Ott exportálja a jelszavait: egy CSV-fájlt kap.',
   'settings.importChoose': 'Fájl kiválasztása',
   'settings.importFound': 'Importálásra talált: {what}.',
   'settings.importLogins': { one: '{count} bejelentkezés', other: '{count} bejelentkezés' },

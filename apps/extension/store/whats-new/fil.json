@@ -1,5 +1,5 @@
 {
-  "release": "0.8.4",
-  "extension": "Mas ligtas na ang emergency access sa Passhold: ang contact na pinagkakatiwalaan mo ay tumatanggap na lang ng susi na nagbabasa ng iyong vault, hindi kailanman ang susi ng iyong Keyrook account. Mabubuksan din nila ang mga file sa iyong mga item, pagbasa lamang.",
-  "android": "Sinusunod na ngayon ng Passhold ang pinakabagong mga update sa seguridad ng iyong Keyrook account."
+  "release": "0.8.5",
+  "extension": "Tatlong malinaw na hakbang na lang ang pagdadala ng iyong mga password sa Passhold, na isinulat para sa browser na ginagamit mo. Sa pagbabayad, pinupunan muli ng Passhold ang taon ng expiry ng iyong card sa mga page na mas maaga nagsisimula ang listahan ng taon.",
+  "android": "May button na ngayon para sa iyong unang login ang walang-lamang vault ng Passhold, at sinasabi nito kung paano dalhin ang mga password na mayroon ka na."
 }

@@ -989,6 +989,10 @@ export const dictionary: Dictionary = {
   'settings.import': 'ማስመጣት',
   'settings.importBody':
     'የይለፍ ቃሎችዎን ከChrome፣ Edge፣ Firefox፣ Safari፣ Apple Passwords፣ Bitwarden፣ 1Password፣ LastPass፣ KeePass፣ Dashlane፣ Proton Pass ወይም NordPass ያምጡ፦ እዚያ እንደ CSV ፋይል ይላኩ፣ ከዚያ እዚህ ይምረጡት። በፋይሉ ያሉ ካርዶች፣ አድራሻዎች እና ማስታወሻዎችም ይመጣሉ። ከBitwarden በJSON (ያልተመሰጠረ) ይላኩ፦ የCSV ፋይሉ ካርዶችን፣ ማንነቶችን እና የይለፍ ቁልፎችን ይተዋል። Dashlane እነዚህን በራሳቸው ፋይሎች ያስቀምጣል፤ እያንዳንዱን በተራ ይምረጡ።',
+  'settings.importOpen': '{browser} የሚያስቀምጣቸውን የይለፍ ቃሎች ይክፈቱ።',
+  'settings.importOpenAt': 'በ{browser} ውስጥ አዲስ ትር ይክፈቱና ወደ {address} ይሂዱ።',
+  'settings.importPhone': '{browser} ወደ Google መለያዎ ከገባ፣ ስልክዎ በGoogle Password Manager ያስቀመጠውም እዚያው አለ።',
+  'settings.importExport': 'የይለፍ ቃሎችዎን እዚያ ይላኩ፦ የCSV ፋይል ያገኛሉ።',
   'settings.importChoose': 'ፋይል ይምረጡ',
   'settings.importFound': 'ለማስመጣት {what} ተገኝቷል።',
   'settings.importLogins': { one: '{count} መግቢያ', other: '{count} መግቢያዎች' },
